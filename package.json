@@ -1,0 +1,27 @@
+{
+  "name": "slipline",
+  "version": "1.0.0",
+  "description": "Portrait endless drifting game for iOS",
+  "main": "index.js",
+  "scripts": {
+    "test": "tsx tests/track.test.ts && tsx tests/physics.test.ts kestrel-s",
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/core": "^7.6.11",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@types/three": "^0.170.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^6.4.6"
+  }
+}

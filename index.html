@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d0f13" />
+  <meta name="screen-orientation" content="portrait" />
+  <title>Slipline</title>
+  <link rel="stylesheet" href="./src/ui/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="touch"><div id="tl" class="tz"></div><div id="tr" class="tz"></div></div>
+
+  <!-- HUD -->
+  <div id="hud" class="screen">
+    <div class="hud-top">
+      <div class="hud-best"><span class="lbl">BEST</span><span id="hud-best">0</span></div>
+      <div class="hud-score"><span id="hud-score">0</span></div>
+      <button id="btn-pause" class="icon-btn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg></button>
+    </div>
+    <div id="drift" class="drift">
+      <div class="drift-row">
+        <div id="mult" class="mult"><svg viewBox="0 0 40 40"><circle class="ring-bg" cx="20" cy="20" r="17"/><circle id="mult-ring" class="ring" cx="20" cy="20" r="17"/></svg><span id="mult-txt">x1</span></div>
+        <div id="pending" class="pending">0</div>
+      </div>
+      <div id="drift-tags" class="tags"><span id="tag-close" class="tag close">CLOSE</span><span id="tag-angle" class="tag">0°</span></div>
+    </div>
+    <div id="toasts"></div>
+    <div class="hud-bottom">
+      <div class="speedo"><span id="hud-speed">0</span><span class="unit">KM/H</span></div>
+      <button id="btn-drift" class="drift-btn" aria-label="Handbrake">DRIFT</button>
+      <div class="dist"><span id="hud-dist">0</span><span class="unit">M</span></div>
+    </div>
+    <div id="hint" class="hint"><div>HOLD <b>LEFT</b></div><div class="hint-mid">to drift</div><div>HOLD <b>RIGHT</b></div></div>
+  </div>
+
+  <!-- MENU -->
+  <div id="menu" class="screen">
+    <div class="menu-top">
+      <div class="logo">SLIP<span>LINE</span></div>
+      <div class="tagline">endless drift</div>
+      <div class="best-card"><span class="lbl">BEST SCORE</span><span id="menu-best">0</span></div>
+    </div>
+    <div class="menu-bottom">
+      <div class="car-chip" id="menu-car">KESTREL S</div>
+      <button id="btn-play" class="btn primary big">PLAY</button>
+      <div class="row">
+        <button id="btn-garage" class="btn">GARAGE</button>
+        <button id="btn-settings" class="btn">SETTINGS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GARAGE -->
+  <div id="garage" class="screen">
+    <div class="g-top">
+      <button id="g-back" class="icon-btn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="g-title"><div id="g-cat" class="g-cat">German Sports Sedan</div><div id="g-name" class="g-name">KESTREL S</div></div>
+      <div class="g-count" id="g-count">1/6</div>
+    </div>
+    <button id="g-prev" class="g-arrow left" aria-label="Previous car"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button id="g-next" class="g-arrow right" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <div class="g-sheet">
+      <div id="g-tag" class="g-tag"></div>
+      <div class="stats" id="g-stats"></div>
+      <div class="g-section"><span class="lbl">PAINT</span><span id="g-paint-name" class="val"></span></div>
+      <div class="swatches" id="g-paints"></div>
+      <div class="g-section"><span class="lbl">WHEELS</span><span id="g-rim-name" class="val"></span></div>
+      <div class="chips" id="g-rims"></div>
+      <div class="swatches small" id="g-finish"></div>
+      <button id="g-select" class="btn primary">SELECT</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="settings" class="screen modal">
+    <div class="panel">
+      <h2>Settings</h2>
+      <label class="toggle"><span>Sound</span><input type="checkbox" id="s-sound"><i></i></label>
+      <label class="toggle"><span>Drift button</span><input type="checkbox" id="s-drift"><i></i></label>
+      <label class="toggle"><span>Camera shake</span><input type="checkbox" id="s-shake"><i></i></label>
+      <label class="toggle"><span>High graphics</span><input type="checkbox" id="s-quality"><i></i></label>
+      <p class="small-print">Steer: hold the left or right half of the screen. Hold both sides (or the drift button) for the handbrake. Keyboard: ← → / A D, Space.</p>
+      <button id="s-close" class="btn primary">DONE</button>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div id="pause" class="screen modal">
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="p-resume" class="btn primary">RESUME</button>
+      <button id="p-restart" class="btn">RESTART</button>
+      <button id="p-menu" class="btn">MAIN MENU</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="over" class="screen modal">
+    <div class="panel">
+      <div id="o-reason" class="o-reason">OFF ROAD</div>
+      <div id="o-newbest" class="o-newbest">NEW BEST</div>
+      <div id="o-score" class="o-score">0</div>
+      <div class="o-best"><span class="lbl">BEST</span> <span id="o-best">0</span></div>
+      <div class="o-stats">
+        <div><span id="o-dist">0</span><label>metres</label></div>
+        <div><span id="o-long">0</span><label>longest drift</label></div>
+        <div><span id="o-combo">x1</span><label>top combo</label></div>
+      </div>
+      <div id="o-unlock" class="o-unlock"></div>
+      <button id="o-restart" class="btn primary big">DRIVE AGAIN</button>
+      <button id="o-menu" class="btn">MAIN MENU</button>
+    </div>
+  </div>
+
+  <div id="rotate">Rotate your device to portrait</div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

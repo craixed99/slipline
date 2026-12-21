@@ -1,0 +1,30 @@
+// Dev-only: renders a car from a given angle for visual QA. ?car=<id>&view=<n>&rim=&paint=
+import * as THREE from 'three';
+import { CARS } from '../src/cars/cars';
+import { CarModel } from '../src/render/car/CarModel';
+import { makeSkyEnv } from '../src/render/SkyEnv';
+
+const q = new URLSearchParams(location.search);
+const spec = CARS.find(c => c.id === q.get('car')) ?? CARS[0];
+const view = +(q.get('view') ?? 0);
+const W = +(q.get('w') ?? 900), H = +(q.get('h') ?? 600);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#bcd3dc');
+scene.environment = makeSkyEnv(renderer, '#6fa8d8', '#dfe8ea', '#6b7a5a');
+const sun = new THREE.DirectionalLight('#fff3e0', 2.6); sun.position.set(6, 12, 5); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+scene.add(sun, new THREE.HemisphereLight('#cfe0f0', '#5a6050', 0.8));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#5a5e66', roughness: 0.85 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const car = new CarModel(spec, { paint: +(q.get('paint') ?? 0), rim: +(q.get('rim') ?? spec.design.defaultRim), finish: +(q.get('finish') ?? 0) });
+scene.add(car.root);
+car.update(0.016, { x: 0, y: 0, theta: 0, steer: +(q.get('steer') ?? 0.25), vLong: 0, ax: 0, ay: 0, braking: false, rough: 0 });
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') ?? 30), W / H, 0.1, 200);
+const views: [number, number, number][] = [[6.5, 2.2, -5.5], [-6.5, 2.4, -5.0], [0.01, 9, -12], [0, 1.2, -9], [9, 1.0, 0], [-9, 1.0, 0], [-10, 14, -0.01], [0.5, 12, 0.01]];
+const v = views[view % views.length];
+cam.position.set(v[0], v[1], v[2]); cam.lookAt(0, 0.6, 0);
+renderer.render(scene, cam);
+(window as any).done = true;

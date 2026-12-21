@@ -1,0 +1,11 @@
+{
+  "appId": "com.slipline.drift",
+  "appName": "Slipline",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#0d0f13",
+    "preferredContentMode": "mobile"
+  }
+}
