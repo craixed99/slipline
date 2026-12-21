@@ -8,6 +8,15 @@ hug the edges for bonus points, and don't leave the tarmac.
 - **iOS:** wrapped as a native app with Capacitor 7 (Swift Package Manager, no CocoaPods).
 - **Assets:** none. Cars, road, scenery, textures, icon and all audio are generated procedurally.
 
+> **Unity rebuild in progress.** See [docs/drifto-reference.md](docs/drifto-reference.md) (research),
+> [docs/unity-plan.md](docs/unity-plan.md) (architecture, migration, build pipeline) and
+> [unity/BUGS.md](unity/BUGS.md). The Unity project lives in `unity/`. Its physics core is tested with
+> `dotnet run -c Release --project unity/CoreTests`. This Three.js version stays live until the Unity one
+> reaches parity.
+>
+> App icon: `branding/slipline-icon-source.png` (square crops in `branding/`, `public/`, the iOS asset
+> catalog and `unity/Assets/Slipline/Branding/`).
+
 ## Develop from an iPhone (no computer needed)
 
 All development runs in Claude Code cloud sessions; your phone is only the screen and the controller.

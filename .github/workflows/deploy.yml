@@ -1,5 +1,12 @@
 name: Test, build and deploy
 
+# Every push to main:
+#  1. tests the web game (npm test) and the Unity physics core (dotnet, no Unity needed);
+#  2. builds the web game;
+#  3. builds the Unity physics test scene for WebGL, only when Unity licence secrets exist
+#     (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL; see docs/unity-plan.md);
+#  4. deploys both to GitHub Pages: the web game at /, the Unity build at /unity/.
+
 on:
   push:
     branches: [main]
@@ -16,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,17 +34,90 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: web
           path: dist
 
-  deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+  unity-core-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Physics and track checks (engine-free C#)
+        run: dotnet run -c Release --project unity/CoreTests
+
+  licence-check:
+    runs-on: ubuntu-latest
+    outputs:
+      unity: ${{ steps.check.outputs.unity }}
+    steps:
+      - id: check
+        env:
+          EMAIL: ${{ secrets.UNITY_EMAIL }}
+          LICENSE: ${{ secrets.UNITY_LICENSE }}
+          SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [ -n "$EMAIL" ] && { [ -n "$LICENSE" ] || [ -n "$SERIAL" ]; }; then
+            echo "unity=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "unity=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Unity build skipped: add UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE (or UNITY_SERIAL) secrets to enable it."
+          fi
+
+  unity-webgl:
+    needs: [licence-check, unity-core-tests]
+    if: needs.licence-check.outputs.unity == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: unity-library-webgl-${{ hashFiles('unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: unity-library-webgl-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: unity
+          targetPlatform: WebGL
+          buildMethod: Slipline.EditorTools.BuildScript.BuildWebGL
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unity-webgl
+          path: build/WebGL
+
+  pages:
+    needs: [web, unity-webgl]
+    if: always() && needs.web.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: site
+      - uses: actions/download-artifact@v4
+        if: needs.unity-webgl.result == 'success'
+        with:
+          name: unity-webgl
+          path: unity-build
+      - name: Place the Unity build at /unity/
+        if: needs.unity-webgl.result == 'success'
+        run: |
+          index=$(find unity-build -name index.html | head -n 1)
+          mkdir -p site/unity
+          cp -R "$(dirname "$index")"/. site/unity/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4
