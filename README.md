@@ -8,6 +8,33 @@ hug the edges for bonus points, and don't leave the tarmac.
 - **iOS:** wrapped as a native app with Capacitor 7 (Swift Package Manager, no CocoaPods).
 - **Assets:** none. Cars, road, scenery, textures, icon and all audio are generated procedurally.
 
+## Develop from an iPhone (no computer needed)
+
+All development runs in Claude Code cloud sessions; your phone is only the screen and the controller.
+
+1. **Change the game:** open a Claude Code session on this repository from the Claude app and describe the change.
+   Claude edits the code, runs `npm test` (physics bots and track checks), `npm run typecheck` and a headless
+   iPhone-sized browser run, then commits and pushes to `main`.
+2. **Play the latest build:** every push to `main` runs `.github/workflows/deploy.yml`, which runs the tests,
+   builds, and deploys `dist/` to GitHub Pages. The address stays the same: `https://<owner>.github.io/slipline/`.
+   Add it to your Home Screen in Safari (Share → Add to Home Screen) to get a full-screen, portrait app icon.
+3. **Check which build you are on:** the developer overlay prints the commit hash and build time.
+
+### Developer overlay
+
+Turn it on in **Settings → Developer overlay**, or open the game with `#debug` on the end of the URL
+(the <kbd>`</kbd> key toggles it on a keyboard).
+
+- **Stats:** FPS and worst frame time, draw calls and triangles, speed, drift and slip angles, yaw rate, steering,
+  tire sliding, g-forces, inputs, surface and track position.
+- **Tune:** sliders for the current car's grip, oversteer, drift and steering values. Changes apply instantly,
+  are saved on the phone per car, and **Copy JSON** gives you the overrides to paste into a chat so they can be
+  written into `src/cars/cars.ts`. **Reset car** goes back to the shipped values.
+- **Bot drive:** the autopilot drives the run, so you can watch the physics and telemetry hands-free.
+
+Note: Vite's live reload (`npm run dev`) only reaches a browser that can see the dev server, so it works when
+you run the project on a computer. From a phone, the deployed build updates about a minute after each push.
+
 ## Run
 
 ```bash

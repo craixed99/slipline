@@ -7,7 +7,9 @@
     "test": "tsx tests/track.test.ts && tsx tests/physics.test.ts kestrel-s",
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build",
-    "ios": "npm run build && npx cap sync ios && npx cap open ios"
+    "ios": "npm run build && npx cap sync ios && npx cap open ios",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit -p ."
   },
   "keywords": [],
   "author": "",

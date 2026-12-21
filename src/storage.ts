@@ -5,14 +5,14 @@ export interface SaveData {
   totalRuns: number;
   carId: string;
   colors: Record<string, { paint: number; rim: number; finish: number }>; // car id -> look
-  settings: { sound: boolean; driftButton: boolean; shake: boolean; quality: 'high' | 'low' };
+  settings: { sound: boolean; driftButton: boolean; shake: boolean; quality: 'high' | 'low'; debug: boolean };
   history: number[]; // last scores
 }
 
 const KEY = 'slipline.save.v1';
 const defaults: SaveData = {
   best: 0, bestDistance: 0, totalRuns: 0, carId: 'kestrel-s', colors: {},
-  settings: { sound: true, driftButton: true, shake: true, quality: 'high' }, history: [],
+  settings: { sound: true, driftButton: true, shake: true, quality: 'high', debug: false }, history: [],
 };
 
 export function load(): SaveData {

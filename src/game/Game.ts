@@ -69,6 +69,12 @@ export class Game {
   private fovBase = 50;
   shakeEnabled = true;
   garageYaw = 0.6;
+  /** Dev: let the autopilot drive during a run (debug overlay). */
+  debugAutoDrive = false;
+  lastInput: CarInput = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
+  /** Read-only access for the debug overlay. */
+  get phys(): CarPhysics { return this.car; }
+  get trackQuery(): TrackQuery { return this.q; }
 
   // callbacks for the UI layer
   onHud: (h: Hud) => void = () => {};
@@ -223,7 +229,9 @@ export class Game {
     t.ensure(q.s + 420); t.trim(q.s); t.resolveObstacles();
 
     let inp: CarInput;
-    if (this.state === 'play') {
+    if (this.state === 'play' && this.debugAutoDrive) {
+      inp = { steer: this.pilot.update(car, t, q.s, dt), throttle: 1, brake: 0, handbrake: 0 };
+    } else if (this.state === 'play') {
       inp = { steer: this.input.steer, throttle: 1, brake: 0, handbrake: this.input.handbrake };
     } else if (this.state === 'menu') {
       inp = { steer: this.pilot.update(car, t, q.s, dt), throttle: car.speed > 23 ? 0.4 : 1, brake: 0, handbrake: 0 };
@@ -240,6 +248,7 @@ export class Game {
     const onGrass = absLat > q.half + 0.35;
     car.surfaceGrip = onGrass ? 0.62 : 1;
     car.surfaceDrag = onGrass ? 1.8 : 0;
+    this.lastInput = inp;
     car.step(inp, dt);
 
     if (this.state === 'garage') return;

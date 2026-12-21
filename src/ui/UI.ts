@@ -51,6 +51,7 @@ export class UI {
     bind('s-drift', 'driftButton', v => document.body.classList.toggle('no-drift-btn', !v));
     bind('s-shake', 'shake', v => { game.shakeEnabled = v; });
     bind('s-quality', 'quality', v => game.setQuality(v ? 'high' : 'low'));
+    bind('s-debug', 'debug', v => this.onDebug(v));
 
     // garage: drag to orbit the car
     const canvas = $('game');
@@ -64,6 +65,8 @@ export class UI {
     });
   }
 
+  /** Set by main.ts: show or hide the developer overlay. */
+  onDebug: (v: boolean) => void = () => {};
   private settingsReturn = 'menu';
 
   show(...ids: string[]) {
