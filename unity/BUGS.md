@@ -4,10 +4,14 @@ Updated with every milestone. Newest first within each section.
 
 ## Open: needs verification
 
+- **Headless Personal licence activation is untested.** The `unity-webgl` job activates with the
+  `UNITY_EMAIL`/`UNITY_PASSWORD` secrets through unity-cli. Two-factor sign-in may block it; the fallback is a
+  one-time `Unity_lic.ulf` from Unity Hub in a Codespace, stored as `UNITY_LICENSE` (docs/unity-plan.md).
+
 - **The Unity project has never been opened by Unity.** The runtime scripts compile against Unity's
   2021.3 reference API (the only one on NuGet), with one expected gap: `Resolution.refreshRateRatio`, which
   exists from 2022.2. The editor scripts (`ProjectSetup`, `BuildScript`) have not been compiled at all.
-  Verified by: the first GameCI build.
+  Verified by: the first cloud Unity build (unity-webgl job).
 - **The URP package version in `Packages/manifest.json` (17.7.0) is a best guess.** URP is a core package
   locked to the editor version and is not on the public registry. Unity should correct it to the bundled
   version on first open. If package resolution fails, set the version Unity reports.

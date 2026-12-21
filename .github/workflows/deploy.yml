@@ -3,8 +3,8 @@ name: Test, build and deploy
 # Every push to main:
 #  1. tests the web game (npm test) and the Unity physics core (dotnet, no Unity needed);
 #  2. builds the web game;
-#  3. builds the Unity physics test scene for WebGL, only when Unity licence secrets exist
-#     (UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE or UNITY_SERIAL; see docs/unity-plan.md);
+#  3. builds the Unity physics test scene for WebGL, only when the UNITY_EMAIL and
+#     UNITY_PASSWORD secrets exist (free Personal licence; see docs/unity-plan.md);
 #  4. deploys both to GitHub Pages: the web game at /, the Unity build at /unity/.
 
 on:
@@ -57,37 +57,52 @@ jobs:
       - id: check
         env:
           EMAIL: ${{ secrets.UNITY_EMAIL }}
-          LICENSE: ${{ secrets.UNITY_LICENSE }}
-          SERIAL: ${{ secrets.UNITY_SERIAL }}
+          PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -n "$EMAIL" ] && { [ -n "$LICENSE" ] || [ -n "$SERIAL" ]; }; then
+          if [ -n "$EMAIL" ] && [ -n "$PASSWORD" ]; then
             echo "unity=true" >> "$GITHUB_OUTPUT"
           else
             echo "unity=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Unity build skipped: add UNITY_EMAIL, UNITY_PASSWORD and UNITY_LICENSE (or UNITY_SERIAL) secrets to enable it."
+            echo "::notice::Unity build skipped: add the UNITY_EMAIL and UNITY_PASSWORD repository secrets to enable it (docs/unity-plan.md)."
           fi
 
+  # Free Unity Personal licence, no computer needed: unity-cli installs the editor with Unity's
+  # official CLI, then activates Personal with the Unity Licensing Client using the account's
+  # email and password (the official CLI alone needs a browser sign-in for Personal).
   unity-webgl:
     needs: [licence-check, unity-core-tests]
     if: needs.licence-check.outputs.unity == 'true'
     runs-on: ubuntu-latest
+    env:
+      UNITY_USERNAME: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }} # optional fallback: a Unity_lic.ulf, tried first
     steps:
+      - name: Free disk space for the Unity editor
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g @rage-against-the-pixel/unity-cli@4.2.7
       - uses: actions/cache@v4
         with:
           path: unity/Library
           key: unity-library-webgl-${{ hashFiles('unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectVersion.txt') }}
           restore-keys: unity-library-webgl-
-      - uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          projectPath: unity
-          targetPlatform: WebGL
-          buildMethod: Slipline.EditorTools.BuildScript.BuildWebGL
+      - name: Install Unity 6.7 with WebGL support
+        run: unity-cli setup-unity --unity-project unity --modules webgl
+      - name: Activate the Unity Personal licence
+        run: unity-cli activate-license --license personal
+      - name: Build WebGL
+        run: >
+          unity-cli run --unity-project unity
+          -quit -batchmode -nographics
+          -executeMethod Slipline.EditorTools.BuildScript.BuildWebGL
+          -customBuildPath "$GITHUB_WORKSPACE/build/WebGL"
+      - name: Return the licence
+        if: always()
+        run: unity-cli return-license --license personal || true
       - uses: actions/upload-artifact@v4
         with:
           name: unity-webgl

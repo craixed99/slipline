@@ -2,13 +2,13 @@
 
 Status: **Stage 1 (research) done; Stages 2–3 (foundation, first physics scene) written.** The engine-free
 physics core is tested here on every push. The Unity scenes and scripts have not been opened in Unity yet.
-That happens on the first cloud build, which is blocked on licence secrets (see "What's blocking" below).
+That happens on the first cloud build, which waits for the `UNITY_EMAIL` and `UNITY_PASSWORD` secrets (see "What's blocking" below).
 
 ## Engine and versions
 
 | Item | Choice | Why |
 |---|---|---|
-| Engine | **Unity 6.7 LTS (6000.7.1f1)** | Latest LTS (released 9 Dec 2026). GameCI publishes iOS and WebGL build images for this exact version, so it can be built in the cloud. |
+| Engine | **Unity 6.7 LTS (6000.7.1f1)** | Latest LTS (released 9 Dec 2026). Unity's official CLI installs it on a GitHub runner, so it can be built in the cloud. |
 | Render pipeline | URP, mobile asset made by the setup script: MSAA 4×, no HDR, 60 m shadow distance | Mobile-first. |
 | Input | Input System 1.20.2, with a legacy-input fallback in code | Required by the brief; the fallback keeps the project compiling whichever input backend a fresh project picks. |
 | Language level | C# 9 | Unity's compiler level. The .NET test project is pinned to the same version, so code that builds in tests builds in Unity. |
@@ -99,21 +99,24 @@ Two changes came out of testing:
 
 ```
 iPhone → Claude Code cloud session → edit + dotnet CoreTests → push to GitHub
-        → GitHub Actions: tests, web build, Unity WebGL build (GameCI, Ubuntu runner)
+        → GitHub Actions: tests, web build, Unity WebGL build (unity-cli, Ubuntu runner)
         → GitHub Pages: https://craixed99.github.io/slipline/unity/  ← play in iPhone Safari
         → (later) Unity iOS build → Xcode on a macOS runner → TestFlight → install on iPhone
 ```
 
 ### What's blocking, and the options
 
-1. **A Unity licence on the build machine.** GameCI needs your Unity account in GitHub secrets.
-   - *Unity Personal (free):* Unity no longer allows manual licence activation for Personal licences.
-     GameCI's Personal setup needs a licence file (`UNITY_LICENSE`) produced by activating Unity once, which
-     normally means Unity Hub on a computer. **Unverified:** whether this can be done without a computer in
-     December 2026. It needs checking against GameCI's current documentation.
-   - *Unity Pro/Plus serial:* `UNITY_SERIAL` + email + password works fully in the cloud. Paid.
-   - *Unity Build Automation (Unity's own cloud build):* configured from a web browser, can build iOS on Unity's
-     Macs. Its pricing and free minutes need checking.
+1. **A Unity licence on the build machine. Chosen: free Unity Personal.**
+   - The `unity-webgl` job uses [unity-cli](https://github.com/RageAgainstThePixel/unity-cli) (v4.2.7) on a
+     GitHub Ubuntu runner. It installs the editor (version read from `ProjectVersion.txt`) plus the WebGL
+     module through Unity's official CLI, then activates Personal headlessly with the Unity Licensing Client
+     using the account's email and password. No licence file and no computer are needed.
+   - Secrets (repo Settings → Secrets and variables → Actions): `UNITY_EMAIL`, `UNITY_PASSWORD`. Entered by
+     the owner in GitHub only; never pasted into chat. The job is skipped until both exist.
+   - **Risk:** two-factor sign-in on the Unity account may block headless activation (unity-cli does not
+     document 2FA). Fallback: activate once in Unity Hub inside a GitHub Codespace with a browser desktop,
+     then store the resulting `Unity_lic.ulf` as `UNITY_LICENSE` (unity-cli tries that file first).
+   - Alternatives not used: a Pro/Plus serial (`UNITY_SERIAL`, paid); Unity Build Automation (pricing unchecked).
 2. **Testing on a real iPhone (Stage 8).** A native build needs an Apple Developer Program membership
    ($99/year), signing set up with an App Store Connect API key, and a macOS build runner. Then TestFlight
    installs it on your phone. Until then, the WebGL build in Safari is the preview. Unity 6 supports mobile
