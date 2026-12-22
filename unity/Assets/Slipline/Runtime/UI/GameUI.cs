@@ -93,6 +93,7 @@ namespace Slipline
         {
             var t = UIKit.Label(screen, UIKit.Spaced(text, 3), 19, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Italic);
             t.fontStyle = FontStyle.Normal;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line, even when wider than the gap
             UIKit.Row(t.rectTransform, true, 14f, 40f, 100f);
             if (back != null)
             {
@@ -488,7 +489,7 @@ namespace Slipline
         void BuildLevels()
         {
             levels = MakeScreen("Levels");
-            Title(levels, "CHOOSE LEVEL", ShowMenu);
+            Title(levels, "LEVELS", ShowMenu);
             levelsMode = UIKit.Label(levels, "", 13, UIKit.Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
             UIKit.Row(levelsMode.rectTransform, true, 58f, 20f);
             string[] diff = { "EASY", "MEDIUM", "HARD" };
