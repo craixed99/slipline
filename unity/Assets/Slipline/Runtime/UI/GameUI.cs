@@ -260,7 +260,7 @@ namespace Slipline
         {
             var e = CarCatalog.Get(gm.CarIndex);
             carName.text = e.displayName;
-            carInfo.text = UIKit.Spaced(e.category.ToUpperInvariant(), 1) + "   \u00b7   " + e.drivetrain;
+            carInfo.text = e.category.ToUpperInvariant() + "  \u00b7  " + e.drivetrain;
             carTagline.text = e.tagline;
 
             // stats, relative to the rest of the garage
