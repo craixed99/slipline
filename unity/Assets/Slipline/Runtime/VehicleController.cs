@@ -38,10 +38,16 @@ namespace Slipline
         public bool respawnWhenOffRoad = true;
         public bool botDriving;
 
+        [Header("Game")]
+        [Tooltip("False: no steering or throttle (countdown, crash).")]
+        public bool controlsEnabled = true;
+        public HandbrakeInput handbrake;
+
         public DriveSession Session { get; private set; }
         public DriftVehicleSim Sim { get; private set; }
         public float LastSteer { get; private set; }
         public int OffRoadCount { get; private set; }
+        public float LastHandbrake { get; private set; }
 
         SteerBot bot = new SteerBot(analog: true);
         bool ownsTuning;
@@ -61,8 +67,12 @@ namespace Slipline
         {
             float steer = botDriving ? bot.Update(s.car, s.track, s.q.s, DriveSession.Dt)
                                      : steering != null ? steering.Steer : 0f;
+            if (!controlsEnabled) { LastSteer = 0f; return default; }
             LastSteer = steer;
-            return VehicleInput.Auto(steer);
+            var inp = VehicleInput.Auto(steer);
+            if (!botDriving && handbrake != null) inp.handbrake = handbrake.Value;
+            LastHandbrake = inp.handbrake;
+            return inp;
         }
 
         void Update()
@@ -129,10 +139,11 @@ namespace Slipline
             wheelSpin = (wheelSpin + Sim.vLong / r * Mathf.Rad2Deg * dt) % 360f;
             float steerDeg = -Sim.steerAngle * Mathf.Rad2Deg; // positive sim steer = left = negative Unity yaw
             // rear wheels spin faster than the road while sliding under power
-            rearSpin = (rearSpin + Sim.vLong * (1f + Sim.rearSliding * 0.35f) / r * Mathf.Rad2Deg * dt) % 360f;
+            if (LastHandbrake < 0.5f) // locked rear wheels with the handbrake on
+                rearSpin = (rearSpin + Sim.vLong * (1f + Sim.rearSliding * 0.35f) / r * Mathf.Rad2Deg * dt) % 360f;
             if (visual != null)
             {
-                visual.Animate(rollPitch.x, rollPitch.y, steerDeg, wheelSpin, rearSpin, Sim.ax < -3f);
+                visual.Animate(rollPitch.x, rollPitch.y, steerDeg, wheelSpin, rearSpin, Sim.ax < -3f || LastHandbrake > 0.5f);
                 return;
             }
             foreach (var t in frontWheels) if (t) t.localRotation = Quaternion.Euler(wheelSpin, steerDeg, 0f);

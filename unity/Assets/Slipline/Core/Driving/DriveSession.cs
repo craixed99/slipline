@@ -30,6 +30,8 @@ namespace Slipline.Core
         public TrackQuery q;
         public float time;
         public bool onGrass, offRoad;
+        /// <summary>Called after every physics step taken by <see cref="Advance"/> (game rules hook in here).</summary>
+        public Action AfterStep;
 
         // previous state, for render interpolation
         public float prevX, prevY, prevTheta;
@@ -66,6 +68,7 @@ namespace Slipline.Core
             while (acc >= Dt && n < MaxStepsPerFrame)
             {
                 StepOnce(input(this));
+                AfterStep?.Invoke();
                 acc -= Dt; n++;
             }
             if (n == MaxStepsPerFrame) acc = 0f;

@@ -58,6 +58,9 @@ namespace Slipline
 
         Framing Current => preset == Preset.Close ? close : preset == Preset.Far ? far : regular;
 
+        /// <summary>Jump to the target next frame instead of easing (after a respawn or a new run).</summary>
+        public void Snap() => init = false;
+
         public void Cycle() => preset = (Preset)(((int)preset + 1) % 3);
 
         /// <summary>

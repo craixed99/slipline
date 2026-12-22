@@ -13,6 +13,16 @@ Updated with every milestone. Newest first within each section.
 - **The web build is 44 MB uncompressed** (WebGL compression is off because GitHub Pages can't send the
   headers). First load on mobile data is slow; Safari caches it afterwards.
 
+## Game modes, menus and scoring (22 Dec 2026)
+
+- Main menu (with the chosen car driving behind it), garage (car, paint, stats, unlocks), settings,
+  records (top 10 per mode), pause and results screens. Built from code in `Runtime/UI`.
+- Endless and start-to-finish modes (`ProceduralCourse`, `DriftRun`), drift scoring with multiplier and
+  chains (`DriftScorer`, ported from the web game), handbrake button. Rules and generator are covered by
+  `CoreTests`.
+- Unverified on a real iPhone: multi-touch (steer with one thumb while holding the handbrake with the
+  other), safe-area insets, and the pause-on-background behaviour.
+
 ## Graphics upgrade (22 Dec 2026)
 
 - **Car models are the web game's six parametric cars, exported as glTF** (`npm run export-cars`, about
@@ -57,7 +67,11 @@ Updated with every milestone. Newest first within each section.
 ## Unfinished by design (later stages)
 
 - **Placeholder car (fallback only now):** box body, cylinder wheels; used only if a car model fails to load.
-- No endless procedural generator yet (test course only), no scoring, no audio, no game UI, no save system
-  (only the chosen car and paint are remembered).
+- **No audio yet** in the Unity version (engine, tyres, UI sounds).
+- **One start-to-finish course** (3 km, fixed seed). The code supports more (`ProceduralCourse.Sprint(seed, length)`).
+- **No obstacles** (cones) or guardrail collisions yet: the rails are visual, and the run ends 4.2 m beyond the
+  road edge.
+- **Finish gantry has no lettering** (chequered banner only).
+- **UI uses uGUI's legacy Text** with the built-in font: crisp enough on phones, but no custom typeface.
 - Road-edge failure is a respawn in the test scene. Walls and rules come in Stage 5.
 - No iOS signing or TestFlight pipeline (Stage 8; needs an Apple Developer account).

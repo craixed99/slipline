@@ -94,6 +94,7 @@ namespace Slipline
             probe.transform.position = new Vector3(0f, 1.5f, 0f);
             probeFrames = 3; // render after the road and scenery have been built
 
+            this.cam = cam;
             if (cam != null) SetUpPostProcessing(cam);
         }
 
@@ -102,14 +103,39 @@ namespace Slipline
             if (probe != null && probeFrames > 0 && --probeFrames == 0) probe.RenderProbe();
         }
 
+        Camera cam;
+        public int Quality { get; private set; } = 2;
+
+        /// <summary>
+        /// 0 low (no shadows or post-processing, 65% resolution), 1 balanced (80%), 2 high. Phones report
+        /// 3x pixel ratios, so the resolution is first capped at about 1700 px tall.
+        /// </summary>
+        public void SetQuality(int q)
+        {
+            Quality = Mathf.Clamp(q, 0, 2);
+            if (Sun != null) Sun.shadows = Quality == 0 ? LightShadows.None : LightShadows.Soft;
+#if SLIPLINE_URP
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                float cap = 1f;
+#if !UNITY_EDITOR
+                cap = Mathf.Clamp(1700f / Mathf.Max(1, Screen.height), 0.5f, 1f);
+#endif
+                urp.renderScale = cap * (Quality == 2 ? 1f : Quality == 1 ? 0.8f : 0.65f);
+                urp.shadowDistance = Quality == 2 ? 70f : 45f;
+            }
+            if (cam != null)
+            {
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderPostProcessing = Quality > 0;
+                data.renderShadows = Quality > 0;
+            }
+#endif
+        }
+
         void SetUpPostProcessing(Camera cam)
         {
 #if SLIPLINE_URP
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // phones report 3x pixel ratios; cap the browser preview at ~1700 px tall to keep it smooth
-            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
-                urp.renderScale = Mathf.Clamp(1700f / Mathf.Max(1, Screen.height), 0.5f, 1f);
-#endif
             var data = cam.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.None; // MSAA from the pipeline asset

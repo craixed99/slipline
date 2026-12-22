@@ -32,6 +32,9 @@ static class Program
         CourseGeometry();
         FrameRateIndependence(p);
         Bots(p, args.Contains("--long") ? 300f : 180f);
+        ProceduralGeometry();
+        ScorerRules();
+        Runs(p);
 
         Console.WriteLine();
         foreach (var line in report) Console.WriteLine(line);
@@ -223,5 +226,145 @@ static class Program
         string summary = $"{T:F0} s, {dist:F0} m, avg {speedSum / T * 3.6f:F0} km/h, drifting {driftT / T * 100:F0}% (avg {(driftT > 0 ? angSum / driftT : 0):F1}°, max {maxDrift:F0}°), grass {grassT:F1} s, spins {spins}" + (offAt >= 0 ? $", OFF ROAD at {offAt:F0} m in {where}" : "");
         string per = string.Join(", ", featTime.OrderBy(k => k.Key).Select(k => $"{k.Key} {(k.Value.drift / MathF.Max(k.Value.t, 1e-3f) * 100):F0}%@{(k.Value.drift > 0 ? k.Value.ang / k.Value.drift : 0):F0}°"));
         return (summary, per, offAt, dist, driftT / T * 100, where);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Game modes: procedural road, scoring, run rules
+
+    static void ProceduralGeometry()
+    {
+        // generate like the game does: the road is trimmed behind the car, so only check against
+        // road within the window the game keeps (about 120 m behind to 500 m ahead)
+        float worstGap = float.MaxValue, maxDk = 0, minR = float.MaxValue; int hairpins = 0;
+        for (int seed = 1; seed <= 6; seed++)
+        {
+            var track = ProceduralCourse.Endless(seed);
+            var window = new List<TrackSample>();
+            for (float s = 0; s < 12000; s += 1f)
+            {
+                track.Ensure(s + 500f);
+                track.Trim(s);
+            }
+            // re-generate fully (no trim) and check a sliding window
+            var full = ProceduralCourse.Endless(seed);
+            full.Ensure(12000);
+            var a = full.All().ToArray();
+            for (int i = 1; i < a.Length; i++)
+            {
+                maxDk = MathF.Max(maxDk, MathF.Abs(a[i].k - a[i - 1].k));
+                if (a[i].k != 0) minR = MathF.Min(minR, 1f / MathF.Abs(a[i].k));
+                if (a[i].feature == (byte)RoadFeature.Hairpin && a[i - 1].feature != (byte)RoadFeature.Hairpin) hairpins++;
+            }
+            for (int i = 0; i < a.Length; i += 2)
+                for (int j = i + 90; j < Math.Min(a.Length, i + 600); j += 2)
+                {
+                    float dx = a[i].x - a[j].x, dy = a[i].y - a[j].y;
+                    worstGap = MathF.Min(worstGap, dx * dx + dy * dy);
+                }
+        }
+        worstGap = MathF.Sqrt(worstGap);
+        Console.WriteLine($"procedural road: 6 seeds x 12 km, min radius {minR:F1} m, {hairpins} hairpins, closest road within 600 m {worstGap:F1} m, max curvature step {maxDk:F5}/m");
+        float need = 2f * (ProceduralCourse.HalfWidth + 0.9f + 2.4f); // road + kerb + gravel each side
+        Check("procedural road never overlaps nearby road", worstGap > need, $"closest {worstGap:F1} m (need > {need:F1})");
+        Check("procedural road curvature is continuous", maxDk < 0.01f, $"max curvature change {maxDk:F5} per metre");
+        Check("procedural road has hairpins", hairpins > 6, $"{hairpins} in 72 km");
+
+        var s1 = ProceduralCourse.Sprint(7, 3000); s1.Ensure(3400);
+        var s2 = ProceduralCourse.Sprint(7, 3000); s2.Ensure(3400);
+        var b1 = s1.All().ToArray(); var b2 = s2.All().ToArray();
+        bool same = b1.Length == b2.Length && Enumerable.Range(0, b1.Length).All(i => b1[i].x == b2[i].x && b1[i].y == b2[i].y);
+        Check("sprint course is the same every time", same, $"{b1.Length} samples compared");
+        bool runout = b1.Skip(3000).All(v => v.k == 0f);
+        Check("sprint course runs straight after the finish", runout, "curvature 0 from 3000 m");
+    }
+
+    static void ScorerRules()
+    {
+        var sc = new DriftScorer();
+        for (int i = 0; i < 360; i++) sc.Update(Dt, 30f, 22f, 3f, true);   // 3 s drift
+        int pending = sc.PendingValue;
+        for (int i = 0; i < 120; i++) sc.Update(Dt, 0f, 22f, 3f, true);    // 1 s grip
+        Check("a drift banks after it ends", sc.total > 0 && sc.pending == 0 && sc.total >= pending, $"banked {sc.total} (pending was {pending}), x{sc.mult}");
+        Check("multiplier grows during a drift", sc.bestMult >= 2, $"best x{sc.bestMult}");
+
+        var a = new DriftScorer(); var b = new DriftScorer();
+        for (int i = 0; i < 240; i++) { a.Update(Dt, 30f, 22f, 3f, true); b.Update(Dt, 30f, 22f, 0.3f, true); }
+        Check("drifting near the edge scores more", b.pending > a.pending * 1.3f, $"{b.pending:F0} vs {a.pending:F0}");
+
+        var c = new DriftScorer();
+        for (int i = 0; i < 240; i++) c.Update(Dt, 30f, 22f, 3f, true);
+        c.Fail("OFF TRACK");
+        Check("losing control loses the drift", c.total == 0 && c.mult == 1, $"total {c.total}, x{c.mult}");
+    }
+
+    static void Runs(VehicleParams p)
+    {
+        // endless: a bot plays for up to 4 minutes
+        {
+            var track = ProceduralCourse.Endless(42);
+            var car = new DriftVehicleSim(p);
+            var ses = new DriveSession(car, track);
+            ses.Respawn(5f, 0f);
+            var run = new DriftRun(GameMode.Endless, ses, 5f, 0f);
+            var bot = new SteerBot(analog: false);
+            int steps = (int)(240f / Dt);
+            for (int i = 0; i < steps && !run.Over; i++)
+            {
+                float steer = run.Controllable ? bot.Update(car, track, ses.q.s, Dt) : 0f;
+                ses.StepOnce(run.Controllable ? VehicleInput.Auto(steer) : default);
+                run.Step(Dt);
+            }
+            Console.WriteLine($"endless run (bot): {run.time:F0} s, {run.Distance:F0} m, score {run.scorer.total}, drifts {run.scorer.driftCount}, best x{run.scorer.bestMult}, {(run.Over ? "ended: " + run.endReason : "still going")}");
+            Check("endless run scores points", run.scorer.total > 1000, $"{run.scorer.total} points in {run.Distance:F0} m");
+        }
+        // sprint: the bot must reach the finish line, with resets if needed
+        {
+            var track = ProceduralCourse.Sprint(7, 2500f);
+            var car = new DriftVehicleSim(p);
+            var ses = new DriveSession(car, track);
+            ses.Respawn(5f, 0f);
+            var run = new DriftRun(GameMode.Sprint, ses, 5f, 2505f);
+            var bot = new SteerBot(analog: false);
+            int steps = (int)(400f / Dt);
+            for (int i = 0; i < steps && !run.Over; i++)
+            {
+                float steer = run.Controllable ? bot.Update(car, track, ses.q.s, Dt) : 0f;
+                ses.StepOnce(run.Controllable ? VehicleInput.Auto(steer) : default);
+                run.Step(Dt);
+            }
+            Console.WriteLine($"sprint run (bot): {run.time:F1} s, score {run.scorer.total}, resets {run.resets}, {run.endReason}");
+            Check("sprint run reaches the finish", run.phase == RunPhase.Finished, $"{run.endReason} after {run.time:F1} s, {run.resets} resets");
+        }
+        // stationary car during countdown, then a stall check does not trigger at the start
+        {
+            var track = ProceduralCourse.Endless(1);
+            var car = new DriftVehicleSim(p);
+            var ses = new DriveSession(car, track);
+            ses.Respawn(5f, 0f);
+            var run = new DriftRun(GameMode.Endless, ses, 5f, 0f);
+            for (int i = 0; i < (int)(2.5f / Dt); i++) { ses.StepOnce(default); run.Step(Dt); }
+            Check("car waits during the countdown", run.phase == RunPhase.Countdown && car.speed < 0.1f, $"{run.phase}, {car.speed:F2} m/s");
+        }
+        // handbrake: kicks the rear out on a straight at speed
+        {
+            var track = ProceduralCourse.Endless(1);
+            var car = new DriftVehicleSim(p);
+            var ses = new DriveSession(car, track);
+            ses.Respawn(5f, 25f);
+            float peak = 0;
+            for (int i = 0; i < (int)(1.2f / Dt); i++)
+            {
+                var inp = VehicleInput.Auto(i < (int)(0.5f / Dt) ? 0.5f : 0f);
+                if (i < (int)(0.5f / Dt)) inp.handbrake = 1f;
+                ses.StepOnce(inp);
+                peak = MathF.Max(peak, car.DriftDeg);
+            }
+            var car2 = new DriftVehicleSim(p);
+            var ses2 = new DriveSession(car2, ProceduralCourse.Endless(1));
+            ses2.Respawn(5f, 25f);
+            float peak2 = 0;
+            for (int i = 0; i < (int)(1.2f / Dt); i++) { ses2.StepOnce(VehicleInput.Auto(i < (int)(0.5f / Dt) ? 0.5f : 0f)); peak2 = MathF.Max(peak2, car2.DriftDeg); }
+            Check("handbrake starts a bigger slide", peak > peak2 + 5f, $"peak {peak:F1}° with handbrake vs {peak2:F1}° without");
+        }
     }
 }

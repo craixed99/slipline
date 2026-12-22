@@ -226,8 +226,8 @@ namespace Slipline.EditorTools
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                var go = new GameObject("PhysicsTest");
-                var boot = go.AddComponent<Slipline.PhysicsTestBootstrap>();
+                var go = new GameObject("Game");
+                var boot = go.AddComponent<Slipline.GameManager>();
                 boot.tuning = tuning;
                 EditorSceneManager.SaveScene(scene, ScenePath);
             }

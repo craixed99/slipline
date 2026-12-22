@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using Slipline.Core;
+using UnityEngine;
+
+namespace Slipline
+{
+    [Serializable]
+    public class GameSettings
+    {
+        public int steerMode;            // SliderSteering.SliderMode
+        public int sensitivity = 1;      // 0 low, 1 medium, 2 high
+        public bool invertSteering;
+        public int handbrakeButton = 1;  // 0 off, 1 right, 2 left
+        public int camera = 1;           // ChaseCamera.Preset
+        public int quality = 2;          // 0 low, 1 balanced, 2 high
+        public bool showFps;
+        public bool devOverlay;
+
+        public static readonly float[] SliderHalfWidths = { 0.30f, 0.22f, 0.16f };
+    }
+
+    [Serializable]
+    public class ScoreEntry
+    {
+        public long score;
+        public string car;
+        public float distance, time;
+        public int bestMult;
+        public string date;
+    }
+
+    [Serializable]
+    public class ModeRecords
+    {
+        public List<ScoreEntry> entries = new List<ScoreEntry>();
+        public float bestTime; // Sprint: fastest finish (0 = none)
+        public int runs;
+
+        public long Best => entries.Count > 0 ? entries[0].score : 0;
+    }
+
+    [Serializable]
+    public class SaveData
+    {
+        public int version = 1;
+        public GameSettings settings = new GameSettings();
+        public ModeRecords endless = new ModeRecords();
+        public ModeRecords sprint = new ModeRecords();
+        public string car = "kestrel-s";
+        public List<string> paints = new List<string>(); // "carId=index"
+        public int mode;
+    }
+
+    /// <summary>
+    /// Settings, records and garage choices, saved as JSON in PlayerPrefs (the device's local storage;
+    /// on the web build, the browser's). Top 10 runs per mode.
+    /// </summary>
+    public static class SaveSystem
+    {
+        const string Key = "slipline.save.v1";
+        public const int MaxEntries = 10;
+        static SaveData data;
+
+        public static SaveData Data
+        {
+            get
+            {
+                if (data != null) return data;
+                try { data = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(Key, "")); } catch (Exception) { data = null; }
+                if (data == null) data = new SaveData();
+                if (data.settings == null) data.settings = new GameSettings();
+                if (data.endless == null) data.endless = new ModeRecords();
+                if (data.sprint == null) data.sprint = new ModeRecords();
+                if (data.paints == null) data.paints = new List<string>();
+                return data;
+            }
+        }
+
+        public static void Save()
+        {
+            PlayerPrefs.SetString(Key, JsonUtility.ToJson(Data));
+            PlayerPrefs.Save();
+        }
+
+        public static ModeRecords Records(GameMode m) => m == GameMode.Sprint ? Data.sprint : Data.endless;
+
+        /// <summary>Adds a run; returns its rank (1 = new best) or 0 if it is outside the top 10.</summary>
+        public static int AddRun(GameMode m, ScoreEntry e, bool finished)
+        {
+            var r = Records(m);
+            r.runs++;
+            if (m == GameMode.Sprint && finished && (r.bestTime <= 0f || e.time < r.bestTime)) r.bestTime = e.time;
+            int rank = 0;
+            if (e.score > 0)
+            {
+                int i = 0;
+                while (i < r.entries.Count && r.entries[i].score >= e.score) i++;
+                if (i < MaxEntries)
+                {
+                    r.entries.Insert(i, e);
+                    if (r.entries.Count > MaxEntries) r.entries.RemoveRange(MaxEntries, r.entries.Count - MaxEntries);
+                    rank = i + 1;
+                }
+            }
+            Save();
+            return rank;
+        }
+
+        public static long BestAnyMode => Math.Max(Data.endless.Best, Data.sprint.Best);
+
+        public static bool IsUnlocked(CarEntry car) => car.unlockScore <= 0 || BestAnyMode >= car.unlockScore;
+
+        public static int PaintFor(string carId)
+        {
+            foreach (var p in Data.paints)
+                if (p.StartsWith(carId + "=") && int.TryParse(p.Substring(carId.Length + 1), out int v)) return v;
+            return 0;
+        }
+
+        public static void SetPaint(string carId, int index)
+        {
+            Data.paints.RemoveAll(p => p.StartsWith(carId + "="));
+            Data.paints.Add(carId + "=" + index);
+            Save();
+        }
+
+        public static void ResetRecords()
+        {
+            Data.endless = new ModeRecords();
+            Data.sprint = new ModeRecords();
+            Save();
+        }
+    }
+}

@@ -45,31 +45,50 @@ namespace Slipline
         public bool inputEnabled = true;
 
         float keySteer;
-        bool tracking;
+        const int NoTouch = int.MinValue;
+        int trackedId = NoTouch;
+
+        /// <summary>Drops the finger being tracked (e.g. when a menu opens).</summary>
+        public void Release() { trackedId = NoTouch; Touching = false; Steer = 0f; keySteer = 0f; }
 
         void Update()
         {
             float raw = 0f; bool any = false;
 
-            // ---- touch / mouse (pointer) ----
-            if (ReadPointer(out bool down, out bool held, out Vector2 pos))
+            // ---- touch / mouse: one finger steers; touches that start on UI buttons never do ----
+            var contacts = TouchZones.All();
+            if (trackedId != NoTouch)
             {
-                if (down && pos.y < Screen.height * (1f - topReserved))
+                bool found = false;
+                foreach (var c in contacts)
                 {
-                    tracking = true;
-                    Origin = mode == SliderMode.Dynamic ? pos : new Vector2(Screen.width * 0.5f, pos.y);
+                    if (c.id != trackedId) continue;
+                    found = c.held;
+                    if (found) Thumb = c.pos;
+                    break;
                 }
-                if (tracking && held)
+                if (!found) trackedId = NoTouch;
+            }
+            if (trackedId == NoTouch && inputEnabled)
+            {
+                foreach (var c in contacts)
                 {
-                    Thumb = pos;
-                    float half = Mathf.Max(1f, Screen.width * halfWidth);
-                    float x = Mathf.Clamp((pos.x - Origin.x) / half, -1f, 1f);
-                    raw = Shape(x);
-                    any = true;
+                    if (!c.began || !c.held) continue;
+                    if (c.pos.y > Screen.height * (1f - topReserved) || TouchZones.IsBlocked(c.pos)) continue;
+                    trackedId = c.id;
+                    Origin = mode == SliderMode.Dynamic ? c.pos : new Vector2(Screen.width * 0.5f, c.pos.y);
+                    Thumb = c.pos;
+                    break;
                 }
             }
-            if (!held_) tracking = false;
-            Touching = tracking;
+            if (trackedId != NoTouch)
+            {
+                float half = Mathf.Max(1f, Screen.width * halfWidth);
+                float x = Mathf.Clamp((Thumb.x - Origin.x) / half, -1f, 1f);
+                raw = Shape(x);
+                any = true;
+            }
+            Touching = trackedId != NoTouch;
 
             // ---- keyboard / gamepad ----
             float key = ReadKeys();
@@ -90,50 +109,6 @@ namespace Slipline
             if (a <= deadZone) return 0f;
             a = (a - deadZone) / (1f - deadZone);
             return Mathf.Sign(x) * Mathf.Pow(a, responseCurve);
-        }
-
-        bool held_;
-
-        bool ReadPointer(out bool down, out bool held, out Vector2 pos)
-        {
-            down = false; held = false; pos = default;
-#if SLIPLINE_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
-            var ts = Touchscreen.current;
-            if (ts != null && (ts.primaryTouch.press.isPressed || ts.primaryTouch.press.wasReleasedThisFrame))
-            {
-                held = ts.primaryTouch.press.isPressed;
-                down = ts.primaryTouch.press.wasPressedThisFrame;
-                pos = ts.primaryTouch.position.ReadValue();
-                held_ = held;
-                return true;
-            }
-            var m = Mouse.current;
-            if (m != null)
-            {
-                held = m.leftButton.isPressed;
-                down = m.leftButton.wasPressedThisFrame;
-                pos = m.position.ReadValue();
-                held_ = held;
-                return true;
-            }
-#elif ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.touchCount > 0)
-            {
-                var t = Input.GetTouch(0);
-                down = t.phase == TouchPhase.Began;
-                held = t.phase != TouchPhase.Ended && t.phase != TouchPhase.Canceled;
-                pos = t.position;
-                held_ = held;
-                return true;
-            }
-            held = Input.GetMouseButton(0);
-            down = Input.GetMouseButtonDown(0);
-            pos = Input.mousePosition;
-            held_ = held;
-            return true;
-#endif
-            held_ = false;
-            return false;
         }
 
         static float ReadKeys()

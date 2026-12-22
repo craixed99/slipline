@@ -15,7 +15,11 @@ namespace Slipline
     {
         public VehicleController car;
         public ChaseCamera chase;
-        public PhysicsTestBootstrap bootstrap;
+        public GameManager bootstrap;
+        [Tooltip("Pixels to leave free at the top (the game HUD).")]
+        public float topOffset;
+        public bool drawSlider;
+        public bool showReadout = true;
         public SliderSteering steering;
 
         bool showStats = true, showTune;
@@ -90,16 +94,16 @@ namespace Slipline
             if (label == null) Styles();
             var safe = Screen.safeArea;
             // IMGUI's origin is top-left; safeArea's is bottom-left
-            float top = Screen.height - safe.yMax, left = safe.xMin, width = safe.width;
+            float top = Screen.height - safe.yMax + topOffset, left = safe.xMin, width = safe.width;
             var sim = car.Sim;
             float pad = 8 * scale;
 
             // ---- big readout ----
-            GUI.Label(new Rect(left, top + pad, width, 40 * scale),
+            if (showReadout) GUI.Label(new Rect(left, top + pad, width, 40 * scale),
                 $"{sim.speed * 3.6f:F0} km/h   {(sim.DriftDeg > 2 ? sim.DriftDeg.ToString("F0") + "°" : "")}", big);
 
             // ---- buttons ----
-            float by = top + 44 * scale, bw = (width - pad * 6) / 5f;
+            float by = top + (showReadout ? 44 : 4) * scale, bw = (width - pad * 6) / 5f;
             float bx = left + pad;
             if (GUI.Button(new Rect(bx, by, bw, button.fixedHeight), $"Cam: {chase.preset}", button)) chase.Cycle();
             bx += bw + pad;
@@ -128,7 +132,7 @@ namespace Slipline
             if (showStats && !showTune) DrawStats(new Rect(left + pad, panelTop, Mathf.Min(width - pad * 2, 300 * scale), 280 * scale));
             if (showStats && showTune) DrawTune(new Rect(left + pad, panelTop, width - pad * 2, Screen.height * 0.42f));
 
-            DrawSlider();
+            if (drawSlider) DrawSlider();
         }
 
         void DrawStats(Rect r)
