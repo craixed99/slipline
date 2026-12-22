@@ -154,7 +154,7 @@ namespace Slipline
         {
             state = s;
             // engine quieter behind the menu and results; everything stops while paused
-            if (audio != null) audio.background = s == State.Menu || s == State.Results;
+            if (audio != null) { audio.background = s == State.Results; audio.muted = s == State.Menu; }
             ApplyVolumes();
             if (music != null)
             {

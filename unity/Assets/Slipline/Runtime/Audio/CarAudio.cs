@@ -14,8 +14,10 @@ namespace Slipline
     public class CarAudio : MonoBehaviour
     {
         public VehicleController car;
-        [Tooltip("Quieter engine while the menu or results are up.")]
+        [Tooltip("Quieter engine while the results are up.")]
         public bool background;
+        [Tooltip("No car sound at all (main menu and garage).")]
+        public bool muted;
 
         static readonly float[] Mix = { 0.6f, 0.6f, 0.28f, 0.4f, 0.38f, 0.22f };
         static readonly Dictionary<string, SoundOut.Clip[]> engineClips = new Dictionary<string, SoundOut.Clip[]>();
@@ -24,7 +26,7 @@ namespace Slipline
         SoundOut.Voice engLow, engHigh, vTurbo, vScreech, vGravel, vRoad;
         readonly CarSoundModel model = new CarSoundModel();
         string engineId;
-        float bg = 1f;
+        float bg = 0f; // the game starts on the (silent) menu
 
         void Start()
         {
@@ -80,9 +82,9 @@ namespace Slipline
             bool active = car.controlsEnabled;
             float throttle = active ? car.LastThrottle : 0f;
             model.Update(dt, car.Sim, throttle, car.LastHandbrake, car.Session.onGrass, active);
-            bg = Mathf.MoveTowards(bg, background ? 0.4f : 1f, dt * 2f);
+            bg = Mathf.MoveTowards(bg, muted ? 0f : background ? 0.4f : 1f, dt * 2f);
             float slow = Mathf.Lerp(0.82f, 1f, Time.timeScale); // slow motion lowers everything a little
-            float other = Mathf.Min(1f, bg + 0.3f);
+            float other = muted ? bg : Mathf.Min(1f, bg + 0.3f);
 
             engLow.Set(model.engineLowVol * Mix[0] * bg, model.engineLowPitch * slow, model.engineCutoff);
             engHigh.Set(model.engineHighVol * Mix[1] * bg, model.engineHighPitch * slow, model.engineCutoff);
