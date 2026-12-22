@@ -79,35 +79,35 @@ namespace Slipline
                     if (t.name == "Spin") (front ? frontSpin : rearSpin).Add(MakePart(t, Vector3.right, Vector3.right));
             }
 
-            // one shared paint material for every renderer that uses "Paint"; same for the tail lights
+            // Convert every glTF material to URP Lit (MaterialLibrary.FromGltf), once per source material.
+            // "Paint" and "TailLight" stay single shared instances so the garage and brakes can drive them.
+            var converted = new Dictionary<Material, Material>();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
                 var mats = r.sharedMaterials;
-                bool changed = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
-                    if (mats[i] == null) continue;
-                    string n = mats[i].name;
-                    if (n.StartsWith("Paint"))
+                    var src = mats[i];
+                    if (src == null) continue;
+                    if (!converted.TryGetValue(src, out var m))
                     {
-                        if (paintMat == null) paintMat = new Material(mats[i]) { name = "Paint (instance)" };
-                        mats[i] = paintMat; changed = true;
-                    }
-                    else if (n.StartsWith("TailLight"))
-                    {
-                        if (tailMat == null)
+                        m = MaterialLibrary.FromGltf(src);
+                        converted[src] = m;
+                        if (src.name.StartsWith("Paint") && paintMat == null) paintMat = m;
+                        if (src.name.StartsWith("TailLight") && tailMat == null)
                         {
-                            tailMat = new Material(mats[i]) { name = "TailLight (instance)" };
-                            tailEmission = GetColor(tailMat, "emissiveFactor", "_EmissionColor");
+                            tailMat = m;
+                            tailEmission = GetColor(m, "_EmissionColor");
                         }
-                        mats[i] = tailMat; changed = true;
                     }
+                    mats[i] = m;
                 }
-                if (changed) r.sharedMaterials = mats;
-                r.shadowCastingMode = r.name.Contains("ShadowBlob")
-                    ? UnityEngine.Rendering.ShadowCastingMode.Off
-                    : UnityEngine.Rendering.ShadowCastingMode.On;
-                r.receiveShadows = true;
+                r.sharedMaterials = mats;
+                bool blob = r.name.Contains("ShadowBlob");
+                r.shadowCastingMode = blob ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+                r.receiveShadows = !blob;
+                // the blob is a soft texture; without it, it would be a hard rectangle
+                if (blob && (mats.Length == 0 || mats[0] == null || mats[0].GetTexture("_BaseMap") == null)) r.enabled = false;
             }
         }
 
@@ -129,9 +129,8 @@ namespace Slipline
             PaintIndex = ((index % Entry.paints.Length) + Entry.paints.Length) % Entry.paints.Length;
             if (paintMat == null) return;
             var p = Entry.paints[PaintIndex];
-            SetColor(paintMat, p.color, "baseColorFactor", "_BaseColor", "_Color");
-            SetFloat(paintMat, p.metallic, "metallicFactor", "_Metallic");
-            SetFloat(paintMat, 1f - p.smoothness, "roughnessFactor");
+            SetColor(paintMat, p.color, "_BaseColor");
+            SetFloat(paintMat, p.metallic, "_Metallic");
             SetFloat(paintMat, p.smoothness, "_Smoothness");
         }
 
@@ -149,7 +148,7 @@ namespace Slipline
             if (tailMat != null)
             {
                 var c = tailEmission * (braking ? 3.5f : 1f);
-                SetColor(tailMat, c, "emissiveFactor", "_EmissionColor");
+                SetColor(tailMat, c, "_EmissionColor");
             }
         }
 

@@ -103,14 +103,51 @@ namespace Slipline.EditorTools
 #endif
         }
 
+        /// <summary>
+        /// URP Lit templates under Resources, one per keyword set the game uses at runtime (opaque,
+        /// transparent, emissive, emissive transparent). Materials made from them at runtime share their
+        /// shader variants, and saving them as assets keeps exactly those variants in device builds.
+        /// </summary>
         static void EnsureMaterialTemplate()
         {
             Directory.CreateDirectory(ResourcesDir);
-            string path = ResourcesDir + "/LitTemplate.mat";
-            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
-            AssetDatabase.CreateAsset(new Material(shader) { name = "LitTemplate" }, path);
+            Template("LitTemplate", shader, false, false);
+            Template("LitTransparentTemplate", shader, true, false);
+            Template("LitEmissiveTemplate", shader, false, true);
+            Template("LitEmissiveTransparentTemplate", shader, true, true);
+        }
+
+        static void Template(string name, Shader shader, bool transparent, bool emissive)
+        {
+            string path = ResourcesDir + "/" + name + ".mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            if (transparent)
+            {
+                mat.SetFloat("_Surface", 1f);
+                mat.SetFloat("_Blend", 0f);
+                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+                mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.SetOverrideTag("RenderType", "Transparent");
+                mat.renderQueue = (int)RenderQueue.Transparent;
+            }
+            if (emissive)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                mat.SetColor("_EmissionColor", Color.white);
+            }
+            EditorUtility.SetDirty(mat);
         }
 
         /// <summary>Procedural sky (built-in shader, works in URP). Saved under Resources so it ships.</summary>
