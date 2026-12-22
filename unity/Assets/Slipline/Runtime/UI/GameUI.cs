@@ -339,7 +339,6 @@ namespace Slipline
             AddSetting("Steering slider", ref y, () => new[] { "Follows thumb", "Fixed centre" }[s.steerMode], () => s.steerMode = (s.steerMode + 1) % 2);
             AddSetting("Steering sensitivity", ref y, () => new[] { "Low", "Medium", "High" }[s.sensitivity], () => s.sensitivity = (s.sensitivity + 1) % 3);
             AddSetting("Invert steering", ref y, () => onOff[s.invertSteering ? 1 : 0], () => s.invertSteering = !s.invertSteering);
-            AddSetting("Handbrake button", ref y, () => new[] { "Hidden", "Right", "Left" }[s.handbrakeButton], () => s.handbrakeButton = (s.handbrakeButton + 1) % 3);
             AddSetting("Camera", ref y, () => new[] { "Close", "Regular", "Far" }[s.camera], () => s.camera = (s.camera + 1) % 3);
             AddSetting("Graphics", ref y, () => new[] { "Low", "Balanced", "High" }[s.quality], () => s.quality = (s.quality + 1) % 3);
             AddSetting("Show FPS", ref y, () => onOff[s.showFps ? 1 : 0], () => s.showFps = !s.showFps);
@@ -353,9 +352,9 @@ namespace Slipline
 
             var help = UIKit.Label(settings,
                 "STEER  Put a thumb down on the lower screen and slide left or right.\n" +
-                "HANDBRAKE  Hold the round button (Space on a keyboard).\n" +
-                "Drift through corners to fill the pot; it banks when the drift ends, times the multiplier. " +
-                "Running wide onto the grass or spinning loses it.",
+                "Drift through corners: points count up while you slide, times the multiplier, which climbs the longer " +
+                "you keep drifting. The longer you drive without drifting, the faster the car gets. " +
+                "Leaving the road or hitting a pillar ends the run.",
                 11, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Italic);
             help.fontStyle = FontStyle.Normal;
             help.lineSpacing = 1.1f;

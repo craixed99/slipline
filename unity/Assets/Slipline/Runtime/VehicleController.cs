@@ -75,7 +75,7 @@ namespace Slipline
             LastSteer = steer;
             var inp = VehicleInput.Auto(steer);
             if (botDriving) inp.handbrake = bot.handbrake;
-            else if (handbrake != null) inp.handbrake = handbrake.Value;
+            // the player has no handbrake (removed: steering alone drifts the car, as in Drifto)
             LastHandbrake = inp.handbrake;
             LastThrottle = inp.throttle;
             return inp;

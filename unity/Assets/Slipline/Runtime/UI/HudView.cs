@@ -125,7 +125,7 @@ namespace Slipline
         {
             if (hbButton == null) return;
             var s = SaveSystem.Data.settings;
-            hbButton.gameObject.SetActive(s.handbrakeButton != 0);
+            hbButton.gameObject.SetActive(false); // no handbrake: steering alone drifts the car, as in Drifto
             bool left = s.handbrakeButton == 2;
             UIKit.Place(hbButton.rectTransform, new Vector2(left ? 0f : 1f, 0f), new Vector2(left ? 0f : 1f, 0f), new Vector2(left ? 20f : -20f, 34f), new Vector2(88f, 88f));
             fps.gameObject.SetActive(s.showFps);
@@ -223,7 +223,7 @@ namespace Slipline
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
                 hint.text = SaveSystem.Records(run.mode, gm.level).runs < 3
-                    ? "Slide a thumb on the lower screen to steer.\nHold HAND BRAKE to kick the back out."
+                    ? "Slide a thumb on the lower screen to steer.\nSteer hard to kick the back out."
                     : "";
             }
             else if (run.phase == RunPhase.Driving && run.time < 0.8f)
