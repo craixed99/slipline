@@ -24,11 +24,20 @@ static class Program
     static int Main(string[] args)
     {
         var p = new VehicleParams();
+        if (args.Contains("--drift-study")) { DriftStudy(); return 0; }
         Accel(p);
         StepSteer(p, "release", 1.0f);
         StepSteer(p, "hold", 1.0f);
         StepSteer(p, "counter", 1.0f);
         PartialSteer(p);
+        {
+            // a balanced drift holds its speed; a full-lock slide still slows the car for hairpins
+            string Num(string t) => t.Split(' ')[2];
+            var bal = HeldSlide(p, 7f, 0.6f); var full = HeldSlide(p, 7f, 1f);
+            float b0 = float.Parse(bal.Split(' ')[0]), b1 = float.Parse(Num(bal)), f0 = float.Parse(full.Split(' ')[0]), f1 = float.Parse(Num(full));
+            Check("balanced drift keeps its speed", b1 >= b0 * 0.85f, "60% steer held 3.5 s: " + bal);
+            Check("full-lock drift still slows the car", f1 <= f0 * 0.7f, "full lock held 3.5 s: " + full);
+        }
         CourseGeometry();
         FrameRateIndependence(p);
         Bots(p, args.Contains("--long") ? 300f : 180f);
@@ -206,7 +215,8 @@ static class Program
         for (int i = 0; i < steps; i++)
         {
             float steer = bot.Update(car, track, ses.q.s, Dt);
-            ses.StepOnce(VehicleInput.Auto(steer));
+            var inp = VehicleInput.Auto(steer); inp.handbrake = bot.handbrake;
+            ses.StepOnce(inp);
             float d = car.DriftDeg;
             var f = (RoadFeature)ses.q.feature;
             featTime.TryGetValue(f, out var ft);
@@ -218,8 +228,8 @@ static class Program
             maxDrift = MathF.Max(maxDrift, d);
             if (d > 100 && !spinning) { spins++; spinning = true; }
             if (d < 60) spinning = false;
-            if (Environment.GetEnvironmentVariable("TRACE") == "1" && bot.analog && ses.q.s > 960 && ses.q.s < 1060 && i % 12 == 0)
-                Console.WriteLine($"  s {ses.q.s:F0} {f} k {ses.q.k:F3} v {car.speed * 3.6f:F0} steer {steer:F2} in {car.steerInput:F2} wheel {Deg(car.steerAngle):F0} slip {Deg(car.slipAngle):F0} lim {Deg(car.driftLimit):F0} lat {ses.q.lateral:F1}");
+            if (Environment.GetEnvironmentVariable("TRACE") == "1" && !bot.analog && ses.q.s > 930 && ses.q.s < 1110 && i % 12 == 0)
+                Console.WriteLine($"  s {ses.q.s:F0} {f} k {ses.q.k:F3} v {car.speed * 3.6f:F0} hb {bot.handbrake:F0} steer {steer:F2} in {car.steerInput:F2} wheel {Deg(car.steerAngle):F0} slip {Deg(car.slipAngle):F0} lim {Deg(car.driftLimit):F0} lat {ses.q.lateral:F1}");
             if (ses.offRoad) { offAt = ses.q.s - s0; where = f.ToString(); break; }
         }
         float T = ses.time;
@@ -563,5 +573,66 @@ static class Program
         w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
         w.Write("data".ToCharArray()); w.Write(bytes);
         foreach (var v in data) w.Write((short)(MathF.Max(-1f, MathF.Min(1f, v)) * 32000f));
+    }
+
+    /// <summary>Speed kept through drifts: the bot drives 120 s; reports speed in and out of slides and the slowdown rate while sliding.</summary>
+    static string DriftSpeed(VehicleParams p, int seed = 5)
+    {
+        var track = ProceduralCourse.Endless(seed);
+        var car = new DriftVehicleSim(p);
+        var ses = new DriveSession(car, track);
+        ses.Respawn(5f, 0f);
+        var bot = new SteerBot(analog: true);
+        double vDrift = 0, vGrip = 0, decel = 0; int nD = 0, nG = 0, offs = 0; float prev = 0;
+        float minDriftV = 99;
+        int steps = (int)(120f / Dt);
+        for (int i = 0; i < steps; i++)
+        {
+            var bi = VehicleInput.Auto(bot.Update(car, track, ses.q.s, Dt)); bi.handbrake = bot.handbrake;
+            ses.StepOnce(bi);
+            if (ses.offRoad) { offs++; ses.Respawn(ses.q.s, 12f); prev = car.speed; continue; }
+            if (i > 120 * 5)
+            {
+                if (car.DriftDeg > 15f) { vDrift += car.speed; nD++; decel += (prev - car.speed) / Dt; minDriftV = MathF.Min(minDriftV, car.speed); }
+                else { vGrip += car.speed; nG++; }
+            }
+            prev = car.speed;
+        }
+        return $"drifting {100f * nD / (nD + nG):F0}% of the time at {vDrift / Math.Max(1, nD) * 3.6:F0} km/h (lowest {minDriftV * 3.6f:F0}), gripping at {vGrip / Math.Max(1, nG) * 3.6:F0} km/h, losing {decel / Math.Max(1, nD) * 3.6:F1} km/h per s while sliding, {offs} off-road, {ses.q.s / 1000f:F1} km";
+    }
+
+    /// <summary>Held 30° slide from 100 km/h for 2 s at full throttle: speed lost.</summary>
+    static string HeldSlide(VehicleParams p, float flickAt = 2.5f, float hold = 1f)
+    {
+        var track = ProceduralCourse.Endless(1);
+        var car = new DriftVehicleSim(p);
+        var ses = new DriveSession(car, track);
+        ses.Respawn(5f, 0f);
+        car.speed = 0f;
+        // set the car moving at 100 km/h, then flick into a slide and hold the steering
+        float v0 = 0f, vEnd = 0f, maxAng = 0f;
+        for (int i = 0; i < (int)((flickAt + 3.5f) / Dt); i++)
+        {
+            float t = i * Dt;
+            float steer = t < flickAt ? 0f : t < flickAt + 0.3f ? -1f : hold;
+            ses.StepOnce(VehicleInput.Auto(steer));
+            if (MathF.Abs(t - flickAt) < Dt / 2) v0 = car.speed;
+            if (t > flickAt + 0.3f) maxAng = MathF.Max(maxAng, car.DriftDeg);
+            vEnd = car.speed;
+        }
+        return $"{v0 * 3.6f:F0} -> {vEnd * 3.6f:F0} km/h (peak {maxAng:F0}°)";
+    }
+
+    static void DriftStudy()
+    {
+        foreach (var (name, scrub, curve, assist) in new[] { ("old 5.5 c3", 5.5f, 3f, 0f), ("6 c6 a.6", 6f, 6f, 0.6f), ("7 c8 a.6", 7f, 8f, 0.6f), ("5 c6 a.7", 5f, 6f, 0.7f), ("8 c10 a.7", 8f, 10f, 0.7f) })
+        {
+            var p = new VehicleParams { slideScrub = scrub, scrubCurve = curve, slideDriveAssist = assist };
+            var full = BotRun(p, new SteerBot(analog: false), 180f);
+            var slider = BotRun(p, new SteerBot(analog: true), 180f);
+            Console.WriteLine($"{name,-10} {DriftSpeed(p)}");
+            Console.WriteLine($"{"",-10} full-lock hold: {HeldSlide(p)}, from speed {HeldSlide(p, 7f)}; 60% steer hold: {HeldSlide(p, 2.5f, 0.6f)}, from speed {HeldSlide(p, 7f, 0.6f)}");
+            Console.WriteLine($"{"",-10} full-lock bot off at {full.offRoadAt:F0} ({full.where}), slider bot off at {slider.offRoadAt:F0}");
+        }
     }
 }

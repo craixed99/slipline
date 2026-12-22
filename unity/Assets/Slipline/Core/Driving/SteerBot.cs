@@ -4,7 +4,7 @@ namespace Slipline.Core
 {
     /// <summary>
     /// Automated drivers used by the physics tests, the menu attract mode and the debug "bot
-    /// drive". They only steer; throttle is automatic, as in the real control scheme.
+    /// drive". They steer and pull the handbrake before corners that are too fast; throttle is automatic, as in the real control scheme.
     /// </summary>
     public class SteerBot
     {
@@ -14,6 +14,12 @@ namespace Slipline.Core
         public float steer;
         /// <summary>Gain of early drift initiation before corners that are too fast to grip through (0 = off).</summary>
         public float anticipate = 0.06f;
+        /// <summary>Pull the handbrake when the corner ahead is this much (m/s) too fast to drift through (0 = never).</summary>
+        public float handbrakeExcess = 2.5f;
+        /// <summary>Deceleration (m/s²) the bot plans on when slowing for a corner by drifting.</summary>
+        public float planDecel = 5f;
+        /// <summary>Handbrake output (0..1), set alongside the steering.</summary>
+        public float handbrake;
 
         float timer, lastVelDir, scrubCommit;
         bool hasLast;
@@ -61,13 +67,15 @@ namespace Slipline.Core
                     if (MathF.Abs(kk) < 1e-4f) continue;
                     float vGrip = MathF.Sqrt(car.p.grip * 9.81f / MathF.Abs(kk)) * 1.05f;
                     if (car.speed <= vGrip) continue;
-                    float needD = (car.speed * car.speed - vGrip * vGrip) / (2f * 5f);
+                    float needD = (car.speed * car.speed - vGrip * vGrip) / (2f * planDecel);
                     if (d > needD + 6f) continue;
                     float excess = car.speed - vGrip;
                     if (excess > best) { best = excess; sign = MathF.Sign(kk); }
                 }
                 if (best > 0f) e += sign * MathF.Min(0.5f, best * anticipate);
                 scrubCommit = best > 0f ? sign * MathF.Min(1f, 0.45f + best * anticipate * 3f) : 0f;
+                // only while already turning into the corner, as a player would (a straight-line pull kicks the tail out at random)
+                handbrake = handbrakeExcess > 0f && best > handbrakeExcess && steer * sign > 0.5f ? 1f : 0f;
             }
             if (analog)
             {

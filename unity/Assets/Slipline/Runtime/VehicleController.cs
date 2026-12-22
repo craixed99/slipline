@@ -73,7 +73,8 @@ namespace Slipline
             if (!controlsEnabled) { LastSteer = 0f; LastThrottle = 0f; return default; }
             LastSteer = steer;
             var inp = VehicleInput.Auto(steer);
-            if (!botDriving && handbrake != null) inp.handbrake = handbrake.Value;
+            if (botDriving) inp.handbrake = bot.handbrake;
+            else if (handbrake != null) inp.handbrake = handbrake.Value;
             LastHandbrake = inp.handbrake;
             LastThrottle = inp.throttle;
             return inp;

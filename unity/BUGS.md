@@ -96,3 +96,15 @@ Updated with every milestone. Newest first within each section.
 - Settings: Music and Sound, each Off / Quiet / Full.
 - Not yet: wall-hit sounds (no wall collisions yet); only one race track and one menu track.
 - Browsers start audio only after the first tap; Unity handles that.
+
+## Drift speed (tuned after playtest feedback: "decelerates too much while drifting")
+
+- Measured with `dotnet run -- --drift-study` in CoreTests. Before: a held full-lock slide went 54 -> 22 km/h
+  in 3.5 s, 98 -> 47 km/h; a 60% steer drift 98 -> 80.
+- Now: `slideScrub` 6 with `scrubCurve` 6 (balanced drifts up to ~35° barely scrub; only full lock near the
+  angle limit brakes hard) and `slideDriveAssist` 0.6 (throttle pushes along the path while sliding).
+  60% steer drift 98 -> 88 km/h (and gains speed from 54); full lock 98 -> 51, so a deep drift still slows
+  you for a hairpin.
+- Bots now pull the handbrake while turning into corners that are too fast; the sprint bot finishes with no
+  resets. The slider bot's R24 hairpin miss is unchanged (known, see above).
+- Needs a playtest on the phone: whether full-lock drifts still feel too slow.

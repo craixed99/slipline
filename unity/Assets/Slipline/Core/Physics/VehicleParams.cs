@@ -80,13 +80,28 @@ namespace Slipline.Core
         public float maxDriftAngle = 0.85f;
         /// <summary>Strength of the anti-spin spring near the max drift angle.</summary>
         public float antiSpin = 14f;
-        /// <summary>Extra speed scrub while sliding (N per kg at a 45° slide). Drifting is the only brake.</summary>
-        public float slideScrub = 5.5f;
+        /// <summary>
+        /// Extra speed scrub while sliding (N per kg at a 45° slide). With <see cref="scrubCurve"/> 6 a
+        /// balanced drift (about 30°) keeps its speed and only full-lock slides near the angle limit brake
+        /// hard, so a deep drift is how you slow for a hairpin. (Was 5.5 with curve 3, which slowed every drift.)
+        /// </summary>
+        public float slideScrub = 6f;
         /// <summary>
         /// Shape of scrub versus slide angle. 1 = proportional to sin(angle); higher = medium slides keep
         /// their speed and deep slides brake much harder. 0 = the original Three.js formula.
         /// </summary>
-        public float scrubCurve = 3f;
+        public float scrubCurve = 6f;
+        /// <summary>
+        /// Speed (m/s) at which the scrub is exactly <see cref="slideScrub"/>; it scales with (speed / this)²,
+        /// so fast drifts bleed speed down towards a steady drifting pace while slower ones keep their
+        /// momentum. 0 = no speed dependence.
+        /// </summary>
+        public float scrubSpeedRef = 0f;
+        /// <summary>
+        /// 0..1: while sliding, how much of the rear drive force pushes along the direction of travel
+        /// instead of along the car's nose. Throttle then carries the car through a held drift.
+        /// </summary>
+        public float slideDriveAssist = 0.6f;
         /// <summary>Yaw damping (1/s).</summary>
         public float yawDamping = 0.35f;
         /// <summary>Damping of the drift-angle rate. Stops held slides from see-sawing.</summary>

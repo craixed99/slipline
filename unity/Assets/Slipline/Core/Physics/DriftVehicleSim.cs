@@ -192,7 +192,15 @@ namespace Slipline.Core
                 float scrub = s.scrubCurve > 0f
                     ? s.slideScrub * s.mass * MathF.Pow(sb / 0.7071f, s.scrubCurve)
                     : s.slideScrub * s.mass * sb * (0.4f + 0.6f * MathF.Max(rearSliding, sb));
+                if (s.scrubSpeedRef > 0f) { float sr = spd / s.scrubSpeedRef; scrub *= sr * sr; }
                 fLong -= scrub * vl / spd; fLat -= scrub * vt / spd;
+                // drift drive assist: turn part of the rear push from the nose to the direction of travel
+                if (s.slideDriveAssist > 0f && fxR > 0f && vl > 0f)
+                {
+                    float a = s.slideDriveAssist * Clamp01(sb / 0.42f) * fxR;
+                    fLong += a * (vl / spd - 1f);
+                    fLat += a * vt / spd;
+                }
             }
             float torque = s.cgToFront * (fyF * MathF.Cos(delta) + fxF * MathF.Sin(delta)) - s.cgToRear * fyR;
 
