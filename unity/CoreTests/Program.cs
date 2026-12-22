@@ -403,7 +403,7 @@ static class Program
             int pillarCount = 0;
             if (style == CourseStyle.CarPark)
             {
-                ses.grassGrip = 1f; ses.grassDrag = 0f;
+                ses.grassGrip = 1f; ses.grassDrag = 0f; ses.grassMargin = 5.6f; ses.offRoadLimit = 6.2f;
                 run.pillars = new PillarField(track);
                 // every pillar stands outside the lane everywhere (never in a U-turn's other leg)
                 var check = new PillarField(track); check.Ensure(3000f);

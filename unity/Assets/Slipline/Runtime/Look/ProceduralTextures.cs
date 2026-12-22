@@ -232,8 +232,8 @@ namespace Slipline
         }
 
         /// <summary>
-        /// Car park bays beside the lane (u across, v along; one tile = two 2.5 m bays): smooth dark
-        /// concrete with tyre stains, white bay lines across, and a yellow line along the lane edge (u = 0).
+        /// Car park bays beside the driving aisle (u across, v along; one tile = two 2.5 m bays): the same
+        /// dark concrete as the floor, with white bay lines across.
         /// </summary>
         public static Texture2D ParkingBay()
         {
@@ -244,10 +244,9 @@ namespace Slipline
                 for (int x = 0; x < w; x++)
                 {
                     float n = Fbm(x, y, w, h, 4, 3, 91), g = Hash(x, y, 93);
-                    var c = new Color(0.25f, 0.26f, 0.28f) * (0.85f + n * 0.25f + g * 0.05f);
-                    bool bayLine = (y % 32) < 2 && x > 6;
+                    var c = new Color(0.24f, 0.245f, 0.26f) * (0.82f + n * 0.3f + g * 0.05f);
+                    bool bayLine = (y % 32) < 2 && x > 10 && x < 60;
                     if (bayLine) c = new Color(0.86f, 0.86f, 0.84f) * (0.92f + g * 0.08f);
-                    if (x < 3) c = new Color(0.92f, 0.74f, 0.16f) * (0.9f + g * 0.1f);
                     c.a = 1f;
                     px[y * w + x] = C(c);
                 }
@@ -256,7 +255,7 @@ namespace Slipline
             return tex;
         }
 
-        /// <summary>Car park floor and ceiling: dark sealed concrete with faint slab joints.</summary>
+        /// <summary>Car park floor and ceiling: dark sealed concrete (no joints, so tiles line up anywhere).</summary>
         public static Texture2D CarParkFloor()
         {
             const int w = 64, h = 64;
@@ -267,7 +266,6 @@ namespace Slipline
                 {
                     float n = Fbm(x, y, w, h, 5, 3, 97), g = Hash(x, y, 99);
                     var c = new Color(0.24f, 0.245f, 0.26f) * (0.82f + n * 0.3f + g * 0.05f);
-                    if (x % 64 == 0 || y % 64 == 0) c *= 0.8f;
                     c.a = 1f;
                     px[y * w + x] = C(c);
                 }

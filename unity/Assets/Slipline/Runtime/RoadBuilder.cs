@@ -64,7 +64,7 @@ namespace Slipline
         {
             this.track = track; this.follow = follow; this.level = level; this.pillars = pillars;
             city = level == LevelId.City; hill = level == LevelId.Downhill; park = level == LevelId.CarPark;
-            if (park) { kerbWidth = 0.01f; shoulderWidth = 6.5f; }
+            if (park) { kerbWidth = 0.01f; shoulderWidth = 6.5f; railOffset = 6.9f; }
             if (city) { kerbWidth = 0.35f; shoulderWidth = 4f; }
             if (hill) treeDensity = 34f;
 
@@ -79,11 +79,14 @@ namespace Slipline
                 groundMat.mainTextureScale = new Vector2(1200f / GrassTile, 1200f / GrassTile);
                 m = new[]
                 {
-                    MaterialLibrary.Lit(park ? new Color(0.62f, 0.63f, 0.67f) : Color.white, park ? 0.32f : 0.22f, 0f, ProceduralTextures.Road(width)),
+                    // car park: no road at all, the aisle is the same bare concrete as the rest of the deck
+                    park ? MaterialLibrary.Lit(Color.white, 0.25f, 0f, ProceduralTextures.CarParkFloor())
+                         : MaterialLibrary.Lit(Color.white, 0.22f, 0f, ProceduralTextures.Road(width)),
                     city ? MaterialLibrary.Lit(Color.white, 0.2f, 0f, ProceduralTextures.CityKerb()) : MaterialLibrary.Lit(Color.white, 0.35f, 0f, ProceduralTextures.Kerb()),
                     park ? MaterialLibrary.Lit(Color.white, 0.3f, 0f, ProceduralTextures.ParkingBay())
                     : city ? MaterialLibrary.Lit(Color.white, 0.12f, 0f, ProceduralTextures.Sidewalk()) : MaterialLibrary.Lit(Color.white, 0.08f, 0f, ProceduralTextures.Shoulder()),
-                    MaterialLibrary.Lit(new Color(0.72f, 0.74f, 0.77f), 0.62f, 0.75f),
+                    park ? MaterialLibrary.Lit(new Color(0.58f, 0.58f, 0.56f), 0.15f, 0f) // concrete barrier
+                         : MaterialLibrary.Lit(new Color(0.72f, 0.74f, 0.77f), 0.62f, 0.75f),
                     MaterialLibrary.Lit(Color.white, 0.06f, 0f, grassTex),
                     groundMat,
                     palette,
@@ -249,8 +252,9 @@ namespace Slipline
                 AddV(P(h + kw, kerbTop), new Vector2(park ? 0f : su, sv));
                 AddV(P(h + kw, kerbTop), new Vector2(0f, along / 5f));
                 AddV(P(h, 0.012f), new Vector2(1f, along / 5f));
-                AddV(P(h, 0.012f), new Vector2(0f, along / 24f));
-                AddV(P(-h, 0.012f), new Vector2(1f, along / 24f));
+                float ru = park ? 2f * h / 12f : 1f, rvv = park ? along / 12f : along / 24f;
+                AddV(P(h, 0.012f), new Vector2(0f, rvv));
+                AddV(P(-h, 0.012f), new Vector2(ru, rvv));
                 AddV(P(-h, 0.012f), new Vector2(0f, along / 5f));
                 AddV(P(-h - kw, kerbTop), new Vector2(1f, along / 5f));
                 // right shoulder shares the kerb's outer edge position but needs its own uv
@@ -353,7 +357,7 @@ namespace Slipline
                 {
                     var sm = track.Get(i);
                     // outside of a left turn (k > 0) is the right side (side = -1) and vice versa
-                    bool want = hill || (!city && !park && sm.k * -side > 1f / railRadius);
+                    bool want = hill || park || (!city && sm.k * -side > 1f / railRadius);
                     if (want && runStart < 0) runStart = i;
                     if ((!want || i == i1) && runStart >= 0)
                     {

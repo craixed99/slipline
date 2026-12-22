@@ -150,8 +150,9 @@ Updated with every milestone. Newest first within each section.
 
 ## Car Park level and car-side HUD (Drifto recordings)
 
-- Car Park: an original multi-storey car park: an 11 m lane between rows of concrete pillars (hazard
-  bands), parking bays with white lines and a yellow lane line, painted arrows, a ceiling with light
+- Car Park: an original multi-storey car park with no road: one bare concrete deck, an 11 m aisle between
+  rows of concrete pillars (hazard bands), parking bays with white lines, a low concrete barrier at the
+  back of the bays (the run ends there), painted arrows, a ceiling with light
   strips, dark indoor light. Right-angle turns round the row ends, U-turns into the next aisle, chicanes.
 - Pillars (`Core/Track/PillarField.cs`; one every 22 m per side, sides staggered, 2.4 m off the lane) are one list for both drawing and the crash check: hitting one
   ends an endless run ("HIT A PILLAR") or resets the car in start to finish. The inside of tight turns has

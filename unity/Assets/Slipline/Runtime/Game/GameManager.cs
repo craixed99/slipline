@@ -148,7 +148,12 @@ namespace Slipline
             car.Init(track, startS, startSpeed);
             // car park: concrete beyond the lane (no grass slowdown), and pillars to avoid
             Pillars = lvl == LevelId.CarPark ? new PillarField(track) : null;
-            if (Pillars != null) { car.Session.grassGrip = 1f; car.Session.grassDrag = 0f; }
+            if (Pillars != null)
+            {
+                // no road: the whole deck is drivable up to the barriers at the back of the bays
+                car.Session.grassGrip = 1f; car.Session.grassDrag = 0f;
+                car.Session.grassMargin = 5.6f; car.Session.offRoadLimit = 6.2f;
+            }
             road = new GameObject("Road").AddComponent<RoadBuilder>();
             road.Init(track, car.transform, lvl, Pillars);
             look.SetLevel(lvl);
