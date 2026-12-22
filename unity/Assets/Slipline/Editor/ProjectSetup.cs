@@ -61,6 +61,8 @@ namespace Slipline.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = false;
             PlayerSettings.statusBarHidden = true;
             PlayerSettings.colorSpace = ColorSpace.Linear;
+            // portrait web page (Assets/WebGLTemplates/Slipline)
+            PlayerSettings.WebGL.template = "PROJECT:Slipline";
             PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneOnly;
             PlayerSettings.iOS.requiresFullScreen = true;
             PlayerSettings.iOS.targetOSVersionString = "15.0";
