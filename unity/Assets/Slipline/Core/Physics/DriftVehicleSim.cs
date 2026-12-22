@@ -72,6 +72,8 @@ namespace Slipline.Core
         // ---- environment (set by the game each step) ----
         /// <summary>1 on tarmac, lower on grass. Also the hook for difficulty grip drop-off.</summary>
         public float surfaceGrip = 1f;
+        /// <summary>Top speed multiplier built up by driving without drifting (1 = none).</summary>
+        public float speedBoost = 1f;
         /// <summary>Extra drag from the surface (grass).</summary>
         public float surfaceDrag;
 
@@ -89,6 +91,7 @@ namespace Slipline.Core
             r = 0; steerAngle = 0; steerInput = 0; ax = 0; ay = 0;
             slipAngle = 0; prevBeta = 0; rearSliding = 0; frontSliding = 0;
             this.speed = speed; vLong = speed; vLat = 0;
+            speedBoost = 1f;
         }
 
         static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
@@ -154,9 +157,15 @@ namespace Slipline.Core
             float muR = mu * s.rearGripBias * (1f - hb * (1f - s.handbrakeGrip));
 
             // ---- longitudinal ----
-            float topRatio = Clamp01(vl / s.topSpeed);
+            // momentum: gripping raises the top speed bit by bit, drifting (or the handbrake) takes it away
+            float slipDeg = MathF.Abs(slipAngle) * 57.2958f;
+            if (slipDeg < 8f && hb < 0.1f && vl > 5f) speedBoost += s.gripSpeedGain * dt;
+            else if (slipDeg > 14f || hb > 0.1f) speedBoost -= s.driftSpeedLoss * dt;
+            speedBoost = MathF.Max(1f, MathF.Min(1f + s.maxSpeedBoost, speedBoost));
+            float top = s.topSpeed * speedBoost;
+            float topRatio = Clamp01(vl / top);
             float drive = Clamp01(inp.throttle) * s.engineForce * (1f - topRatio * topRatio * 0.92f) * (1f - hb * 0.7f);
-            if (vl > s.topSpeed) drive = 0f;
+            if (vl > top) drive = 0f;
             float brakeF = 0f;
             if (inp.brake > 0f && MathF.Abs(vl) > 0.3f) brakeF = -MathF.Sign(vl) * Clamp01(inp.brake) * s.brakeForce;
             if (hb > 0f && MathF.Abs(vl) > 0.3f) brakeF += -MathF.Sign(vl) * hb * s.handbrakeForce;

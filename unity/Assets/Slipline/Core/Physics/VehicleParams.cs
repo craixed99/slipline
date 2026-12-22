@@ -75,6 +75,14 @@ namespace Slipline.Core
         /// <summary>Limit of the caster alignment angle (rad).</summary>
         public float maxCounter = 0.75f;
 
+        // ---- momentum (Drifto: the car keeps gaining speed the longer you don't drift) -----------
+        /// <summary>How fast the top speed grows while the car grips (fraction of top speed per second).</summary>
+        public float gripSpeedGain = 0.02f;
+        /// <summary>Most the top speed can grow on a long run without drifting (fraction: 0.5 = +50%).</summary>
+        public float maxSpeedBoost = 0.5f;
+        /// <summary>How fast the extra top speed goes while drifting (fraction per second).</summary>
+        public float driftSpeedLoss = 0.25f;
+
         // ---- drift stability ------------------------------------------------------------------
         /// <summary>Body slip angle (rad) the stabiliser holds the car under.</summary>
         public float maxDriftAngle = 0.85f;

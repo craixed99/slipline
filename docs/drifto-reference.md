@@ -168,3 +168,11 @@ from 40–76 km/h and tops out at ~100 km/h.
   (x3 → x2) during a stretch of grip driving and climbed again, rather than resetting to x1.
 - Speeds while drifting stay between 70 and 100 km/h; the run ended at 26 s on hitting a pillar (score 525).
 - The level is an open car park with pillars and painted arrows instead of a road with edges.
+
+### Momentum (owner's observation, 22 Dec 2026)
+
+The project owner reports that in Drifto the car keeps accelerating the longer you don't drift. Slipline now
+builds a top-speed bonus while the car grips (+2% of top speed per second, up to +50%: about 100 km/h
+normally, up to ~150 km/h after a long run without drifting); drifting or the handbrake takes it away
+(−25% per second). Parameters: `gripSpeedGain`, `maxSpeedBoost`, `driftSpeedLoss` in VehicleParams.
+The rate and the cap are estimates; Drifto's own values are unknown.
