@@ -13,6 +13,21 @@ Updated with every milestone. Newest first within each section.
 - **The web build is 44 MB uncompressed** (WebGL compression is off because GitHub Pages can't send the
   headers). First load on mobile data is slow; Safari caches it afterwards.
 
+## Graphics upgrade (22 Dec 2026)
+
+- **Car models are the web game's six parametric cars, exported as glTF** (`npm run export-cars`, about
+  35k triangles each) and imported by glTFast. They are original designs, not licensed manufacturer models.
+  At load time every glTF material is converted to URP Lit (`MaterialLibrary.FromGltf`): glTFast's own
+  shaders drew nothing in the first web build. Not converted: clear-coat (URP Lit has none), so paint
+  reflections are a single smooth layer.
+- **Rim styles and rim finishes from the web garage are not in Unity yet.** Each model carries its default
+  rim. Paint colours work (dev HUD: Paint).
+- **No custom shaders:** the car glass is opaque dark glass; no interior is modelled.
+- **Smoke and skid marks use URP Particles/Unlit** (transparent, vertex-coloured) from Resources materials.
+  Unverified on a phone.
+- **Post-processing and HDR on WebGL** are capped to ~1700 px render height for phones. Real-device FPS is
+  unmeasured.
+
 ## Fixed (first Unity build, 22 Dec 2026)
 
 - **First compile:** the project compiled and built for WebGL in the cloud with no errors (one CS0162 warning
@@ -41,9 +56,8 @@ Updated with every milestone. Newest first within each section.
 
 ## Unfinished by design (later stages)
 
-- **Placeholder car:** box body, cylinder wheels. Correct dimensions, wheel positions, steering and suspension
-  motion. Stage 6 replaces it with the detailed model.
-- No endless procedural generator yet (test course only), no scoring, no audio, no smoke or skid marks, no
-  game UI, no save system.
+- **Placeholder car (fallback only now):** box body, cylinder wheels; used only if a car model fails to load.
+- No endless procedural generator yet (test course only), no scoring, no audio, no game UI, no save system
+  (only the chosen car and paint are remembered).
 - Road-edge failure is a respawn in the test scene. Walls and rules come in Stage 5.
 - No iOS signing or TestFlight pipeline (Stage 8; needs an Apple Developer account).
