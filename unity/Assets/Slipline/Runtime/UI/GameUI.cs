@@ -332,6 +332,7 @@ namespace Slipline
             var s = SaveSystem.Data.settings;
             float y = 64f;
             string[] onOff = { "Off", "On" };
+            AddSetting("Music", ref y, () => new[] { "Off", "Quiet", "Full" }[s.music], () => s.music = (s.music + 1) % 3);
             AddSetting("Sound", ref y, () => new[] { "Off", "Quiet", "Full" }[s.sound], () => s.sound = (s.sound + 1) % 3);
             AddSetting("Steering slider", ref y, () => new[] { "Follows thumb", "Fixed centre" }[s.steerMode], () => s.steerMode = (s.steerMode + 1) % 2);
             AddSetting("Steering sensitivity", ref y, () => new[] { "Low", "Medium", "High" }[s.sensitivity], () => s.sensitivity = (s.sensitivity + 1) % 3);
@@ -360,12 +361,12 @@ namespace Slipline
         void AddSetting(string label, ref float y, Func<string> get, Action cycle)
         {
             var bg = UIKit.Image(settings, "Row", UIKit.Panel, UIKit.Rounded);
-            UIKit.Row(bg.rectTransform, true, y, 43f, 16f);
+            UIKit.Row(bg.rectTransform, true, y, 40f, 16f);
             var l = UIKit.Label(bg.rectTransform, label, 15, UIKit.Text, TextAnchor.MiddleLeft);
             UIKit.Stretch(l.rectTransform, 16f, 0f, 150f, 0f);
             var row = new SettingRow { get = get };
             var b = UIKit.Button(bg.rectTransform, get(), UIKit.PanelLight, UIKit.Accent, 14, null);
-            UIKit.Place(b.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-5f, 0f), new Vector2(140f, 36f));
+            UIKit.Place(b.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(140f, 33f));
             row.value = b.label;
             b.button.onClick.AddListener(() =>
             {
@@ -375,7 +376,7 @@ namespace Slipline
                 foreach (var r in settingRows) r.value.text = r.get();
             });
             settingRows.Add(row);
-            y += 47f;
+            y += 44f;
         }
 
         void ShowSettings(RectTransform from)

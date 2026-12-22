@@ -439,7 +439,39 @@ static class Program
         g.Update(0.016f, c2, 1f, 0f, false, true);
         Check("tyres screech when sliding, not when gripping", gripVol < 0.01f && g.screechVol > 0.4f, $"{gripVol:F2} gripping, {g.screechVol:F2} at 30°");
 
-        if (wavPath != null) RenderPreview(p, wavPath, shots.ToDictionary(x => x.Item1, x => x.Item2));
+        // music: loops of whole bars, seamless, in range; and how long generating them takes
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var menuM = SynthBank.MenuMusic(); var raceM = SynthBank.RaceMusic();
+        long ms = sw.ElapsedMilliseconds;
+        string musicLog = ""; bool musicOk = true;
+        foreach (var (name, buf) in new[] { ("menu", menuM), ("race", raceM) })
+        {
+            float typical = 0; for (int i = 1; i < buf.Length; i++) typical += MathF.Abs(buf[i] - buf[i - 1]);
+            typical /= buf.Length - 1;
+            float seam = MathF.Abs(buf[0] - buf[buf.Length - 1]);
+            float rms = MathF.Sqrt(buf.Average(v => v * v));
+            bool ok = buf.All(v => !float.IsNaN(v) && MathF.Abs(v) <= 0.85f) && seam < typical * 8f + 0.03f && rms > 0.05f;
+            musicOk &= ok;
+            musicLog += $" {name} {buf.Length / (float)SynthBank.MusicRate:F1} s, rms {rms:F2}, seam {seam:F3} (typical {typical:F3});";
+        }
+        Check("music loops are clean and seamless", musicOk, musicLog + $" generated in {ms} ms");
+        var clicks = new[] { SynthBank.UiClick(0), SynthBank.UiClick(1), SynthBank.UiClick(2) };
+        Check("button clicks are short and clean", clicks.All(c => c.Length < SynthBank.Rate / 4 && MathF.Abs(c[c.Length - 1]) < 0.01f && c.All(v => MathF.Abs(v) <= 0.5f)), string.Join(", ", clicks.Select(c => $"{c.Length * 1000 / SynthBank.Rate} ms")));
+
+        if (wavPath != null)
+        {
+            RenderPreview(p, wavPath, shots.ToDictionary(x => x.Item1, x => x.Item2));
+            // music preview: clicks, the menu loop played twice, then the race loop played once, at the game's rate upsampled
+            var outBuf = new List<float>();
+            foreach (var c in clicks) { outBuf.AddRange(c); outBuf.AddRange(new float[SynthBank.Rate / 3]); }
+            void AddMusic(float[] m, int times, float gain)
+            {
+                for (int r = 0; r < times; r++) foreach (var v in m) { outBuf.Add(v * gain); outBuf.Add(v * gain); }
+            }
+            AddMusic(menuM, 2, 0.7f); AddMusic(raceM, 2, 0.7f);
+            WriteWav(wavPath.Replace(".wav", "-music.wav"), outBuf.ToArray());
+            Console.WriteLine($"rendered music preview, {outBuf.Count / (float)SynthBank.Rate:F0} s");
+        }
     }
 
     /// <summary>

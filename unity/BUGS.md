@@ -88,5 +88,11 @@ Updated with every milestone. Newest first within each section.
 - `GameSfx`: countdown beeps and GO, multiplier ticks rising up a scale, banked-drift chimes (bigger at x5+ or
   5,000+), pot-lost tone, close-call whoosh, finish fanfare, crash.
 - `dotnet run -- --wav out.wav` in CoreTests renders every car plus the effects for listening.
-- Not yet: menu button clicks, crash sounds for wall hits (no wall collisions yet), music.
+- Music (`SynthMusic.cs`): original loops in A minor (Am F C G), sequenced and synthesised in code at 22 kHz.
+  Menu: 8 bars at 92 BPM, pads, bass, echoing arpeggio. Race: 16 bars at 122 BPM, drums, pumping pads,
+  bass, arpeggio, lead melody in the second half. Cross-faded by `MusicPlayer`; quieter while paused. About
+  0.15 s to generate on a desktop CPU; more in the browser (not measured on iPhone yet).
+- Menu buttons click (confirm for Play/Retry/Resume/Select, a lower note for Back/Menu).
+- Settings: Music and Sound, each Off / Quiet / Full.
+- Not yet: wall-hit sounds (no wall collisions yet); only one race track and one menu track.
 - Browsers start audio only after the first tap; Unity handles that.

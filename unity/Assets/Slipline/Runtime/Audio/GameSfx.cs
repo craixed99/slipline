@@ -12,13 +12,16 @@ namespace Slipline
     {
         [Range(0f, 1f)] public float volume = 1f;
 
-        AudioClip mult, bankSmall, bankBig, fail, whoosh, beep, go, fanfare, crash;
+        AudioClip click, confirm, back, mult, bankSmall, bankBig, fail, whoosh, beep, go, fanfare, crash;
         readonly AudioSource[] pool = new AudioSource[4];
         int next;
         int lastCount = -1;
 
         void Awake()
         {
+            click = CarAudio.Make("Click", SynthBank.UiClick(0));
+            confirm = CarAudio.Make("Confirm", SynthBank.UiClick(1));
+            back = CarAudio.Make("Back", SynthBank.UiClick(2));
             mult = CarAudio.Make("Mult", SynthBank.MultTick());
             bankSmall = CarAudio.Make("Bank", SynthBank.BankChime(false));
             bankBig = CarAudio.Make("BankBig", SynthBank.BankChime(true));
@@ -32,8 +35,21 @@ namespace Slipline
             {
                 var s = gameObject.AddComponent<AudioSource>();
                 s.playOnAwake = false; s.spatialBlend = 0f; s.priority = 16;
+                s.ignoreListenerPause = true; // clicks still sound on the pause screen
                 pool[i] = s;
             }
+        }
+
+        void OnEnable() => UIKit.Clicked += OnClick;
+        void OnDisable() => UIKit.Clicked -= OnClick;
+
+        /// <summary>Menu buttons: a confirm for the buttons that start driving, a lower note for the ones that go back.</summary>
+        void OnClick(string label)
+        {
+            string l = (label ?? "").Trim().ToUpperInvariant();
+            if (l == "PLAY" || l == "RETRY" || l == "RESUME" || l == "RESTART" || l == "SELECT") Play(confirm, 0.5f);
+            else if (l.Contains("BACK") || l == "MENU" || l == "MAIN MENU" || l == "II") Play(back, 0.45f);
+            else Play(click, 0.4f, Random.Range(0.97f, 1.03f));
         }
 
         void Play(AudioClip clip, float vol, float pitch = 1f)

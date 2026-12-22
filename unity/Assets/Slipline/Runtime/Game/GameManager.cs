@@ -56,6 +56,7 @@ namespace Slipline
         HandbrakeInput handbrake;
         CarAudio audio;
         GameSfx sfx;
+        MusicPlayer music;
         public GameSfx Sfx => sfx;
         ChaseCamera chase;
         SceneLook look;
@@ -94,6 +95,7 @@ namespace Slipline
             audio = carGo.AddComponent<CarAudio>();
             audio.car = car;
             sfx = gameObject.AddComponent<GameSfx>();
+            music = gameObject.AddComponent<MusicPlayer>();
 
             // camera and look
             var cam = Camera.main;
@@ -154,6 +156,11 @@ namespace Slipline
             // engine quieter behind the menu and results; everything stops while paused
             if (audio != null) audio.background = s == State.Menu || s == State.Results;
             AudioListener.pause = s == State.Paused;
+            if (music != null)
+            {
+                music.track = s == State.Playing || s == State.Paused || s == State.Ending ? MusicPlayer.Track.Race : MusicPlayer.Track.Menu;
+                music.paused = s == State.Paused;
+            }
             StateChanged?.Invoke(s);
         }
 
@@ -360,6 +367,7 @@ namespace Slipline
             float vol = new[] { 0f, 0.45f, 1f }[Mathf.Clamp(s.sound, 0, 2)];
             if (audio != null) audio.volume = vol;
             if (sfx != null) sfx.volume = vol;
+            if (music != null) music.volume = new[] { 0f, 0.5f, 1f }[Mathf.Clamp(s.music, 0, 2)];
             if (ui != null) ui.ApplySettings();
 
             bool wantDev = s.devOverlay || Application.absoluteURL.Contains("#debug");

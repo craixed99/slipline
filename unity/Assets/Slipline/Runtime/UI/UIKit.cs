@@ -187,6 +187,9 @@ namespace Slipline
             public RectTransform rt => (RectTransform)button.transform;
         }
 
+        /// <summary>Raised on every button press, with the button's label (for the click sound).</summary>
+        public static event Action<string> Clicked;
+
         public static Btn Button(Transform parent, string text, Color bg, Color fg, int size, Action onClick, Sprite sprite = null)
         {
             var img = Image(parent, "Button", bg, sprite != null ? sprite : Rounded, true);
@@ -201,6 +204,7 @@ namespace Slipline
             cb.fadeDuration = 0.06f;
             b.colors = cb;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => Clicked?.Invoke(text));
             if (onClick != null) b.onClick.AddListener(() => onClick());
             var label = Fill(Label(img.transform, text, size, fg));
             return new Btn { button = b, bg = img, label = label };
