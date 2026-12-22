@@ -104,8 +104,17 @@
       function fit() {
         var portrait = window.innerHeight >= window.innerWidth;
         var full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-        game.style.height = Math.max(window.innerHeight, full) + "px";
+        var h = Math.max(window.innerHeight, full) + "px";
+        // the page itself must be full height too, and not clip: iOS clips to the short viewport otherwise
+        document.documentElement.style.height = h;
+        document.body.style.height = h;
+        document.documentElement.style.overflow = "visible";
+        document.body.style.overflow = "visible";
+        document.documentElement.style.minHeight = "calc(100% + env(safe-area-inset-top))";
+        game.style.height = h;
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
       }
+      window.addEventListener("scroll", function () { if (window.scrollY !== 0) window.scrollTo(0, 0); });
       fit();
       window.addEventListener("resize", fit);
       window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
