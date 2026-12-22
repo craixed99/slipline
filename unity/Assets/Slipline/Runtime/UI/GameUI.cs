@@ -61,6 +61,7 @@ namespace Slipline
                     break;
                 case GameManager.State.Playing:
                 case GameManager.State.Ending:
+                    gm.Chase.SetMenuFraming(null);
                     ShowOnly(null, false);
                     hud.Show(true);
                     break;
@@ -90,7 +91,7 @@ namespace Slipline
             UIKit.Row(t.rectTransform, true, 12f, 44f);
             if (back != null)
             {
-                var b = UIKit.Button(screen, "\u2039 BACK", UIKit.Panel, UIKit.Text, 14, back);
+                var b = UIKit.Button(screen, "< BACK", UIKit.Panel, UIKit.Text, 14, back);
                 UIKit.Place(b.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -12f), new Vector2(84f, 44f));
             }
             return t;
@@ -113,7 +114,7 @@ namespace Slipline
             // mode cards
             endlessCard = ModeCard(menu, "ENDLESS", "Drift until you leave the road", out endlessBest, () => SelectMode(GameMode.Endless));
             UIKit.Place(endlessCard.rt, new Vector2(0.5f, 0f), new Vector2(1f, 0f), new Vector2(-5f, 196f), new Vector2(170f, 100f));
-            sprintCard = ModeCard(menu, "START TO FINISH", UIKit.Km(GameManager.SprintLength) + " course · same road every time", out sprintBest, () => SelectMode(GameMode.Sprint));
+            sprintCard = ModeCard(menu, "START TO FINISH", "3 km course · same road every time", out sprintBest, () => SelectMode(GameMode.Sprint));
             UIKit.Place(sprintCard.rt, new Vector2(0.5f, 0f), new Vector2(0f, 0f), new Vector2(5f, 196f), new Vector2(170f, 100f));
 
             var play = UIKit.Button(menu, "PLAY", UIKit.Accent, UIKit.DarkText, 26, () => gm.StartRun());
@@ -155,6 +156,7 @@ namespace Slipline
         void ShowMenu()
         {
             ShowOnly(menu, false);
+            gm.Chase.SetMenuFraming(0.12f);
             RefreshMenu();
         }
 
@@ -171,7 +173,7 @@ namespace Slipline
             }
             var entry = CarCatalog.Get(gm.CarIndex);
             string paint = entry.paints.Length > 0 ? entry.paints[gm.PaintIndex % entry.paints.Length].name : "";
-            menuCar.text = entry.displayName + "  ·  " + paint + "   \u203a";
+            menuCar.text = entry.displayName + "  ·  " + paint + "   >";
         }
 
         // ------------------------------------------------------------------------------------
@@ -193,9 +195,9 @@ namespace Slipline
             UIKit.Row(panel.rectTransform, false, 16f, 372f, 12f);
             var p = panel.rectTransform;
 
-            var prev = UIKit.Button(p, "\u2039", UIKit.PanelLight, UIKit.Text, 30, () => BrowseCar(-1));
+            var prev = UIKit.Button(p, "<", UIKit.PanelLight, UIKit.Text, 26, () => BrowseCar(-1));
             UIKit.Place(prev.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -14f), new Vector2(50f, 50f));
-            var next = UIKit.Button(p, "\u203a", UIKit.PanelLight, UIKit.Text, 30, () => BrowseCar(1));
+            var next = UIKit.Button(p, ">", UIKit.PanelLight, UIKit.Text, 26, () => BrowseCar(1));
             UIKit.Place(next.rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -14f), new Vector2(50f, 50f));
             carName = UIKit.Label(p, "", 24, UIKit.Text, TextAnchor.MiddleCenter);
             UIKit.Row(carName.rectTransform, true, 14f, 30f, 70f);
@@ -237,14 +239,13 @@ namespace Slipline
         void ShowGarage()
         {
             ShowOnly(garage, false);
-            gm.Chase.preset = ChaseCamera.Preset.Close;
+            gm.Chase.SetMenuFraming(0.42f, 6.5f, 9f);
             RefreshGarage();
         }
 
         void CloseGarage()
         {
             gm.ConfirmCar(); // a locked car on show reverts to the chosen one
-            gm.Chase.preset = (ChaseCamera.Preset)Mathf.Clamp(SaveSystem.Data.settings.camera, 0, 2);
             ShowMenu();
         }
 
@@ -329,7 +330,7 @@ namespace Slipline
             settings = MakeScreen("Settings");
             Title(settings, "SETTINGS", CloseSettings);
             var s = SaveSystem.Data.settings;
-            float y = 72f;
+            float y = 64f;
             string[] onOff = { "Off", "On" };
             AddSetting("Steering slider", ref y, () => new[] { "Follows thumb", "Fixed centre" }[s.steerMode], () => s.steerMode = (s.steerMode + 1) % 2);
             AddSetting("Steering sensitivity", ref y, () => new[] { "Low", "Medium", "High" }[s.sensitivity], () => s.sensitivity = (s.sensitivity + 1) % 3);
@@ -351,19 +352,19 @@ namespace Slipline
                 "HANDBRAKE  Hold the round button (Space on a keyboard).\n" +
                 "Drift through corners to fill the pot; it banks when the drift ends, times the multiplier. " +
                 "Running wide onto the grass or spinning loses it.",
-                12, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Normal);
-            UIKit.Row(help.rectTransform, true, y + 14f, 110f, 22f);
+                11, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Normal);
+            UIKit.Row(help.rectTransform, true, y + 8f, 90f, 22f);
         }
 
         void AddSetting(string label, ref float y, Func<string> get, Action cycle)
         {
             var bg = UIKit.Image(settings, "Row", UIKit.Panel, UIKit.Rounded);
-            UIKit.Row(bg.rectTransform, true, y, 50f, 16f);
+            UIKit.Row(bg.rectTransform, true, y, 46f, 16f);
             var l = UIKit.Label(bg.rectTransform, label, 15, UIKit.Text, TextAnchor.MiddleLeft);
             UIKit.Stretch(l.rectTransform, 16f, 0f, 150f, 0f);
             var row = new SettingRow { get = get };
             var b = UIKit.Button(bg.rectTransform, get(), UIKit.PanelLight, UIKit.Accent, 14, null);
-            UIKit.Place(b.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-6f, 0f), new Vector2(140f, 38f));
+            UIKit.Place(b.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-5f, 0f), new Vector2(140f, 36f));
             row.value = b.label;
             b.button.onClick.AddListener(() =>
             {
@@ -373,7 +374,7 @@ namespace Slipline
                 foreach (var r in settingRows) r.value.text = r.get();
             });
             settingRows.Add(row);
-            y += 56f;
+            y += 51f;
         }
 
         void ShowSettings(RectTransform from)
@@ -522,7 +523,7 @@ namespace Slipline
             resReason.text = (sprint ? "START TO FINISH" : "ENDLESS") + (r.finished ? "" : "  ·  " + r.reason) + "  ·  " + r.carName;
             resScore.text = UIKit.Score(r.score);
             bool newBest = r.rank == 1 && r.score > r.previousBest;
-            resBest.text = newBest ? "NEW BEST!" : "BEST " + UIKit.Score(Math.Max(r.previousBest, r.score));
+            resBest.text = newBest ? "NEW BEST!" : r.score == 0 && r.previousBest == 0 ? "Drift through corners to score" : "BEST " + UIKit.Score(Math.Max(r.previousBest, r.score));
             resBest.color = newBest ? UIKit.Accent : UIKit.Muted;
             resRank.text = r.rank > 1 ? "#" + r.rank + " in your records" : r.rank == 1 && !newBest ? "Equals your best" : "";
 

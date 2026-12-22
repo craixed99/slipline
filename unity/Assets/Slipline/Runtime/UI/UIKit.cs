@@ -218,7 +218,9 @@ namespace Slipline
             return m.ToString(CultureInfo.InvariantCulture) + ":" + s.ToString("00.0", CultureInfo.InvariantCulture);
         }
 
-        public static string Km(float metres) => (metres / 1000f).ToString("0.0", CultureInfo.InvariantCulture) + " km";
+        public static string Km(float metres) => metres < 1000f
+            ? Mathf.RoundToInt(metres).ToString(CultureInfo.InvariantCulture) + " m"
+            : (metres / 1000f).ToString("0.0", CultureInfo.InvariantCulture) + " km";
     }
 
     /// <summary>Keeps its RectTransform inside Screen.safeArea (Dynamic Island, home indicator).</summary>

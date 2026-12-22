@@ -56,7 +56,18 @@ namespace Slipline
 
         void Awake() { cam = GetComponent<Camera>(); }
 
-        Framing Current => preset == Preset.Close ? close : preset == Preset.Far ? far : regular;
+        [Tooltip("Menus: frame the car with this instead of the preset (car higher on screen).")]
+        public bool useCustom;
+        public Framing custom = new Framing { height = 8f, distance = 12f, fov = 52f, carScreenY = 0.05f };
+
+        Framing Current => useCustom ? custom : preset == Preset.Close ? close : preset == Preset.Far ? far : regular;
+
+        /// <summary>Show the car higher up the screen, for menus (null: back to the gameplay preset).</summary>
+        public void SetMenuFraming(float? carScreenY, float height = 8f, float distance = 12f)
+        {
+            useCustom = carScreenY.HasValue;
+            if (useCustom) custom = new Framing { height = height, distance = distance, fov = 52f, carScreenY = carScreenY.Value };
+        }
 
         /// <summary>Jump to the target next frame instead of easing (after a respawn or a new run).</summary>
         public void Snap() => init = false;
