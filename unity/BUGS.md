@@ -119,3 +119,11 @@ Updated with every milestone. Newest first within each section.
   lower and rougher.
 - Safe area: `Plugins/WebGL/SliplinePage.jslib` reads CSS env(safe-area-inset-*) for the UI.
 - Not verified on an iPhone yet.
+
+## UI style (purple/coral overhaul)
+
+- Font: Montserrat (SIL Open Font Licence, `Assets/Slipline/ThirdParty/Montserrat/OFL.txt`), Light/Medium/Bold
+  cut from the variable font and subset to Latin; in `Resources/Slipline/Fonts`. The developer overlay keeps
+  Unity's built-in font (it uses Greek letters).
+- Style inspired by a reference screenshot of a commercial menu pack; nothing from the pack itself is used.
+- Score digits are proportional in Montserrat, so a counting score shifts slightly sideways.

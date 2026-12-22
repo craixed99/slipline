@@ -41,11 +41,11 @@ namespace Slipline
             sliderRoot.SetAsFirstSibling();
             sliderLine = UIKit.Image(sliderRoot, "Line", new Color(1f, 1f, 1f, 0.28f), UIKit.Rounded).rectTransform;
             sliderCentre = UIKit.Image(sliderRoot, "Centre", new Color(1f, 1f, 1f, 0.6f)).rectTransform;
-            sliderKnob = UIKit.Image(sliderRoot, "Knob", new Color(1f, 0.69f, 0.13f, 0.9f), UIKit.Circle).rectTransform;
+            sliderKnob = UIKit.Image(sliderRoot, "Knob", new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.92f), UIKit.Circle).rectTransform;
             foreach (var r in new[] { sliderLine, sliderKnob, sliderCentre }) { r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = new Vector2(0.5f, 0.5f); }
 
             // pause
-            pause = UIKit.Button(root, "II", UIKit.Panel, UIKit.Text, 18, gm.Pause);
+            pause = UIKit.Ghost(root, "II", 17, gm.Pause);
             UIKit.Place(pause.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(46f, 46f));
             TouchZones.Block(pause.rt);
 
@@ -100,8 +100,8 @@ namespace Slipline
 
             // handbrake
             // outer image: the touch area and a thin ring; inner disc: the fill that lights up
-            hbButton = UIKit.Image(root, "Handbrake", new Color(1f, 1f, 1f, 0.45f), UIKit.Circle, true);
-            hbFill = UIKit.Image(hbButton.transform, "Fill", new Color(0.07f, 0.08f, 0.1f, 0.82f), UIKit.Circle);
+            hbButton = UIKit.Image(root, "Handbrake", new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.75f), UIKit.Circle, true);
+            hbFill = UIKit.Image(hbButton.transform, "Fill", new Color(0.1f, 0.06f, 0.18f, 0.78f), UIKit.Circle);
             UIKit.Stretch(hbFill.rectTransform, 2.5f, 2.5f, 2.5f, 2.5f);
             hbLabel = UIKit.Fill(UIKit.Label(hbButton.transform, "HAND\nBRAKE", 12, UIKit.Text));
             hbLabel.lineSpacing = 0.9f;
@@ -214,8 +214,8 @@ namespace Slipline
 
             // handbrake button feedback
             bool hb = gm.Handbrake.ButtonHeld;
-            hbFill.color = hb ? UIKit.Accent : new Color(0.07f, 0.08f, 0.1f, 0.82f);
-            hbButton.color = hb ? UIKit.Accent : new Color(1f, 1f, 1f, 0.45f);
+            hbFill.color = hb ? UIKit.Accent : new Color(0.1f, 0.06f, 0.18f, 0.78f);
+            hbButton.color = hb ? UIKit.Accent : new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.75f);
             hbLabel.color = hb ? UIKit.DarkText : UIKit.Text;
 
             // steering slider under the thumb

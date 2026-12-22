@@ -9,28 +9,29 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Slipline">
-  <meta name="theme-color" content="#0e1014">
+  <meta name="theme-color" content="#231a40">
   <meta name="description" content="Slipline: a portrait drifting game.">
   <title>{{{ PRODUCT_NAME }}}</title>
   <link rel="icon" href="TemplateData/favicon.png">
   <link rel="apple-touch-icon" href="TemplateData/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e1014;
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #231a40;
       overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     #game { position: fixed; inset: 0; }
-    #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #0e1014;
+    #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #231a40;
       touch-action: none; outline: none; }
     #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 18px; color: #f6f6f8; font: 700 15px -apple-system, system-ui, sans-serif; letter-spacing: 0.08em; background: #0e1014; }
+      gap: 18px; color: #f6f6f8; font: 700 15px -apple-system, system-ui, sans-serif; letter-spacing: 0.08em;
+      background: radial-gradient(120% 60% at 100% 100%, #6a2a3e 0%, rgba(106,42,62,0) 60%), linear-gradient(180deg, #231a40 0%, #2e1b3e 50%, #4c1d33 100%); }
     #loading img { width: 112px; height: 112px; border-radius: 26px; }
     #bar { width: 180px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15); overflow: hidden; }
-    #fill { width: 0%; height: 100%; background: #ffb020; border-radius: 3px; transition: width 0.2s; }
-    #note { color: #9aa1ab; font-weight: 500; letter-spacing: 0; font-size: 12px; }
+    #fill { width: 0%; height: 100%; background: #ec5a5d; border-radius: 3px; transition: width 0.2s; }
+    #note { color: #bfb0db; font-weight: 500; letter-spacing: 0; font-size: 12px; }
     #fs-tip { display: none; position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
-      padding: 12px 40px 12px 14px; border-radius: 14px; background: rgba(14,16,20,0.92); color: #f6f6f8;
+      padding: 12px 40px 12px 14px; border-radius: 14px; background: rgba(35,26,64,0.94); color: #f6f6f8;
       font: 500 13px/1.35 -apple-system, system-ui, sans-serif; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
-    #fs-tip b { color: #ffb020; }
+    #fs-tip b { color: #ec5a5d; }
     #fs-tip button { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border: 0; border-radius: 15px;
       background: rgba(255,255,255,0.12); color: #f6f6f8; font: 600 15px -apple-system, system-ui, sans-serif; }
     #error { display: none; max-width: 300px; text-align: center; color: #ff5c52; font-weight: 600; letter-spacing: 0; }
