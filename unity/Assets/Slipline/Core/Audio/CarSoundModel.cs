@@ -21,6 +21,8 @@ namespace Slipline.Core
 
         // outputs (volumes 0..1, pitch as playback rate)
         public float engineLowVol, engineLowPitch, engineHighVol, engineHighPitch;
+        /// <summary>Engine tone filter (Hz): muffled at idle and off the throttle, opening with revs and load.</summary>
+        public float engineCutoff = 1200f;
         public float turboVol, turboPitch;
         public float screechVol, screechPitch, gravelVol, gravelPitch, roadVol, roadPitch;
         /// <summary>True for the one update in which the blow-off valve opens (upshift or lift off boost).</summary>
@@ -75,6 +77,8 @@ namespace Slipline.Core
             load *= 1f - 0.55f * shiftCut;
             engineLowVol = load * MathF.Cos(x * MathF.PI / 2f) * 0.9f;
             engineHighVol = load * MathF.Sin(x * MathF.PI / 2f) * 0.75f;
+            float loadTone = active ? 0.35f + 0.65f * throttle * (1f - 0.6f * shiftCut) : 0.3f;
+            engineCutoff = 450f + rpm * (0.18f + 0.32f * loadTone);
 
             // turbo: boost builds with revs under throttle (with lag), dumps on a shift or a lift
             float boostTarget = active && throttle > 0.5f && shiftCut < 0.2f ? Clamp01((rpm / redline - 0.3f) / 0.45f) : 0f;

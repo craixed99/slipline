@@ -10,34 +10,23 @@ namespace Slipline
     /// </summary>
     public class GameSfx : MonoBehaviour
     {
-        [Range(0f, 1f)] public float volume = 1f;
-
-        AudioClip click, confirm, back, mult, bankSmall, bankBig, fail, whoosh, beep, go, fanfare, crash;
-        readonly AudioSource[] pool = new AudioSource[4];
-        int next;
+        SoundOut.Clip click, confirm, back, mult, bankSmall, bankBig, fail, whoosh, beep, go, fanfare, crash;
         int lastCount = -1;
 
-        void Awake()
+        void Start()
         {
-            click = CarAudio.Make("Click", SynthBank.UiClick(0));
-            confirm = CarAudio.Make("Confirm", SynthBank.UiClick(1));
-            back = CarAudio.Make("Back", SynthBank.UiClick(2));
-            mult = CarAudio.Make("Mult", SynthBank.MultTick());
-            bankSmall = CarAudio.Make("Bank", SynthBank.BankChime(false));
-            bankBig = CarAudio.Make("BankBig", SynthBank.BankChime(true));
-            fail = CarAudio.Make("Fail", SynthBank.FailTone());
-            whoosh = CarAudio.Make("Whoosh", SynthBank.Whoosh());
-            beep = CarAudio.Make("Beep", SynthBank.Beep(false));
-            go = CarAudio.Make("Go", SynthBank.Beep(true));
-            fanfare = CarAudio.Make("Fanfare", SynthBank.Fanfare());
-            crash = CarAudio.Make("Crash", SynthBank.Crash());
-            for (int i = 0; i < pool.Length; i++)
-            {
-                var s = gameObject.AddComponent<AudioSource>();
-                s.playOnAwake = false; s.spatialBlend = 0f; s.priority = 16;
-                s.ignoreListenerPause = true; // clicks still sound on the pause screen
-                pool[i] = s;
-            }
+            click = SoundOut.MakeClip("Click", SynthBank.UiClick(0), SynthBank.Rate);
+            confirm = SoundOut.MakeClip("Confirm", SynthBank.UiClick(1), SynthBank.Rate);
+            back = SoundOut.MakeClip("Back", SynthBank.UiClick(2), SynthBank.Rate);
+            mult = SoundOut.MakeClip("Mult", SynthBank.MultTick(), SynthBank.Rate);
+            bankSmall = SoundOut.MakeClip("Bank", SynthBank.BankChime(false), SynthBank.Rate);
+            bankBig = SoundOut.MakeClip("BankBig", SynthBank.BankChime(true), SynthBank.Rate);
+            fail = SoundOut.MakeClip("Fail", SynthBank.FailTone(), SynthBank.Rate);
+            whoosh = SoundOut.MakeClip("Whoosh", SynthBank.Whoosh(), SynthBank.Rate);
+            beep = SoundOut.MakeClip("Beep", SynthBank.Beep(false), SynthBank.Rate);
+            go = SoundOut.MakeClip("Go", SynthBank.Beep(true), SynthBank.Rate);
+            fanfare = SoundOut.MakeClip("Fanfare", SynthBank.Fanfare(), SynthBank.Rate);
+            crash = SoundOut.MakeClip("Crash", SynthBank.Crash(), SynthBank.Rate);
         }
 
         void OnEnable() => UIKit.Clicked += OnClick;
@@ -47,19 +36,13 @@ namespace Slipline
         void OnClick(string label)
         {
             string l = (label ?? "").Trim().ToUpperInvariant();
-            if (l == "PLAY" || l == "RETRY" || l == "RESUME" || l == "RESTART" || l == "SELECT") Play(confirm, 0.5f);
-            else if (l.Contains("BACK") || l == "MENU" || l == "MAIN MENU" || l == "II") Play(back, 0.45f);
-            else Play(click, 0.4f, Random.Range(0.97f, 1.03f));
+            if (l == "PLAY" || l == "RETRY" || l == "RESUME" || l == "RESTART" || l == "SELECT") PlayUi(confirm, 0.5f);
+            else if (l.Contains("BACK") || l == "MENU" || l == "MAIN MENU" || l == "II") PlayUi(back, 0.45f);
+            else PlayUi(click, 0.4f, Random.Range(0.97f, 1.03f));
         }
 
-        void Play(AudioClip clip, float vol, float pitch = 1f)
-        {
-            if (volume <= 0f) return;
-            var s = pool[next];
-            next = (next + 1) % pool.Length;
-            s.pitch = pitch;
-            s.PlayOneShot(clip, vol * volume);
-        }
+        void Play(SoundOut.Clip clip, float vol, float pitch = 1f) => SoundOut.OneShot(clip, SoundOut.Bus.Sfx, vol, pitch);
+        void PlayUi(SoundOut.Clip clip, float vol, float pitch = 1f) => SoundOut.OneShot(clip, SoundOut.Bus.Ui, vol, pitch);
 
         /// <summary>Sound for a scoring event (called by the HUD as it shows the event).</summary>
         public void OnScore(ScoreEvent e)

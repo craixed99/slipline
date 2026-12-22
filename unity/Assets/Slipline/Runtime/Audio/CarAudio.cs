@@ -6,124 +6,92 @@ namespace Slipline
 {
     /// <summary>
     /// Engine and tyre sound for the player's car. The loops are generated in code (SynthBank) for each
-    /// car's engine profile, played on looping sources, and driven each frame by CarSoundModel from the
-    /// car's state: two engine layers cross-faded and pitched by RPM through a simulated gearbox, turbo
-    /// whistle and blow-off, tyre squeal from the slip angle and the handbrake, gravel rumble on the
-    /// verge, and road and wind noise with speed.
+    /// car's engine profile and played through <see cref="SoundOut"/>; CarSoundModel drives them from
+    /// the car's state: two engine layers cross-faded and pitched by RPM through a simulated gearbox,
+    /// a tone filter that opens with revs and throttle, turbo whistle and blow-off, tyre squeal from
+    /// the slip angle and the handbrake, gravel rumble on the verge, and road and wind noise.
     /// </summary>
     public class CarAudio : MonoBehaviour
     {
         public VehicleController car;
-        [Tooltip("Overall level; set from the Sound setting.")]
-        [Range(0f, 1f)] public float volume = 1f;
         [Tooltip("Quieter engine while the menu or results are up.")]
         public bool background;
 
-        enum Ch { EngineLow, EngineHigh, Turbo, Screech, Gravel, Road, Count }
-        static readonly float[] Mix = { 0.55f, 0.55f, 0.3f, 0.42f, 0.38f, 0.2f };
+        static readonly float[] Mix = { 0.6f, 0.6f, 0.28f, 0.4f, 0.38f, 0.22f };
+        static readonly Dictionary<string, SoundOut.Clip[]> engineClips = new Dictionary<string, SoundOut.Clip[]>();
+        static SoundOut.Clip turbo, screech, gravel, road, blowOff;
 
-        static readonly Dictionary<string, AudioClip[]> engineClips = new Dictionary<string, AudioClip[]>();
-        static AudioClip turbo, screech, gravel, road, blowOff;
-
-        readonly AudioSource[] src = new AudioSource[(int)Ch.Count];
-        AudioSource oneShot;
+        SoundOut.Voice engLow, engHigh, vTurbo, vScreech, vGravel, vRoad;
         readonly CarSoundModel model = new CarSoundModel();
         string engineId;
         float bg = 1f;
 
-        void Awake()
+        void Start()
         {
             if (screech == null)
             {
-                turbo = Make("Turbo", SynthBank.TurboWhistle());
-                screech = Make("Screech", SynthBank.Screech());
-                gravel = Make("Gravel", SynthBank.Gravel());
-                road = Make("Road", SynthBank.Road());
-                blowOff = Make("BlowOff", SynthBank.BlowOff());
+                turbo = SoundOut.MakeClip("Turbo", SynthBank.TurboWhistle(), SynthBank.Rate);
+                screech = SoundOut.MakeClip("Screech", SynthBank.Screech(), SynthBank.Rate);
+                gravel = SoundOut.MakeClip("Gravel", SynthBank.Gravel(), SynthBank.Rate);
+                road = SoundOut.MakeClip("Road", SynthBank.Road(), SynthBank.Rate);
+                blowOff = SoundOut.MakeClip("BlowOff", SynthBank.BlowOff(), SynthBank.Rate);
             }
-            for (int i = 0; i < src.Length; i++)
-            {
-                var s = gameObject.AddComponent<AudioSource>();
-                s.loop = true;
-                s.playOnAwake = false;
-                s.spatialBlend = 0f; // the camera follows the car, so plain stereo
-                s.volume = 0f;
-                s.priority = i < 2 ? 0 : 64;
-                src[i] = s;
-            }
-            Loop(Ch.Turbo, turbo); Loop(Ch.Screech, screech); Loop(Ch.Gravel, gravel); Loop(Ch.Road, road);
-            oneShot = gameObject.AddComponent<AudioSource>();
-            oneShot.playOnAwake = false; oneShot.spatialBlend = 0f; oneShot.priority = 32;
-        }
-
-        void Loop(Ch ch, AudioClip clip)
-        {
-            var s = src[(int)ch];
-            if (s.clip == clip) return;
-            s.clip = clip;
-            // start the loops at different points so they never line up
-            s.timeSamples = ((int)ch * 15731) % clip.samples;
-            s.Play();
-        }
-
-        public static AudioClip Make(string name, float[] data)
-        {
-            var c = AudioClip.Create(name, data.Length, 1, SynthBank.Rate, false);
-            c.SetData(data, 0);
-            return c;
+            // loops start at different points so they never line up
+            vTurbo = SoundOut.Loop(turbo, SoundOut.Bus.Car, false, 0.1f);
+            vScreech = SoundOut.Loop(screech, SoundOut.Bus.Car, false, 0.37f);
+            vGravel = SoundOut.Loop(gravel, SoundOut.Bus.Car, false, 0.61f);
+            vRoad = SoundOut.Loop(road, SoundOut.Bus.Car, false, 0.83f);
         }
 
         /// <summary>Loads (or generates once) the engine loops of the fitted car.</summary>
         void FitEngine()
         {
             string id = car.Entry != null ? car.Entry.id : "";
-            if (id == engineId) return;
+            if (id == engineId && engLow != null) return;
             engineId = id;
             var profile = EngineProfile.For(id);
             if (!engineClips.TryGetValue(id, out var clips))
             {
-                clips = new[] { Make("EngineLow " + id, SynthBank.EngineLayer(profile, false)), Make("EngineHigh " + id, SynthBank.EngineLayer(profile, true)) };
+                clips = new[]
+                {
+                    SoundOut.MakeClip("EngineLow " + id, SynthBank.EngineLayer(profile, false), SynthBank.Rate),
+                    SoundOut.MakeClip("EngineHigh " + id, SynthBank.EngineLayer(profile, true), SynthBank.Rate),
+                };
                 engineClips[id] = clips;
             }
+            engLow?.Stop(); engHigh?.Stop();
+            engLow = SoundOut.Loop(clips[0], SoundOut.Bus.Car, true, 0f);
+            engHigh = SoundOut.Loop(clips[1], SoundOut.Bus.Car, true, 0.5f);
             model.SetEngine(profile);
-            Loop(Ch.EngineLow, clips[0]);
-            Loop(Ch.EngineHigh, clips[1]);
+        }
+
+        void OnDestroy()
+        {
+            engLow?.Stop(); engHigh?.Stop(); vTurbo?.Stop(); vScreech?.Stop(); vGravel?.Stop(); vRoad?.Stop();
         }
 
         void Update()
         {
-            if (car == null || car.Sim == null) return;
+            if (car == null || car.Sim == null || vRoad == null) return;
             FitEngine();
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            // the engine keeps running in slow motion; everything stops with the game when paused
+            // the sound stops with the game when paused (the car bus is muted), and carries on in slow motion
             if (Time.timeScale == 0f) return;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             bool active = car.controlsEnabled;
             float throttle = active ? car.LastThrottle : 0f;
             model.Update(dt, car.Sim, throttle, car.LastHandbrake, car.Session.onGrass, active);
             bg = Mathf.MoveTowards(bg, background ? 0.4f : 1f, dt * 2f);
-
             float slow = Mathf.Lerp(0.82f, 1f, Time.timeScale); // slow motion lowers everything a little
-            Set(Ch.EngineLow, model.engineLowVol, model.engineLowPitch * slow, dt);
-            Set(Ch.EngineHigh, model.engineHighVol, model.engineHighPitch * slow, dt);
-            Set(Ch.Turbo, model.turboVol, model.turboPitch * slow, dt);
-            Set(Ch.Screech, model.screechVol, model.screechPitch * slow, dt);
-            Set(Ch.Gravel, model.gravelVol, model.gravelPitch * slow, dt);
-            Set(Ch.Road, model.roadVol, model.roadPitch * slow, dt);
-            if (model.blowOff)
-            {
-                oneShot.pitch = Random.Range(0.94f, 1.06f) * (model.engine.turboHz / 3000f);
-                oneShot.PlayOneShot(blowOff, model.blowOffVol * 0.5f * volume * bg);
-            }
-        }
+            float other = Mathf.Min(1f, bg + 0.3f);
 
-        void Set(Ch ch, float vol, float pitch, float dt)
-        {
-            int i = (int)ch;
-            var s = src[i];
-            float target = vol * Mix[i] * volume * (i < 3 ? bg : Mathf.Min(1f, bg + 0.3f));
-            // smooth over ~40 ms so level changes never click
-            s.volume = Mathf.Lerp(s.volume, target, 1f - Mathf.Exp(-dt / 0.04f));
-            s.pitch = Mathf.Clamp(pitch, 0.25f, 3f);
+            engLow.Set(model.engineLowVol * Mix[0] * bg, model.engineLowPitch * slow, model.engineCutoff);
+            engHigh.Set(model.engineHighVol * Mix[1] * bg, model.engineHighPitch * slow, model.engineCutoff);
+            vTurbo.Set(model.turboVol * Mix[2] * bg, model.turboPitch * slow);
+            vScreech.Set(model.screechVol * Mix[3] * other, model.screechPitch * slow, 0f, 0.06f);
+            vGravel.Set(model.gravelVol * Mix[4] * other, model.gravelPitch * slow, 0f, 0.06f);
+            vRoad.Set(model.roadVol * Mix[5] * other, model.roadPitch * slow, 0f, 0.1f);
+            if (model.blowOff)
+                SoundOut.OneShot(blowOff, SoundOut.Bus.Car, model.blowOffVol * 0.5f * bg, Random.Range(0.94f, 1.06f) * (model.engine.turboHz / 3000f));
         }
     }
 }

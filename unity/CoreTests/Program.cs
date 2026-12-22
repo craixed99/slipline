@@ -527,9 +527,10 @@ static class Program
         var outBuf = new float[(int)(seconds * rate)];
         var pos = new double[loops.Length];
         var vol = new float[loops.Length];
-        float[] mixGain = { 0.55f, 0.55f, 0.3f, 0.42f, 0.38f, 0.2f };
+        float[] mixGain = { 0.6f, 0.6f, 0.28f, 0.4f, 0.38f, 0.22f };
         int stepEvery = rate / 120;
         double bo = -1; float boVol = 0, boPitch = 1;
+        float cut = 1000f, lpA = 0f, lpB = 0f;
         for (int i = 0; i < outBuf.Length; i++)
         {
             float t = i / (float)rate;
@@ -548,15 +549,21 @@ static class Program
             }
             float[] tv = { model.engineLowVol, model.engineHighVol, model.turboVol, model.screechVol, model.gravelVol, model.roadVol };
             float[] tp = { model.engineLowPitch, model.engineHighPitch, model.turboPitch, model.screechPitch, model.gravelPitch, model.roadPitch };
-            float sum = 0f;
+            float sum = 0f, eng = 0f;
             for (int k = 0; k < loops.Length; k++)
             {
                 vol[k] += (tv[k] * mixGain[k] - vol[k]) * 0.0006f; // ~40 ms smoothing, as in the game
                 var b = loops[k];
                 int i0 = (int)pos[k]; float f = (float)(pos[k] - i0);
-                sum += (b[i0 % b.Length] * (1 - f) + b[(i0 + 1) % b.Length] * f) * vol[k];
+                float smp = (b[i0 % b.Length] * (1 - f) + b[(i0 + 1) % b.Length] * f) * vol[k];
+                if (k < 2) eng += smp; else sum += smp;
                 pos[k] = (pos[k] + tp[k]) % b.Length;
             }
+            // the engine tone filter, as in the game (two one-pole low-passes)
+            cut += (model.engineCutoff - cut) * 0.0006f;
+            float a = 1f - MathF.Exp(-2f * MathF.PI * cut / rate);
+            lpA += (eng - lpA) * a; lpB += (lpA - lpB) * a;
+            sum += lpB * 1.25f;
             if (bo >= 0) { sum += blowOff[(int)bo] * boVol; bo += boPitch; if (bo >= blowOff.Length) bo = -1; }
             outBuf[i] = MathF.Tanh(sum * 1.4f) * 0.8f;
         }

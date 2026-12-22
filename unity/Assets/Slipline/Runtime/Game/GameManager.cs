@@ -155,7 +155,7 @@ namespace Slipline
             state = s;
             // engine quieter behind the menu and results; everything stops while paused
             if (audio != null) audio.background = s == State.Menu || s == State.Results;
-            AudioListener.pause = s == State.Paused;
+            ApplyVolumes();
             if (music != null)
             {
                 music.track = s == State.Playing || s == State.Paused || s == State.Ending ? MusicPlayer.Track.Race : MusicPlayer.Track.Menu;
@@ -356,6 +356,19 @@ namespace Slipline
         public void NextCar() { PreviewCar(CarIndex + 1); ConfirmCar(); }
         public void NextPaint() { if (car.visual != null) SetPaint(car.visual.PaintIndex + 1); }
 
+        /// <summary>Sound and Music settings to the sound buses; the car and effects go quiet while paused.</summary>
+        void ApplyVolumes()
+        {
+            var st = SaveSystem.Data.settings;
+            float sound = new[] { 0f, 0.45f, 1f }[Mathf.Clamp(st.sound, 0, 2)];
+            float musicVol = new[] { 0f, 0.5f, 1f }[Mathf.Clamp(st.music, 0, 2)];
+            bool paused = state == State.Paused;
+            SoundOut.SetBus(SoundOut.Bus.Car, paused ? 0f : sound, 0.06f);
+            SoundOut.SetBus(SoundOut.Bus.Sfx, paused ? 0f : sound, 0.06f);
+            SoundOut.SetBus(SoundOut.Bus.Ui, sound);
+            SoundOut.SetBus(SoundOut.Bus.Music, musicVol, 0.3f);
+        }
+
         public void ApplySettings()
         {
             var s = SaveSystem.Data.settings;
@@ -364,10 +377,7 @@ namespace Slipline
             steering.invert = s.invertSteering;
             chase.preset = (ChaseCamera.Preset)Mathf.Clamp(s.camera, 0, 2);
             look.SetQuality(s.quality);
-            float vol = new[] { 0f, 0.45f, 1f }[Mathf.Clamp(s.sound, 0, 2)];
-            if (audio != null) audio.volume = vol;
-            if (sfx != null) sfx.volume = vol;
-            if (music != null) music.volume = new[] { 0f, 0.5f, 1f }[Mathf.Clamp(s.music, 0, 2)];
+            ApplyVolumes();
             if (ui != null) ui.ApplySettings();
 
             bool wantDev = s.devOverlay || Application.absoluteURL.Contains("#debug");

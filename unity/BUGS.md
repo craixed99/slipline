@@ -108,3 +108,14 @@ Updated with every milestone. Newest first within each section.
 - Bots now pull the handbrake while turning into corners that are too fast; the sprint bot finishes with no
   resets. The slider bot's R24 hairpin miss is unchanged (known, see above).
 - Needs a playtest on the phone: whether full-lock drifts still feel too slow.
+
+## Sound playback in the web build (after "sounds buggy: cuts in and out, unrealistic", Home Screen app)
+
+- Unity's web audio muted and restarted quiet looping sources and stepped volume/pitch once per frame.
+  The web build now plays everything through `Plugins/WebGL/SliplineAudio.jslib` (own AudioContext,
+  continuous loops, setTargetAtTime glides, a limiter, resume on the next touch after iOS interrupts audio).
+  `Runtime/Audio/SoundOut.cs` is the C# side; outside WebGL it uses AudioSources with the same smoothing.
+- Engine: a low-pass tone filter that opens with revs and throttle; warmer loops (less rasp). Tyre squeal
+  lower and rougher.
+- Safe area: `Plugins/WebGL/SliplinePage.jslib` reads CSS env(safe-area-inset-*) for the UI.
+- Not verified on an iPhone yet.

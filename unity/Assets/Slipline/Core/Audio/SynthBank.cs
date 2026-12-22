@@ -20,10 +20,12 @@ namespace Slipline.Core
         /// <summary>A car's engine loop, low (around 2300 rpm) or high (around 5600 rpm).</summary>
         public static float[] EngineLayer(EngineProfile e, bool high)
         {
-            float k = high ? 1.4f : 1f; // the rasp and upper resonance open up at high revs
+            // the game's tone filter adds brightness with revs and throttle, so the loops stay warm:
+            // a little rasp, resonances that rise only moderately in the high layer
+            float k = high ? 1.15f : 1f;
             return Engine(high ? e.HighLayerHz : e.LowLayerHz, 2f, e.seed * 2 + (high ? 1 : 0),
-                e.res1 * (high ? 1.6f : 1f), e.res2 * (high ? 1.55f : 1f),
-                MathF.Min(0.45f, e.rasp * k), e.burble * (high ? 0.55f : 1f));
+                e.res1 * (high ? 1.35f : 1f), e.res2 * (high ? 1.3f : 1f),
+                MathF.Min(0.3f, e.rasp * 0.6f * k), e.burble * (high ? 0.6f : 1f));
         }
 
         /// <summary>
@@ -78,20 +80,20 @@ namespace Slipline.Core
             int n = Rate * 2, fade = Rate / 4;
             var raw = new float[n + fade];
             var rng = new Rng(seed);
-            var bp1 = Biquad.BandPass(1500f, 5f); var bp2 = Biquad.BandPass(2600f, 8f);
+            var bp1 = Biquad.BandPass(1050f, 4f); var bp2 = Biquad.BandPass(1900f, 6f);
             double p1 = 0, p2 = 0, p3 = 0;
             for (int i = 0; i < raw.Length; i++)
             {
                 float t = i / (float)Rate;
                 float wob = 70f * MathF.Sin(2f * MathF.PI * 3.3f * t) + 40f * MathF.Sin(2f * MathF.PI * 7.1f * t + 1.3f) + 25f * MathF.Sin(2f * MathF.PI * 0.7f * t);
-                p1 += 2 * Math.PI * (1180f + wob) / Rate;
-                p2 += 2 * Math.PI * (2290f + wob * 1.7f) / Rate;
-                p3 += 2 * Math.PI * (3410f + wob * 2.4f) / Rate;
+                p1 += 2 * Math.PI * (860f + wob) / Rate;
+                p2 += 2 * Math.PI * (1690f + wob * 1.7f) / Rate;
+                p3 += 2 * Math.PI * (2540f + wob * 2.4f) / Rate;
                 float am = 0.75f + 0.25f * MathF.Sin(2f * MathF.PI * 11.5f * t);
                 float tonal = (float)(0.5 * Math.Sin(p1) + 0.28 * Math.Sin(p2) + 0.12 * Math.Sin(p3)) * am;
                 float w = rng.Next() * 2f - 1f;
                 float nz = bp1.Process(w) * 1.6f + bp2.Process(w) * 1.1f;
-                raw[i] = tonal * 0.55f + nz * 0.6f;
+                raw[i] = tonal * 0.38f + nz * 0.8f;
             }
             var buf = Loop(raw, n, fade);
             Normalize(buf, 0.8f);

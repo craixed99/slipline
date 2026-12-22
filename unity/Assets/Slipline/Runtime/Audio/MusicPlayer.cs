@@ -5,60 +5,42 @@ namespace Slipline
 {
     /// <summary>
     /// Background music: a calm loop behind the menus and a driving loop while racing, cross-faded on
-    /// each change. Both are generated in code (SynthBank) at startup. The race loop sits under the
-    /// engine; on the pause screen the music carries on, quietly.
+    /// each change (the race loop starts from its top each time). Both are generated in code
+    /// (SynthBank) at startup and played on the music bus of <see cref="SoundOut"/>.
     /// </summary>
     public class MusicPlayer : MonoBehaviour
     {
         public enum Track { None, Menu, Race }
 
-        [Range(0f, 1f)] public float volume = 1f;
         public Track track = Track.Menu;
         public bool paused;
 
-        AudioSource menu, race;
-        static AudioClip menuClip, raceClip;
+        static SoundOut.Clip menuClip, raceClip;
+        SoundOut.Voice menu, race;
+        Track playing = Track.None;
 
-        void Awake()
+        void Start()
         {
             if (menuClip == null)
             {
-                menuClip = Make("Menu music", SynthBank.MenuMusic());
-                raceClip = Make("Race music", SynthBank.RaceMusic());
+                menuClip = SoundOut.MakeClip("Menu music", SynthBank.MenuMusic(), SynthBank.MusicRate);
+                raceClip = SoundOut.MakeClip("Race music", SynthBank.RaceMusic(), SynthBank.MusicRate);
             }
-            menu = Source(menuClip);
-            race = Source(raceClip);
-        }
-
-        static AudioClip Make(string name, float[] data)
-        {
-            var c = AudioClip.Create(name, data.Length, 1, SynthBank.MusicRate, false);
-            c.SetData(data, 0);
-            return c;
-        }
-
-        AudioSource Source(AudioClip clip)
-        {
-            var s = gameObject.AddComponent<AudioSource>();
-            s.clip = clip; s.loop = true; s.playOnAwake = false;
-            s.spatialBlend = 0f; s.volume = 0f; s.priority = 8;
-            s.ignoreListenerPause = true; // the game pauses all other sound; music keeps going, quieter
-            return s;
+            menu = SoundOut.Loop(menuClip, SoundOut.Bus.Music);
+            race = SoundOut.Loop(raceClip, SoundOut.Bus.Music);
         }
 
         void Update()
         {
-            float dt = Time.unscaledDeltaTime;
-            Fade(menu, track == Track.Menu ? 0.5f : 0f, dt);
-            Fade(race, track == Track.Race ? (paused ? 0.18f : 0.32f) : 0f, dt);
-        }
-
-        void Fade(AudioSource s, float level, float dt)
-        {
-            float target = level * volume;
-            if (target > 0f && !s.isPlaying) { s.time = 0f; s.Play(); } // each track starts from its top
-            s.volume = Mathf.MoveTowards(s.volume, target, dt * 0.6f);
-            if (target == 0f && s.volume <= 0.001f && s.isPlaying) s.Stop();
+            if (menu == null) return;
+            if (track != playing)
+            {
+                if (track == Track.Race && playing != Track.Race) race.Restart();
+                playing = track;
+            }
+            // slow cross-fade (about a second)
+            menu.Set(track == Track.Menu ? 0.5f : 0f, 1f, 0f, 0.35f);
+            race.Set(track == Track.Race ? (paused ? 0.16f : 0.32f) : 0f, 1f, 0f, 0.35f);
         }
     }
 }
