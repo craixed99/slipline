@@ -136,8 +136,8 @@ are **observed** values from one run of one car; angles are estimated by eye fro
 | Held drift angle | ~25–35° | 25° (half steer), 33° (¾), 42° (full) |
 | Speed in a long drift | rises ~4 km/h in the first second (80→85), then falls ~3.5 km/h per s (85→76.5 over 2.5 s) | ¾ steer: 82→69 over 3 s (−4.3 km/h/s); half steer: −0.7 km/h/s |
 | Control | a horizontal slider near the bottom (about 80% down): a white dot follows the finger, a dark dot marks the centre | same idea (Slipline's slider) |
-| Camera | behind and well above; follows the direction of travel, so the car's body is seen turned 25–35° in a drift; no roll | similar, but Slipline adds a small roll in drifts |
-| Car on screen | **large: about 35–40% of the screen width**, centred, about 60% down | about 15% of the screen width |
+| Camera | low chase camera, about 20° down to the car, horizon about 28% from the top; follows the direction of travel, so the car's body is seen turned 25–35° in a drift; no roll (corrected after the second recording) | was high and steep, with a small roll in drifts |
+| Car on screen | about 25% of the screen width (35–40% in the tightest frames), centred, about 57% down | about 15% of the screen width |
 | Road | two lanes with a yellow centre line and white edge lines, guardrails, grass verge; **about 2.5–3.5 car widths wide (≈ 6–7 m)** | 13 m wide (about 7 car widths) |
 | Scoring | points count up live during a drift (small numbers: 235 in a 22 s run); multiplier ×1 → ×2 at ~5.5 s → ×3 at ~17 s | drift "pot" banks when the drift ends |
 | Run end | at 20 s, after the car ran wide at the edge; offers "Continue run?" (ad) | run ends when leaving the road |
@@ -156,3 +156,15 @@ from 40–76 km/h and tops out at ~100 km/h.
   40→75 km/h in 2 s, top ~100 km/h.
 - Scoring: points count into the total live while drifting; losing control keeps the points and resets
   the multiplier; the multiplier rises slowly (x2 after 4 s of drift, x3 after 12 s, x4 after 24 s).
+
+### Second recording (22 Dec 2026, 28 s, a multi-storey car park level)
+
+- Same car, same HUD. Speed and score are drawn next to the car (speed on its left, score and multiplier on
+  its right) and move with it.
+- Camera measured on straight frames of both recordings: horizon about 28% from the top, car about 25% of
+  the screen width, 57% down. That is a low camera (about 20° down to the car), not the steep one first
+  estimated; Slipline's camera was changed to match (Regular: 4.7 m up, 12.1 m back, 65° FOV).
+- Multiplier: x2 at about 5.5 s, x3 at about 12 s of mostly continuous drifting; it fell back one step
+  (x3 → x2) during a stretch of grip driving and climbed again, rather than resetting to x1.
+- Speeds while drifting stay between 70 and 100 km/h; the run ended at 26 s on hitting a pillar (score 525).
+- The level is an open car park with pillars and painted arrows instead of a road with edges.

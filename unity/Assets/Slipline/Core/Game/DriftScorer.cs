@@ -18,7 +18,8 @@ namespace Slipline.Core
     /// While drifting, points count straight into the total, live, from drift angle, speed, consistency
     /// (a steady angle beats see-sawing), drift duration and proximity to the road edge, times the
     /// multiplier. The multiplier rises slowly with drift time (x2 after 4 s, x3 after 12 s, x4 after 24 s)
-    /// and survives short gaps between drifts (a chain across consecutive corners). Losing control keeps
+    /// and survives short gaps between drifts (a chain across consecutive corners); after a longer gap it
+    /// steps down one level at a time. Losing control keeps
     /// the points but resets the multiplier. `pending` is the current drift's points, for the HUD and the
     /// end-of-drift label.
     /// </summary>
@@ -106,9 +107,11 @@ namespace Slipline.Core
                 drifting = false;
                 outTime += dt;
                 if (pending > 0f && outTime > BankDelay) Bank();
+                // like Drifto: out of a drift too long, the multiplier steps down one level at a time
                 if (outTime > ChainWindow && mult > 1)
                 {
-                    mult = 1; chainDrift = 0f;
+                    mult--; chainDrift = 0f;
+                    outTime = ChainWindow * 0.5f; // the next step down comes after half a window more
                     Push(ScoreEventType.ChainEnd);
                 }
                 if (outTime > ChainWindow) chainDrift = MathF.Max(0f, chainDrift - dt);

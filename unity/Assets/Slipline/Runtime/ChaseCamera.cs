@@ -27,11 +27,12 @@ namespace Slipline
         }
 
         public Preset preset = Preset.Regular;
-        // Matched to the Drifto recording: the car about 35-40% of the screen width, centred about 60% down,
-        // camera behind and well above (about 50 degrees down to the car).
-        public Framing close = new Framing { height = 6.2f, distance = 5.2f, fov = 60f, carScreenY = -0.22f };
-        public Framing regular = new Framing { height = 7.6f, distance = 6.2f, fov = 60f, carScreenY = -0.2f };
-        public Framing far = new Framing { height = 10.5f, distance = 8f, fov = 60f, carScreenY = -0.25f };
+        // Matched to two Drifto recordings (docs/drifto-reference.md): a low chase camera about 21 degrees
+        // down to the car, horizon about 28% from the top, the car about 25% of the screen width and
+        // 57% down the screen.
+        public Framing close = new Framing { height = 4f, distance = 10f, fov = 65f, carScreenY = -0.15f };
+        public Framing regular = new Framing { height = 4.7f, distance = 12.1f, fov = 65f, carScreenY = -0.15f };
+        public Framing far = new Framing { height = 6.2f, distance = 15f, fov = 65f, carScreenY = -0.18f };
 
         [Header("Behaviour")]
         [Tooltip("0 = follow the car's travel direction, 1 = follow the road ahead.")]
