@@ -147,3 +147,14 @@ Updated with every milestone. Newest first within each section.
 - Road materials are now cached per level and chunk meshes are freed (each run used to make new
   textures and leak its meshes).
 - Menu background stays on the countryside.
+
+## Car Park level and car-side HUD (Drifto recordings)
+
+- Car Park: an original multi-storey car park: an 11 m lane between rows of concrete pillars (hazard
+  bands), parking bays with white lines and a yellow lane line, painted arrows, a ceiling with light
+  strips, dark indoor light. Right-angle turns round the row ends, U-turns into the next aisle, chicanes.
+- Pillars (`Core/Track/PillarField.cs`) are one list for both drawing and the crash check: hitting one
+  ends an endless run ("HIT A PILLAR") or resets the car in start to finish. The inside of tight turns has
+  no pillars (open row ends). Bot check: finishes the 3 km course with 8 resets.
+- HUD: speed (left) and score with multiplier (right) are drawn beside the car and move with it; the top
+  shows only the best score; the current drift's points stay under it.

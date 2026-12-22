@@ -137,6 +137,8 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // World
 
+        public PillarField Pillars { get; private set; }
+
         void BuildWorld(TrackPath track, float startS, float startSpeed, LevelId lvl)
         {
             if (road != null) Destroy(road.gameObject);
@@ -144,8 +146,11 @@ namespace Slipline
             if (markers != null) Destroy(markers);
             Run = null;
             car.Init(track, startS, startSpeed);
+            // car park: concrete beyond the lane (no grass slowdown), and pillars to avoid
+            Pillars = lvl == LevelId.CarPark ? new PillarField(track) : null;
+            if (Pillars != null) { car.Session.grassGrip = 1f; car.Session.grassDrag = 0f; }
             road = new GameObject("Road").AddComponent<RoadBuilder>();
-            road.Init(track, car.transform, lvl);
+            road.Init(track, car.transform, lvl, Pillars);
             look.SetLevel(lvl);
             road.BuildAll(car.Session.q.s);
             fx = TyreEffects.Create(car);
@@ -224,7 +229,7 @@ namespace Slipline
             BuildWorld(track, StartS, 0f, lvl);
             markers = CourseMarkers.Create(track, StartS + 2.5f, m == GameMode.Sprint ? finishS : -1f);
 
-            Run = new DriftRun(m, car.Session, StartS, finishS);
+            Run = new DriftRun(m, car.Session, StartS, finishS) { pillars = Pillars };
             var entry = CarCatalog.Get(CarIndex);
             Run.SetBody(entry.length, entry.width);
             car.Session.AfterStep = () => Run.Step(DriveSession.Dt);

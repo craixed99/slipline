@@ -10,7 +10,7 @@ namespace Slipline
     /// </summary>
     public static class SceneryKit
     {
-        public enum Swatch { PineDark, PineLight, Leaf, LeafLight, LeafAutumn, Trunk, Rock, RockDark, Bush, Metal, LampHead, Roof, Concrete, Count }
+        public enum Swatch { PineDark, PineLight, Leaf, LeafLight, LeafAutumn, Trunk, Rock, RockDark, Bush, Metal, LampHead, Roof, Concrete, Pillar, Hazard, Paint, Strip, Count }
 
         public static readonly Color[] Colors =
         {
@@ -27,6 +27,10 @@ namespace Slipline
             new Color(1f, 0.93f, 0.78f),    // LampHead
             new Color(0.27f, 0.27f, 0.29f), // Roof
             new Color(0.55f, 0.54f, 0.52f), // Concrete (planters, roof edges)
+            new Color(0.6f, 0.6f, 0.58f),   // Pillar (car park)
+            new Color(0.95f, 0.76f, 0.1f),  // Hazard yellow
+            new Color(0.9f, 0.9f, 0.88f),   // Paint (floor arrows)
+            new Color(1f, 1f, 0.97f),       // Strip (ceiling lights)
         };
 
         public static Vector2 Uv(Swatch s) => new Vector2(((int)s + 0.5f) / (int)Swatch.Count, 0.5f);
@@ -177,6 +181,44 @@ namespace Slipline
             Cylinder(p, Vector3.zero, 0.09f, 8f, 6, Swatch.Metal);
             Box(p, new Vector3(1.6f, 7.95f, 0f), new Vector3(3.3f, 0.1f, 0.1f), Swatch.Metal);
             Box(p, new Vector3(3.05f, 7.85f, 0f), new Vector3(0.7f, 0.14f, 0.3f), Swatch.LampHead);
+            return p;
+        }
+
+        /// <summary>Car park pillar: 0.9 m square concrete column to the ceiling, yellow and black hazard band.</summary>
+        public static Proto CarParkPillar(float height)
+        {
+            var p = new Proto { radius = 0.65f };
+            float sz = Slipline.Core.PillarField.Size;
+            Box(p, new Vector3(0f, 0.2f, 0f), new Vector3(sz, 0.4f, sz), Swatch.Pillar);
+            Box(p, new Vector3(0f, 0.65f, 0f), new Vector3(sz + 0.02f, 0.5f, sz + 0.02f), Swatch.Hazard);
+            Box(p, new Vector3(0f, 0.95f, 0f), new Vector3(sz + 0.02f, 0.1f, sz + 0.02f), Swatch.RockDark);
+            Box(p, new Vector3(0f, 1f + (height - 1f) * 0.5f, 0f), new Vector3(sz, height - 1f, sz), Swatch.Pillar);
+            return p;
+        }
+
+        /// <summary>Painted floor arrow pointing along +x (about 4.6 m long), lying 2 cm above the floor.</summary>
+        public static Proto FloorArrow()
+        {
+            var p = new Proto { radius = 2.4f };
+            const float y = 0.02f;
+            void Up(Vector3 a, Vector3 b, Vector3 c)
+            {
+                if (Vector3.Cross(b - a, c - a).y < 0f) { var t = b; b = c; c = t; }
+                p.Tri(a, b, c, Swatch.Paint);
+            }
+            // stem
+            Up(new Vector3(-2.3f, y, -0.3f), new Vector3(0.4f, y, -0.3f), new Vector3(0.4f, y, 0.3f));
+            Up(new Vector3(-2.3f, y, -0.3f), new Vector3(0.4f, y, 0.3f), new Vector3(-2.3f, y, 0.3f));
+            // head
+            Up(new Vector3(0.4f, y, -0.95f), new Vector3(2.3f, y, 0f), new Vector3(0.4f, y, 0.95f));
+            return p;
+        }
+
+        /// <summary>Ceiling light strip, across +z (2.4 m), hanging just under a ceiling at <paramref name="ceiling"/>.</summary>
+        public static Proto CeilingLight(float ceiling)
+        {
+            var p = new Proto { radius = 1.3f };
+            Box(p, new Vector3(0f, ceiling - 0.08f, 0f), new Vector3(0.35f, 0.12f, 2.4f), Swatch.Strip);
             return p;
         }
 

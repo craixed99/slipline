@@ -382,7 +382,7 @@ static class Program
             Check("sprint run reaches the finish", run.phase == RunPhase.Finished, $"{run.endReason} after {run.time:F1} s, {run.resets} resets");
         }
         // levels: the game's start-to-finish course of each style is drivable to the finish
-        foreach (var (style, seed) in new[] { (CourseStyle.Country, 20261222), (CourseStyle.City, 20261223), (CourseStyle.Downhill, 20261224) })
+        foreach (var (style, seed) in new[] { (CourseStyle.Country, 20261222), (CourseStyle.City, 20261223), (CourseStyle.Downhill, 20261224), (CourseStyle.CarPark, 20261225) })
         {
             var track = ProceduralCourse.Sprint(seed, 3005f, style);
             track.Ensure(3100f);
@@ -399,7 +399,24 @@ static class Program
             var ses = new DriveSession(car, track);
             ses.Respawn(5f, 0f);
             var run = new DriftRun(GameMode.Sprint, ses, 5f, 3005f);
+            int pillarCount = 0;
+            if (style == CourseStyle.CarPark)
+            {
+                ses.grassGrip = 1f; ses.grassDrag = 0f;
+                run.pillars = new PillarField(track);
+                // every pillar stands outside the lane everywhere (never in a U-turn's other leg)
+                var check = new PillarField(track); check.Ensure(3000f);
+                pillarCount = check.All.Count;
+                bool outside = true;
+                foreach (var pl in check.All)
+                {
+                    var qq = track.Query(pl.x, pl.y, (int)pl.s);
+                    if (MathF.Abs(qq.lateral) < qq.half + 0.5f) outside = false;
+                }
+                Check("car park pillars stand outside the lane", outside && pillarCount > 250, $"{pillarCount} pillars up to 3 km");
+            }
             var bot = new SteerBot(analog: false);
+            var failWhy = new Dictionary<string, int>();
             float top = 0f;
             for (int i = 0; i < (int)(400f / Dt) && !run.Over; i++)
             {
@@ -407,10 +424,15 @@ static class Program
                 var inp = run.Controllable ? VehicleInput.Auto(steer) : default;
                 inp.handbrake = run.Controllable ? bot.handbrake : 0f;
                 ses.StepOnce(inp);
+                string pre = $"lat {ses.q.lateral:F1}/{ses.q.half:F1} k {ses.q.k:F3} speed {car.speed * 3.6f:F0} drift {car.DriftDeg:F0} steer {steer:F2}";
                 run.Step(Dt);
                 top = MathF.Max(top, car.speed);
+                foreach (var ev in run.scorer.events) if (ev.type == ScoreEventType.Fail && style == CourseStyle.CarPark && Environment.GetEnvironmentVariable("PDEBUG") != null) Console.WriteLine("   hit " + pre);
+                foreach (var ev in run.scorer.events) if (ev.type == ScoreEventType.Fail) failWhy[ev.label + "@" + (RoadFeature)ses.q.feature] = failWhy.TryGetValue(ev.label + "@" + (RoadFeature)ses.q.feature, out var fc) ? fc + 1 : 1;
+                run.scorer.events.Clear();
             }
-            Console.WriteLine($"level {style}: min radius {minR:F0} m, hairpins {hairpins}, drop {-zEnd:F0} m, bot {run.time:F1} s, top {top * 3.6f:F0} km/h, resets {run.resets}, score {run.scorer.total}, {run.endReason}");
+            if (failWhy.Count > 0) Console.WriteLine("  fails: " + string.Join(", ", failWhy.Select(kv => kv.Key + " " + kv.Value)));
+            Console.WriteLine($"level {style}: pillars {pillarCount}, min radius {minR:F0} m, hairpins {hairpins}, drop {-zEnd:F0} m, bot {run.time:F1} s, top {top * 3.6f:F0} km/h, resets {run.resets}, score {run.scorer.total}, {run.endReason}");
             Check($"{style} course reaches the finish (bot)", run.phase == RunPhase.Finished, $"{run.endReason}, {run.resets} resets");
             if (style == CourseStyle.Downhill)
                 Check("downhill road only goes down", downhillOk && zEnd < -150f, $"drop {-zEnd:F0} m");

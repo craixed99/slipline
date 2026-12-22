@@ -231,6 +231,51 @@ namespace Slipline
             return tex;
         }
 
+        /// <summary>
+        /// Car park bays beside the lane (u across, v along; one tile = two 2.5 m bays): smooth dark
+        /// concrete with tyre stains, white bay lines across, and a yellow line along the lane edge (u = 0).
+        /// </summary>
+        public static Texture2D ParkingBay()
+        {
+            const int w = 64, h = 64;
+            var tex = Make(w, h, true, 4);
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float n = Fbm(x, y, w, h, 4, 3, 91), g = Hash(x, y, 93);
+                    var c = new Color(0.25f, 0.26f, 0.28f) * (0.85f + n * 0.25f + g * 0.05f);
+                    bool bayLine = (y % 32) < 2 && x > 6;
+                    if (bayLine) c = new Color(0.86f, 0.86f, 0.84f) * (0.92f + g * 0.08f);
+                    if (x < 3) c = new Color(0.92f, 0.74f, 0.16f) * (0.9f + g * 0.1f);
+                    c.a = 1f;
+                    px[y * w + x] = C(c);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>Car park floor and ceiling: dark sealed concrete with faint slab joints.</summary>
+        public static Texture2D CarParkFloor()
+        {
+            const int w = 64, h = 64;
+            var tex = Make(w, h, true, 4);
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float n = Fbm(x, y, w, h, 5, 3, 97), g = Hash(x, y, 99);
+                    var c = new Color(0.24f, 0.245f, 0.26f) * (0.82f + n * 0.3f + g * 0.05f);
+                    if (x % 64 == 0 || y % 64 == 0) c *= 0.8f;
+                    c.a = 1f;
+                    px[y * w + x] = C(c);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
         /// <summary>Granite kerb stones (u across, v along).</summary>
         public static Texture2D CityKerb()
         {

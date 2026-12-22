@@ -38,6 +38,8 @@ namespace Slipline.Core
         float grassTime, stallTime;
         bool spinFlag;
         float halfLength = 2.3f, halfWidth = 0.95f;
+        /// <summary>Car park: pillars that end the run (or reset the car in start-to-finish) when hit.</summary>
+        public PillarField pillars;
 
         public DriftRun(GameMode mode, DriveSession session, float startS, float finishS)
         {
@@ -89,9 +91,17 @@ namespace Slipline.Core
             stallTime = car.speed < StallSpeed && Distance > 40f ? stallTime + dt : 0f;
             bool stalled = stallTime > StallTime;
 
-            if (session.offRoad || stalled)
+            bool hitPillar = false;
+            if (pillars != null)
             {
-                string reason = session.offRoad ? "OFF ROAD" : "STALLED";
+                pillars.Ensure(session.q.s + 60f);
+                pillars.Trim(session.q.s);
+                hitPillar = pillars.Hit(car.x, car.y, car.theta, halfLength, halfWidth, session.q.s);
+            }
+
+            if (session.offRoad || stalled || hitPillar)
+            {
+                string reason = hitPillar ? "HIT A PILLAR" : session.offRoad ? "OFF ROAD" : "STALLED";
                 if (mode == GameMode.Endless)
                 {
                     scorer.Fail(reason);

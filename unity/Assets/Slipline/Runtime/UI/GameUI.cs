@@ -421,8 +421,8 @@ namespace Slipline
             for (int i = 0; i < Levels.All.Length; i++)
             {
                 var id = Levels.All[i].id;
-                var t = UIKit.Button(records, Levels.All[i].name, Color.clear, UIKit.Muted, 13, () => ShowRecords(recordsMode, id));
-                UIKit.Place(t.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2((i - 1) * 108f, -118f), new Vector2(102f, 30f));
+                var t = UIKit.Button(records, Levels.All[i].name, Color.clear, UIKit.Muted, 12, () => ShowRecords(recordsMode, id));
+                UIKit.Place(t.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2((i - 1.5f) * 90f, -118f), new Vector2(86f, 30f));
                 levelTabs.Add(t);
             }
             UIKit.Place(tabSprint.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(161f, 34f));
@@ -492,17 +492,17 @@ namespace Slipline
             Title(levels, "LEVELS", ShowMenu);
             levelsMode = UIKit.Label(levels, "", 13, UIKit.Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
             UIKit.Row(levelsMode.rectTransform, true, 58f, 20f);
-            string[] diff = { "EASY", "MEDIUM", "HARD" };
-            Color[] tint = { new Color(0.45f, 0.82f, 0.6f), new Color(1f, 0.74f, 0.35f), UIKit.Accent };
+            string[] diff = { "EASY", "MEDIUM", "HARD", "HARD" };
+            Color[] tint = { new Color(0.45f, 0.82f, 0.6f), new Color(1f, 0.74f, 0.35f), UIKit.Accent, new Color(0.62f, 0.55f, 1f) };
             for (int i = 0; i < Levels.All.Length; i++)
             {
                 var info = Levels.All[i];
                 var card = UIKit.Button(levels, "", new Color(0.1f, 0.06f, 0.18f, 0.72f), UIKit.Text, 14, () => gm.StartRun(gm.mode, info.id), UIKit.Rounded);
                 card.bg.pixelsPerUnitMultiplier = 0.8f;
-                UIKit.Row(card.rt, true, 92f + i * 136f, 122f, 22f);
+                UIKit.Row(card.rt, true, 90f + i * 124f, 112f, 22f);
                 var stripe = UIKit.Image(card.rt, "Stripe", tint[i], UIKit.PillSprite);
                 stripe.gameObject.AddComponent<Pill>();
-                UIKit.Place(stripe.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(5f, 88f));
+                UIKit.Place(stripe.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(5f, 80f));
                 var name = UIKit.Label(card.rt, info.name, 24, UIKit.Text, TextAnchor.UpperLeft);
                 UIKit.Row(name.rectTransform, true, 16f, 30f, 30f);
                 var tag = UIKit.Label(card.rt, UIKit.Spaced(diff[i], 1), 11, tint[i], TextAnchor.UpperRight);

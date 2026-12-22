@@ -38,6 +38,8 @@ namespace Slipline.Core
         City,
         /// <summary>Mountain pass going downhill: hairpins and S-bends early and often, short straights.</summary>
         Downhill,
+        /// <summary>Multi-storey car park: a wider lane between rows of pillars, right-angle turns, U-turns.</summary>
+        CarPark,
     }
 
     public sealed class ProceduralCourse
@@ -49,7 +51,11 @@ namespace Slipline.Core
         readonly Rng rng;
         readonly float finishAt, difficultyLength;
         readonly CourseStyle style;
+        readonly float half;
         bool started;
+
+        /// <summary>Road half-width for a style: the car park's lane between the pillar rows is wider.</summary>
+        public static float HalfWidthFor(CourseStyle style) => style == CourseStyle.CarPark ? 5.5f : HalfWidth;
 
         public float FinishAt => finishAt;
 
@@ -57,6 +63,7 @@ namespace Slipline.Core
         {
             rng = new Rng(seed);
             this.style = style;
+            half = HalfWidthFor(style);
             this.finishAt = finishAt;
             this.difficultyLength = difficultyLength;
         }
@@ -73,7 +80,7 @@ namespace Slipline.Core
         static TrackPath Make(int seed, float finishAt, float difficultyLength, CourseStyle style)
         {
             var gen = new ProceduralCourse(seed, finishAt, difficultyLength, style);
-            var path = new TrackPath(0f, 0f, North, HalfWidth);
+            var path = new TrackPath(0f, 0f, North, HalfWidthFor(style));
             path.Generator = gen.Next;
             if (style == CourseStyle.Downhill) path.Elevation = DownhillHeight();
             path.Ensure(500f);
@@ -139,6 +146,10 @@ namespace Slipline.Core
                 {
                     if (!CityPiece(list, d, sign, room, out straight)) continue;
                 }
+                else if (style == CourseStyle.CarPark)
+                {
+                    if (!CarParkPiece(list, s, d, sign, room, out straight)) continue;
+                }
                 else if (style == CourseStyle.Downhill)
                 {
                     if (!DownhillPiece(list, s, d, sign, room, out straight)) continue;
@@ -164,7 +175,7 @@ namespace Slipline.Core
                     float a2 = rng.Range(45f, 85f) * Deg;
                     if (a1 < 25f * Deg) continue;
                     Corner(list, a1, r1, sign, RoadFeature.SBend);
-                    list.Add(new CurvePiece(rng.Range(4f, 14f), 0f, 0f, HalfWidth, (byte)RoadFeature.SBend));
+                    list.Add(new CurvePiece(rng.Range(4f, 14f), 0f, 0f, half, (byte)RoadFeature.SBend));
                     Corner(list, a2, r2, -sign, RoadFeature.SBend);
                 }
                 else
@@ -218,7 +229,7 @@ namespace Slipline.Core
                 float r = rng.Range(34f, 50f), a = rng.Range(24f, 38f) * Deg;
                 if (room < a) return false;
                 Corner(list, a, r, sign, RoadFeature.SBend);
-                list.Add(new CurvePiece(rng.Range(3f, 8f), 0f, 0f, HalfWidth, (byte)RoadFeature.SBend));
+                list.Add(new CurvePiece(rng.Range(3f, 8f), 0f, 0f, half, (byte)RoadFeature.SBend));
                 Corner(list, a, r, -sign, RoadFeature.SBend);
             }
             else
@@ -227,6 +238,40 @@ namespace Slipline.Core
                 float ang = MathF.Min(room, rng.Range(35f, 60f) * Deg);
                 if (ang < 25f * Deg) return false;
                 Corner(list, ang, r, sign, RoadFeature.Sweeper);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Car park: right-angle turns round the end of a row (radius 13–19 m, tighter later), U-turns into the
+        /// next aisle, quick chicanes; short aisles between them.
+        /// </summary>
+        bool CarParkPiece(List<CurvePiece> list, float s, float d, float sign, float room, out float straight)
+        {
+            straight = rng.Range(16f, 46f) * (1f - 0.35f * d);
+            float roll = rng.Next();
+            if (roll < 0.55f)
+            {
+                float r = rng.Range(18f, 23f) - 3f * d;
+                float ang = MathF.Min(room, rng.Range(84f, 96f) * Deg);
+                if (ang < 70f * Deg) return false;
+                Corner(list, ang, r, sign, RoadFeature.Tight);
+            }
+            else if (roll < 0.78f)
+            {
+                float r = rng.Range(22f, 30f), a = rng.Range(28f, 42f) * Deg;
+                if (room < a) return false;
+                Corner(list, a, r, sign, RoadFeature.SBend);
+                list.Add(new CurvePiece(rng.Range(2f, 6f), 0f, 0f, half, (byte)RoadFeature.SBend));
+                Corner(list, a, r, -sign, RoadFeature.SBend);
+            }
+            else
+            {
+                if (s < 150f) return false;
+                float r = rng.Range(16f, 18f);
+                float ang = MathF.Min(room, rng.Range(160f, 178f) * Deg);
+                if (ang < 120f * Deg) return false;
+                Corner(list, ang, r, sign, RoadFeature.Hairpin);
             }
             return true;
         }
@@ -253,7 +298,7 @@ namespace Slipline.Core
                 float a1 = MathF.Min(room, rng.Range(50f, 90f) * Deg), a2 = rng.Range(50f, 90f) * Deg;
                 if (a1 < 30f * Deg) return false;
                 Corner(list, a1, r1, sign, RoadFeature.SBend);
-                list.Add(new CurvePiece(rng.Range(3f, 10f), 0f, 0f, HalfWidth, (byte)RoadFeature.SBend));
+                list.Add(new CurvePiece(rng.Range(3f, 10f), 0f, 0f, half, (byte)RoadFeature.SBend));
                 Corner(list, a2, r2, -sign, RoadFeature.SBend);
             }
             else if (roll < 0.93f)
@@ -280,27 +325,27 @@ namespace Slipline.Core
             return l;
         }
 
-        static CurvePiece Straight(float len) => new CurvePiece(len, 0f, 0f, HalfWidth, (byte)RoadFeature.Straight);
+        CurvePiece Straight(float len) => new CurvePiece(len, 0f, 0f, half, (byte)RoadFeature.Straight);
 
-        static void Corner(List<CurvePiece> list, float angle, float radius, float sign, RoadFeature f)
+        void Corner(List<CurvePiece> list, float angle, float radius, float sign, RoadFeature f)
         {
             float k = sign / radius;
             float arc = angle * radius;
             float ramp = MathF.Min(26f, MathF.Max(8f, arc * 0.35f));
             float mid = MathF.Max(0f, arc - ramp); // the two ramps add ramp/2 of turn each
-            list.Add(new CurvePiece(ramp, 0f, k, HalfWidth, (byte)f));
-            if (mid > 0.5f) list.Add(new CurvePiece(mid, k, k, HalfWidth, (byte)f));
-            list.Add(new CurvePiece(ramp, k, 0f, HalfWidth, (byte)f));
+            list.Add(new CurvePiece(ramp, 0f, k, half, (byte)f));
+            if (mid > 0.5f) list.Add(new CurvePiece(mid, k, k, half, (byte)f));
+            list.Add(new CurvePiece(ramp, k, 0f, half, (byte)f));
         }
 
         /// <summary>
         /// Integrates the candidate from the end of the road and checks that it never comes within a
         /// road width (plus a verge) of older road, or of its own earlier part (hairpin legs).
         /// </summary>
-        static bool Clear(TrackPath path, List<CurvePiece> pieces, out float endHeading)
+        bool Clear(TrackPath path, List<CurvePiece> pieces, out float endHeading)
         {
-            const float clearance = 2f * HalfWidth + 18f;
-            const float c2 = clearance * clearance;
+            float clearance = 2f * half + 18f;
+            float c2 = clearance * clearance;
             var last = path.Last;
             float x = last.x, y = last.y, h = last.heading, kp = last.k;
             int newest = path.EndIndex - 45;

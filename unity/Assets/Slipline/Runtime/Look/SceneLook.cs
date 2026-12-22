@@ -130,6 +130,25 @@ namespace Slipline
                     horizon = new Color(0.74f, 0.82f, 0.92f), sky = new Color(0.5f, 0.64f, 0.86f), equator = new Color(0.5f, 0.56f, 0.56f), groundAmb = new Color(0.2f, 0.24f, 0.18f),
                     fogStart = 170f, fogEnd = 640f,
                 };
+            else if (level == LevelId.CarPark)
+                m = new Mood
+                {
+                    // indoors: soft light from above (the ceiling lights), dark haze down the aisles
+                    sun = new Vector3(78f, 25f, 0f), sunColor = new Color(0.88f, 0.92f, 1f), intensity = 1f,
+                    horizon = new Color(0.09f, 0.095f, 0.11f), sky = new Color(0.5f, 0.52f, 0.56f), equator = new Color(0.36f, 0.37f, 0.4f), groundAmb = new Color(0.2f, 0.2f, 0.22f),
+                    fogStart = 25f, fogEnd = 150f,
+                };
+            bool indoor = level == LevelId.CarPark;
+            if (cam != null)
+            {
+                bool hasSky = RenderSettings.skybox != null;
+                cam.clearFlags = indoor || !hasSky ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
+            }
+            if (probe != null)
+            {
+                probe.clearFlags = indoor ? ReflectionProbeClearFlags.SolidColor : ReflectionProbeClearFlags.Skybox;
+                probe.backgroundColor = m.horizon;
+            }
             if (Sun != null)
             {
                 Sun.transform.rotation = Quaternion.Euler(m.sun);

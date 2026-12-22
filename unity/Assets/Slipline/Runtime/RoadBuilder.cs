@@ -38,7 +38,11 @@ namespace Slipline
         TrackPath track;
         Transform follow;
         LevelId level;
-        bool city, hill;
+        bool city, hill, park;
+        PillarField pillars;
+        SceneryKit.Proto pillarProto, arrowProto, ceilingLight;
+        Transform ceiling;
+        public const float CeilingHeight = 7f;
         Material terrainMat;
         Material[] sceneryMats;
         SceneryKit.Proto lamp;
@@ -56,10 +60,11 @@ namespace Slipline
             public Mesh road, scenery;
         }
 
-        public void Init(TrackPath track, Transform follow, LevelId level = LevelId.Countryside)
+        public void Init(TrackPath track, Transform follow, LevelId level = LevelId.Countryside, PillarField pillars = null)
         {
-            this.track = track; this.follow = follow; this.level = level;
-            city = level == LevelId.City; hill = level == LevelId.Downhill;
+            this.track = track; this.follow = follow; this.level = level; this.pillars = pillars;
+            city = level == LevelId.City; hill = level == LevelId.Downhill; park = level == LevelId.CarPark;
+            if (park) { kerbWidth = 0.01f; shoulderWidth = 6.5f; }
             if (city) { kerbWidth = 0.35f; shoulderWidth = 4f; }
             if (hill) treeDensity = 34f;
 
@@ -69,13 +74,15 @@ namespace Slipline
                 float width = track.Get(track.BaseIndex).half * 2f;
                 var palette = MaterialLibrary.Lit(Color.white, 0.12f, 0f, ProceduralTextures.Palette(SceneryKit.Colors));
                 var grassTex = ProceduralTextures.Grass();
-                var groundMat = MaterialLibrary.Lit(Color.white, city ? 0.15f : 0.06f, 0f, city ? ProceduralTextures.CityGround() : grassTex);
+                var groundMat = park ? MaterialLibrary.Lit(Color.white, 0.25f, 0f, ProceduralTextures.CarParkFloor())
+                    : MaterialLibrary.Lit(Color.white, city ? 0.15f : 0.06f, 0f, city ? ProceduralTextures.CityGround() : grassTex);
                 groundMat.mainTextureScale = new Vector2(1200f / GrassTile, 1200f / GrassTile);
                 m = new[]
                 {
-                    MaterialLibrary.Lit(Color.white, 0.22f, 0f, ProceduralTextures.Road(width)),
+                    MaterialLibrary.Lit(park ? new Color(0.62f, 0.63f, 0.67f) : Color.white, park ? 0.32f : 0.22f, 0f, ProceduralTextures.Road(width)),
                     city ? MaterialLibrary.Lit(Color.white, 0.2f, 0f, ProceduralTextures.CityKerb()) : MaterialLibrary.Lit(Color.white, 0.35f, 0f, ProceduralTextures.Kerb()),
-                    city ? MaterialLibrary.Lit(Color.white, 0.12f, 0f, ProceduralTextures.Sidewalk()) : MaterialLibrary.Lit(Color.white, 0.08f, 0f, ProceduralTextures.Shoulder()),
+                    park ? MaterialLibrary.Lit(Color.white, 0.3f, 0f, ProceduralTextures.ParkingBay())
+                    : city ? MaterialLibrary.Lit(Color.white, 0.12f, 0f, ProceduralTextures.Sidewalk()) : MaterialLibrary.Lit(Color.white, 0.08f, 0f, ProceduralTextures.Shoulder()),
                     MaterialLibrary.Lit(new Color(0.72f, 0.74f, 0.77f), 0.62f, 0.75f),
                     MaterialLibrary.Lit(Color.white, 0.06f, 0f, grassTex),
                     groundMat,
@@ -105,6 +112,24 @@ namespace Slipline
             bushes = new[] { SceneryKit.Bush(7), SceneryKit.Bush(8) };
             rocks = new[] { SceneryKit.Rock(9), SceneryKit.Rock(10), SceneryKit.Rock(11) };
             lamp = SceneryKit.StreetLamp();
+            if (park)
+            {
+                pillarProto = SceneryKit.CarParkPillar(CeilingHeight);
+                arrowProto = SceneryKit.FloorArrow();
+                ceilingLight = SceneryKit.CeilingLight(CeilingHeight);
+                // the ceiling: the floor plane turned upside down, darker
+                var c = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                Destroy(c.GetComponent<Collider>());
+                c.name = "Ceiling";
+                ceiling = c.transform;
+                ceiling.SetParent(transform, false);
+                ceiling.localScale = new Vector3(120f, 1f, 120f);
+                ceiling.rotation = Quaternion.Euler(180f, 0f, 0f);
+                var cr = c.GetComponent<MeshRenderer>();
+                var cm = new Material(m[5]) { color = new Color(0.55f, 0.55f, 0.58f) };
+                cr.sharedMaterial = cm;
+                cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
 
         void OnDestroy()
@@ -140,6 +165,7 @@ namespace Slipline
                 // downhill: a valley floor far below the road
                 float gy = hill ? p.y - 48f : -0.02f;
                 ground.position = new Vector3(Mathf.Round(p.x / GrassTile) * GrassTile, gy, Mathf.Round(p.z / GrassTile) * GrassTile);
+                if (ceiling != null) ceiling.position = new Vector3(ground.position.x, CeilingHeight, ground.position.z);
             }
         }
 
@@ -218,8 +244,9 @@ namespace Slipline
                 float z = track.Z(along);
                 Vector3 P(float lat, float y) => new Vector3(sm.x + nx * lat, y + z, sm.y + ny * lat);
                 float su = city ? sw / 3f : 1f; // pavement slabs keep their size
-                AddV(P(h + kw + sw, outer), new Vector2(0f, along / 6f));
-                AddV(P(h + kw, kerbTop), new Vector2(su, along / 6f));
+                float sv = park ? along / 5f : along / 6f;
+                AddV(P(h + kw + sw, outer), new Vector2(park ? 1f : 0f, sv));
+                AddV(P(h + kw, kerbTop), new Vector2(park ? 0f : su, sv));
                 AddV(P(h + kw, kerbTop), new Vector2(0f, along / 5f));
                 AddV(P(h, 0.012f), new Vector2(1f, along / 5f));
                 AddV(P(h, 0.012f), new Vector2(0f, along / 24f));
@@ -229,7 +256,7 @@ namespace Slipline
                 // right shoulder shares the kerb's outer edge position but needs its own uv
                 if (k == n - 1) continue;
                 var nextK = track.Get(i0 + k + 1).k;
-                bool corner = city || Mathf.Abs(sm.k) > 1f / kerbRadius || Mathf.Abs(nextK) > 1f / kerbRadius;
+                bool corner = !park && (city || Mathf.Abs(sm.k) > 1f / kerbRadius || Mathf.Abs(nextK) > 1f / kerbRadius);
                 int a = k * Cols, c = a + Cols;
                 Quad(tShoulder, a + 0, a + 1, c + 0, c + 1);
                 Quad(corner ? tKerb : tShoulder, a + 2, a + 3, c + 2, c + 3);
@@ -245,8 +272,9 @@ namespace Slipline
                 float along = (i0 + k) * TrackPath.Spacing;
                 float z = track.Z(along);
                 Vector3 P(float lat, float y) => new Vector3(sm.x + nx * lat, y + z, sm.y + ny * lat);
-                AddV(P(-sm.half - kerbWidth, kerbTop), new Vector2(0f, along / 6f));
-                AddV(P(-sm.half - kerbWidth - shoulderWidth, outer), new Vector2(city ? shoulderWidth / 3f : 1f, along / 6f));
+                float sv = park ? along / 5f : along / 6f;
+                AddV(P(-sm.half - kerbWidth, kerbTop), new Vector2(0f, sv));
+                AddV(P(-sm.half - kerbWidth - shoulderWidth, outer), new Vector2(city ? shoulderWidth / 3f : 1f, sv));
                 if (k < n - 1) Quad(tShoulder, baseR + k * 2, baseR + k * 2 + 1, baseR + k * 2 + 2, baseR + k * 2 + 3);
             }
             for (int i = 0; i < rv.Count; i++) rn.Add(Vector3.up);
@@ -325,7 +353,7 @@ namespace Slipline
                 {
                     var sm = track.Get(i);
                     // outside of a left turn (k > 0) is the right side (side = -1) and vice versa
-                    bool want = hill || (!city && sm.k * -side > 1f / railRadius);
+                    bool want = hill || (!city && !park && sm.k * -side > 1f / railRadius);
                     if (want && runStart < 0) runStart = i;
                     if ((!want || i == i1) && runStart >= 0)
                     {
@@ -397,9 +425,9 @@ namespace Slipline
             batch.Clear();
             var rng = new System.Random(index * 7919 + 17);
             float len = (i1 - i0) * TrackPath.Spacing;
-            if (city)
+            if (city || park)
             {
-                BuildCity(i0, i1, rng);
+                if (city) BuildCity(i0, i1, rng); else BuildCarPark(i0, i1);
                 batch.Fill(mesh);
                 return;
             }
@@ -490,6 +518,37 @@ namespace Slipline
                     if (!ClearOfRoad(x, y, i, 1.6f)) continue;
                     batch.Add(broadleaves[rng.Next(broadleaves.Length)], new Vector3(x, 0.15f, y), (float)rng.NextDouble() * 360f, new Vector3(0.55f, 0.6f, 0.55f));
                 }
+            }
+        }
+
+        /// <summary>
+        /// Car park: the pillars (the same ones the run checks for hits), painted arrows down the lane, and
+        /// ceiling light strips over the lane and the bays.
+        /// </summary>
+        void BuildCarPark(int i0, int i1)
+        {
+            if (pillars != null)
+            {
+                pillars.Ensure(i1 * TrackPath.Spacing + 1f);
+                foreach (var pl in pillars.All)
+                {
+                    if (pl.s < i0 * TrackPath.Spacing || pl.s >= i1 * TrackPath.Spacing) continue;
+                    var sm = track.Get(Mathf.Clamp((int)pl.s, track.BaseIndex, track.EndIndex - 1));
+                    batch.Add(pillarProto, new Vector3(pl.x, 0f, pl.y), -sm.heading * Mathf.Rad2Deg, Vector3.one);
+                }
+            }
+            for (int i = i0; i < i1; i++)
+            {
+                var sm = track.Get(i);
+                float yaw = -sm.heading * Mathf.Rad2Deg;
+                if (i % 24 == 6) batch.Add(arrowProto, new Vector3(sm.x, 0f, sm.y), yaw, Vector3.one);
+                if (i % 10 == 0)
+                    for (int j = -1; j <= 1; j++)
+                    {
+                        float lat = j * (sm.half + 3.5f);
+                        float x = sm.x - Mathf.Sin(sm.heading) * lat, y = sm.y + Mathf.Cos(sm.heading) * lat;
+                        batch.Add(ceilingLight, new Vector3(x, 0f, y), yaw, Vector3.one);
+                    }
             }
         }
 

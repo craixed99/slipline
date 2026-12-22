@@ -16,7 +16,7 @@ namespace Slipline
         GameManager gm;
         RectTransform root, canvasRoot;
         Canvas canvas;
-        Text score, best, speed, speedUnit, pending, mult, countdown, hint, fps, progressLabel, clock;
+        Text best, pending, mult, countdown, hint, fps, progressLabel, clock;
         RectTransform multBar, multFill, progress, progressFill;
         UIKit.Btn pause;
         Image hbButton, hbFill;
@@ -28,6 +28,9 @@ namespace Slipline
         class Popup { public Text text; public float age; public RectTransform rt; }
         readonly List<Popup> popups = new List<Popup>();
         RectTransform popupRoot;
+        // Drifto style: speed on the car's left, score and multiplier on its right, moving with the car
+        RectTransform tagLeft, tagRight;
+        Text tagSpeed, tagScore, tagMult;
 
         public void Init(GameManager gm, Canvas canvas, RectTransform safe)
         {
@@ -49,17 +52,26 @@ namespace Slipline
             UIKit.Place(pause.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(46f, 46f));
             TouchZones.Block(pause.rt);
 
-            // score
-            score = UIKit.Label(root, "0", 36, UIKit.Text, TextAnchor.UpperCenter, FontStyle.Bold, true);
-            UIKit.Place(score.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(220f, 44f));
-            best = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.UpperCenter, FontStyle.Bold, true);
-            UIKit.Place(best.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(220f, 18f));
+            // best score at the top; the live score and speed ride next to the car
+            best = UIKit.Label(root, "", 13, UIKit.Muted, TextAnchor.UpperCenter, FontStyle.Bold, true);
+            UIKit.Place(best.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(220f, 18f));
 
-            // speed
-            speed = UIKit.Label(root, "0", 28, UIKit.Text, TextAnchor.UpperRight, FontStyle.Bold, true);
-            UIKit.Place(speed.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(90f, 34f));
-            speedUnit = UIKit.Label(root, "KM/H", 11, UIKit.Muted, TextAnchor.UpperRight, FontStyle.Bold, true);
-            UIKit.Place(speedUnit.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -40f), new Vector2(90f, 16f));
+            var tags = UIKit.Stretch(UIKit.Node(canvasRoot, "CarTags"));
+            tags.SetSiblingIndex(1); // above the slider, under the rest of the HUD
+            tagLeft = UIKit.Node(tags, "Speed");
+            tagLeft.anchorMin = tagLeft.anchorMax = new Vector2(0.5f, 0.5f);
+            tagLeft.pivot = new Vector2(1f, 0.5f); tagLeft.sizeDelta = new Vector2(100f, 44f);
+            tagSpeed = UIKit.Label(tagLeft, "0", 22, UIKit.Text, TextAnchor.UpperRight, FontStyle.Bold, true);
+            UIKit.Place(tagSpeed.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), Vector2.zero, new Vector2(100f, 26f));
+            var unit = UIKit.Label(tagLeft, "km/h", 11, UIKit.Muted, TextAnchor.UpperRight, FontStyle.Bold, true);
+            UIKit.Place(unit.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -25f), new Vector2(100f, 16f));
+            tagRight = UIKit.Node(tags, "Score");
+            tagRight.anchorMin = tagRight.anchorMax = new Vector2(0.5f, 0.5f);
+            tagRight.pivot = new Vector2(0f, 0.5f); tagRight.sizeDelta = new Vector2(120f, 50f);
+            tagScore = UIKit.Label(tagRight, "0", 24, UIKit.Text, TextAnchor.UpperLeft, FontStyle.Bold, true);
+            UIKit.Place(tagScore.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(140f, 28f));
+            tagMult = UIKit.Label(tagRight, "\u00d71", 13, UIKit.Accent, TextAnchor.UpperLeft, FontStyle.Bold, true);
+            UIKit.Place(tagMult.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -27f), new Vector2(40f, 18f));
 
             // course progress and clock (start to finish)
             progress = UIKit.Image(root, "Progress", new Color(1f, 1f, 1f, 0.18f), UIKit.Rounded).rectTransform;
@@ -76,12 +88,11 @@ namespace Slipline
 
             // drift in progress and multiplier
             pending = UIKit.Label(root, "", 30, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Bold, true);
-            UIKit.Place(pending.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -140f), new Vector2(300f, 40f));
-            mult = UIKit.Label(root, "", 20, UIKit.Text, TextAnchor.MiddleCenter, FontStyle.Bold, true);
-            UIKit.Place(mult.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -170f), new Vector2(120f, 26f));
-            multBar = UIKit.Image(root, "MultBar", new Color(1f, 1f, 1f, 0.2f), UIKit.Rounded).rectTransform;
+            UIKit.Place(pending.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -120f), new Vector2(300f, 40f));
+            mult = tagMult;
+            multBar = UIKit.Image(tagRight, "MultBar", new Color(1f, 1f, 1f, 0.2f), UIKit.Rounded).rectTransform;
             multBar.GetComponent<Image>().pixelsPerUnitMultiplier = 8f;
-            UIKit.Place(multBar, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -188f), new Vector2(84f, 4f));
+            UIKit.Place(multBar, new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(30f, -36f), new Vector2(50f, 4f));
             multFill = UIKit.Image(multBar, "Fill", UIKit.Text, UIKit.Rounded).rectTransform;
             multFill.GetComponent<Image>().pixelsPerUnitMultiplier = 8f;
             multFill.anchorMin = Vector2.zero; multFill.anchorMax = new Vector2(0f, 1f);
@@ -123,8 +134,32 @@ namespace Slipline
         public void Show(bool on)
         {
             root.gameObject.SetActive(on);
+            if (tagLeft != null) tagLeft.parent.gameObject.SetActive(on);
             if (!on) SetSlider(false);
             if (on) { foreach (var p in popups) Destroy(p.text.gameObject); popups.Clear(); pendingShown = 0f; }
+        }
+
+        /// <summary>Keeps the speed and score tags beside the car on screen.</summary>
+        void LateUpdate()
+        {
+            if (gm == null || !root.gameObject.activeSelf || gm.Car == null) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            var t = gm.Car.transform;
+            var right = cam.transform.right; right.y = 0f; right.Normalize();
+            Vector3 centre = t.position + Vector3.up * 0.7f;
+            PlaceTag(tagLeft, cam, centre - right * 1.35f);
+            PlaceTag(tagRight, cam, centre + right * 1.35f);
+        }
+
+        static void PlaceTag(RectTransform tag, Camera cam, Vector3 world)
+        {
+            var sp = cam.WorldToScreenPoint(world);
+            bool visible = sp.z > 0f;
+            tag.gameObject.SetActive(visible);
+            if (!visible) return;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)tag.parent, sp, null, out var local))
+                tag.anchoredPosition = local;
         }
 
         void Update()
@@ -135,11 +170,11 @@ namespace Slipline
             if (run == null || sim == null) return;
             var sc = run.scorer;
 
-            score.text = UIKit.Score(sc.total);
+            tagScore.text = UIKit.Score(sc.total);
             long b = SaveSystem.Records(run.mode, gm.level).Best;
             best.text = sc.total > b && b > 0 ? "NEW BEST" : "BEST " + UIKit.Score(b);
             best.color = sc.total > b && b > 0 ? UIKit.Accent : UIKit.Muted;
-            speed.text = Mathf.RoundToInt(sim.speed * 3.6f).ToString();
+            tagSpeed.text = Mathf.RoundToInt(sim.speed * 3.6f).ToString();
 
             bool sprint = run.mode == GameMode.Sprint;
             progress.gameObject.SetActive(sprint);
@@ -157,8 +192,8 @@ namespace Slipline
             int pv = sc.PendingValue;
             pendingShown = pv > 0 ? Mathf.Lerp(pendingShown, pv, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime)) : 0f;
             pending.text = pv > 0 ? "+" + UIKit.Score(Mathf.RoundToInt(pendingShown)) : "";
-            bool showMult = sc.mult > 1 || pv > 0;
-            mult.text = showMult ? "\u00d7" + sc.mult : "";
+            bool showMult = true;
+            mult.text = "\u00d7" + sc.mult;
             multPulse = Mathf.MoveTowards(multPulse, 0f, Time.unscaledDeltaTime * 3f);
             mult.rectTransform.localScale = Vector3.one * (1f + multPulse * 0.5f);
             multBar.gameObject.SetActive(showMult);
