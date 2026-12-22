@@ -153,7 +153,7 @@ Updated with every milestone. Newest first within each section.
 - Car Park: an original multi-storey car park: an 11 m lane between rows of concrete pillars (hazard
   bands), parking bays with white lines and a yellow lane line, painted arrows, a ceiling with light
   strips, dark indoor light. Right-angle turns round the row ends, U-turns into the next aisle, chicanes.
-- Pillars (`Core/Track/PillarField.cs`) are one list for both drawing and the crash check: hitting one
+- Pillars (`Core/Track/PillarField.cs`; one every 22 m per side, sides staggered, 2.4 m off the lane) are one list for both drawing and the crash check: hitting one
   ends an endless run ("HIT A PILLAR") or resets the car in start to finish. The inside of tight turns has
   no pillars (open row ends). Bot check: finishes the 3 km course with 8 resets.
 - HUD: speed (left) and score with multiplier (right) are drawn beside the car and move with it; the top

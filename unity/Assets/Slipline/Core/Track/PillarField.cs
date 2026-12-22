@@ -11,8 +11,8 @@ namespace Slipline.Core
     /// </summary>
     public sealed class PillarField
     {
-        public const float Spacing = 10f;
-        public const float Offset = 1.8f;  // pillar centre beyond the lane edge (m)
+        public const float Spacing = 11f; // each side gets one every 22 m, the sides staggered
+        public const float Offset = 2.4f;  // pillar centre beyond the lane edge (m)
         public const float Size = 0.9f;    // square side (m)
 
         public struct Pillar { public float x, y, s; }
@@ -33,8 +33,10 @@ namespace Slipline.Core
             {
                 int idx = Math.Max(track.BaseIndex, Math.Min(track.EndIndex - 1, (int)(nextS / TrackPath.Spacing)));
                 var sm = track.Get(idx);
+                int step = (int)MathF.Round(nextS / Spacing);
                 for (int side = -1; side <= 1; side += 2)
                 {
+                    if ((step & 1) == (side > 0 ? 1 : 0)) continue; // alternate sides: a pillar every 22 m per side
                     // the inside of a turn is the open end of a row: no pillars on the apex
                     if (InsideOfTurn(idx, side)) continue;
                     float lat = side * (sm.half + Offset);

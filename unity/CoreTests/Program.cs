@@ -414,7 +414,7 @@ static class Program
                     var qq = track.Query(pl.x, pl.y, (int)pl.s);
                     if (MathF.Abs(qq.lateral) < qq.half + 0.5f) outside = false;
                 }
-                Check("car park pillars stand outside the lane", outside && pillarCount > 250, $"{pillarCount} pillars up to 3 km");
+                Check("car park pillars stand outside the lane", outside && pillarCount > 100, $"{pillarCount} pillars up to 3 km");
             }
             var bot = new SteerBot(analog: false);
             var failWhy = new Dictionary<string, int>();
