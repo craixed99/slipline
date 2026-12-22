@@ -346,6 +346,42 @@ static class Program
             Console.WriteLine($"sprint run (bot): {run.time:F1} s, score {run.scorer.total}, resets {run.resets}, {run.endReason}");
             Check("sprint run reaches the finish", run.phase == RunPhase.Finished, $"{run.endReason} after {run.time:F1} s, {run.resets} resets");
         }
+        // levels: the game's start-to-finish course of each style is drivable to the finish
+        foreach (var (style, seed) in new[] { (CourseStyle.Country, 20261222), (CourseStyle.City, 20261223), (CourseStyle.Downhill, 20261224) })
+        {
+            var track = ProceduralCourse.Sprint(seed, 3005f, style);
+            track.Ensure(3100f);
+            int hairpins = 0; float minR = 1e9f; byte lastF = 255;
+            foreach (var smp in track.All())
+            {
+                if (MathF.Abs(smp.k) > 1e-4f) minR = MathF.Min(minR, 1f / MathF.Abs(smp.k));
+                if (smp.feature != lastF && smp.feature == (byte)RoadFeature.Hairpin) hairpins++;
+                lastF = smp.feature;
+            }
+            bool downhillOk = true; float zEnd = track.Z(3005f);
+            for (float zs = 1f; zs < 3005f; zs += 1f) if (track.Z(zs) > track.Z(zs - 1f) + 1e-4f) downhillOk = false;
+            var car = new DriftVehicleSim(p);
+            var ses = new DriveSession(car, track);
+            ses.Respawn(5f, 0f);
+            var run = new DriftRun(GameMode.Sprint, ses, 5f, 3005f);
+            var bot = new SteerBot(analog: false);
+            float top = 0f;
+            for (int i = 0; i < (int)(400f / Dt) && !run.Over; i++)
+            {
+                float steer = run.Controllable ? bot.Update(car, track, ses.q.s, Dt) : 0f;
+                var inp = run.Controllable ? VehicleInput.Auto(steer) : default;
+                inp.handbrake = run.Controllable ? bot.handbrake : 0f;
+                ses.StepOnce(inp);
+                run.Step(Dt);
+                top = MathF.Max(top, car.speed);
+            }
+            Console.WriteLine($"level {style}: min radius {minR:F0} m, hairpins {hairpins}, drop {-zEnd:F0} m, bot {run.time:F1} s, top {top * 3.6f:F0} km/h, resets {run.resets}, score {run.scorer.total}, {run.endReason}");
+            Check($"{style} course reaches the finish (bot)", run.phase == RunPhase.Finished, $"{run.endReason}, {run.resets} resets");
+            if (style == CourseStyle.Downhill)
+                Check("downhill road only goes down", downhillOk && zEnd < -150f, $"drop {-zEnd:F0} m");
+            else
+                Check($"{style} road is flat", zEnd == 0f, $"{zEnd}");
+        }
         // stationary car during countdown, then a stall check does not trigger at the start
         {
             var track = ProceduralCourse.Endless(1);

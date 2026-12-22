@@ -65,6 +65,15 @@ namespace Slipline.Core
         /// <summary>Called when the path needs more pieces (an endless generator plugs in here).</summary>
         public Func<TrackPath, IEnumerable<CurvePiece>> Generator;
 
+        /// <summary>Road height (m) at distance s, or null for a flat road. Must be smooth.</summary>
+        public Func<float, float> Elevation;
+
+        /// <summary>Height of the road surface at distance s (0 on a flat road).</summary>
+        public float Z(float s) => Elevation != null ? Elevation(s) : 0f;
+
+        /// <summary>Slope along the road at distance s (rise per metre; negative going downhill).</summary>
+        public float Grade(float s) => Elevation != null ? (Elevation(s + 0.5f) - Elevation(s - 0.5f)) : 0f;
+
         public TrackPath(float x, float y, float heading, float half)
         {
             samples.Add(new TrackSample { x = x, y = y, heading = heading, k = 0, half = half });

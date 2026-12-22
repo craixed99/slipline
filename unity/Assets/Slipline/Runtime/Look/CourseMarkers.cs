@@ -47,7 +47,9 @@ namespace Slipline
             Object.Destroy(go.GetComponent<Collider>());
             go.transform.SetParent(parent, false);
             float yaw = 90f - p.heading * Mathf.Rad2Deg;
-            go.transform.SetPositionAndRotation(new Vector3(p.x, 0.035f, p.y), Quaternion.Euler(90f, yaw, 0f));
+            // tilted to the road's grade on the downhill level
+            float pitch = Mathf.Atan(track.Grade(s)) * Mathf.Rad2Deg;
+            go.transform.SetPositionAndRotation(new Vector3(p.x, track.Z(s) + 0.035f, p.y), Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(90f - pitch, 0f, 0f));
             float width = track.Get(Mathf.Clamp((int)s, track.BaseIndex, track.EndIndex - 1)).half * 2f;
             go.transform.localScale = new Vector3(width, depth, 1f);
             var r = go.GetComponent<MeshRenderer>();
@@ -65,7 +67,7 @@ namespace Slipline
             float half = track.Get(Mathf.Clamp((int)s, track.BaseIndex, track.EndIndex - 1)).half + 2.2f;
             var root = new GameObject("FinishGantry").transform;
             root.SetParent(parent, false);
-            root.SetPositionAndRotation(new Vector3(p.x, 0f, p.y), Quaternion.Euler(0f, 90f - p.heading * Mathf.Rad2Deg, 0f));
+            root.SetPositionAndRotation(new Vector3(p.x, track.Z(s), p.y), Quaternion.Euler(0f, 90f - p.heading * Mathf.Rad2Deg, 0f));
             Box(root, new Vector3(-half, 3.2f, 0f), new Vector3(0.45f, 6.4f, 0.45f), postMat);
             Box(root, new Vector3(half, 3.2f, 0f), new Vector3(0.45f, 6.4f, 0.45f), postMat);
             Box(root, new Vector3(0f, 6.3f, 0f), new Vector3(half * 2f + 0.45f, 0.35f, 0.5f), postMat);

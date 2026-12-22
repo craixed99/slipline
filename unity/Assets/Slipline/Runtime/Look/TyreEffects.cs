@@ -177,17 +177,19 @@ namespace Slipline
             var v = car.visual;
             if (v != null && v.RearWheels.Count > w)
             {
-                var p = v.RearWheels[w].position; p.y = 0f; return p;
+                var p = v.RearWheels[w].position; p.y = car.GroundAt(p); return p;
             }
             var t = car.tuning;
             float x = (w == 0 ? -1f : 1f) * t.trackWidth * 0.5f;
-            return car.transform.TransformPoint(new Vector3(x, 0f, -t.parameters.cgToRear)) - Vector3.up * car.transform.position.y;
+            var q = car.transform.TransformPoint(new Vector3(x, 0f, -t.parameters.cgToRear));
+            q.y = car.GroundAt(q);
+            return q;
         }
 
         void Skid(int w, Vector3 p, float intensity)
         {
             const float y = 0.03f;
-            p.y = y;
+            p.y = car.GroundAt(p) + y;
             bool on = intensity > 0.12f;
             if (!on) { marking[w] = false; return; }
             byte alpha = (byte)(Mathf.Clamp01(intensity * 1.3f) * markOpacity * 255f);

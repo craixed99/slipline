@@ -29,6 +29,17 @@ namespace Slipline.Core
     /// Difficulty rises with distance (tighter radii, shorter straights, more hairpins). With a
     /// finish distance, the road becomes a long straight run-out after the finish line.
     /// </summary>
+    /// <summary>Road character of a level.</summary>
+    public enum CourseStyle
+    {
+        /// <summary>Countryside: sweepers, medium corners, S-bends, hairpins later on.</summary>
+        Country,
+        /// <summary>City: right-angle corners round blocks, lane-change chicanes, long straights.</summary>
+        City,
+        /// <summary>Mountain pass going downhill: hairpins and S-bends early and often, short straights.</summary>
+        Downhill,
+    }
+
     public sealed class ProceduralCourse
     {
         public const float HalfWidth = 6.5f;
@@ -37,36 +48,62 @@ namespace Slipline.Core
 
         readonly Rng rng;
         readonly float finishAt, difficultyLength;
+        readonly CourseStyle style;
         bool started;
 
         public float FinishAt => finishAt;
 
-        ProceduralCourse(int seed, float finishAt, float difficultyLength)
+        ProceduralCourse(int seed, float finishAt, float difficultyLength, CourseStyle style)
         {
             rng = new Rng(seed);
+            this.style = style;
             this.finishAt = finishAt;
             this.difficultyLength = difficultyLength;
         }
 
         /// <summary>Endless road: difficulty reaches its maximum after <paramref name="difficultyLength"/> metres.</summary>
-        public static TrackPath Endless(int seed, float difficultyLength = 7000f) => Make(seed, 0f, difficultyLength);
+        public static TrackPath Endless(int seed, float difficultyLength = 7000f, CourseStyle style = CourseStyle.Country) => Make(seed, 0f, difficultyLength, style);
 
         /// <summary>
         /// Start-to-finish road of <paramref name="length"/> metres: the same seed always gives the same course,
         /// so records on it are comparable. Difficulty ramps over the first 80% of the course.
         /// </summary>
-        public static TrackPath Sprint(int seed, float length) => Make(seed, length, length * 0.8f);
+        public static TrackPath Sprint(int seed, float length, CourseStyle style = CourseStyle.Country) => Make(seed, length, length * 0.8f, style);
 
-        static TrackPath Make(int seed, float finishAt, float difficultyLength)
+        static TrackPath Make(int seed, float finishAt, float difficultyLength, CourseStyle style)
         {
-            var gen = new ProceduralCourse(seed, finishAt, difficultyLength);
+            var gen = new ProceduralCourse(seed, finishAt, difficultyLength, style);
             var path = new TrackPath(0f, 0f, North, HalfWidth);
             path.Generator = gen.Next;
+            if (style == CourseStyle.Downhill) path.Elevation = DownhillHeight();
             path.Ensure(500f);
             return path;
         }
 
         public float Difficulty(float s) => MathF.Min(1f, s / MathF.Max(1f, difficultyLength));
+
+        /// <summary>
+        /// Height profile of the downhill road: the grade (always downhill) eases in over the first 80 m,
+        /// then rolls between about 4% and 10% (7% on average). Integrated once per metre and cached.
+        /// </summary>
+        public static Func<float, float> DownhillHeight()
+        {
+            var table = new List<float> { 0f };
+            return s =>
+            {
+                if (s <= 0f) return 0f;
+                int i = (int)s;
+                while (table.Count <= i + 1)
+                {
+                    float m = table.Count - 0.5f; // midpoint of the next metre
+                    float ease = MathF.Min(1f, m / 80f); ease = ease * ease * (3f - 2f * ease);
+                    float grade = ease * (0.07f + 0.022f * MathF.Sin(m / 61f) + 0.009f * MathF.Sin(m / 19f + 0.7f));
+                    table.Add(table[table.Count - 1] - grade);
+                }
+                float f = s - i;
+                return table[i] + (table[i + 1] - table[i]) * f;
+            };
+        }
 
         IEnumerable<CurvePiece> Next(TrackPath path)
         {
@@ -98,7 +135,15 @@ namespace Slipline.Core
                 float roll = rng.Next();
                 float straight = rng.Range(12f, 55f) * (1f - 0.5f * d);
 
-                if (roll < 0.30f)
+                if (style == CourseStyle.City)
+                {
+                    if (!CityPiece(list, d, sign, room, out straight)) continue;
+                }
+                else if (style == CourseStyle.Downhill)
+                {
+                    if (!DownhillPiece(list, s, d, sign, room, out straight)) continue;
+                }
+                else if (roll < 0.30f)
                 {
                     float r = rng.Range(70f, 110f) - 20f * d;
                     float ang = MathF.Min(room, rng.Range(40f, 85f) * Deg);
@@ -150,6 +195,82 @@ namespace Slipline.Core
             if (back > 5f * Deg) Corner(list, back, 120f, dev > 0 ? -1f : 1f, RoadFeature.Gentle);
             list.Add(Straight(40f));
             return list;
+        }
+
+        /// <summary>
+        /// City: mostly right-angle corners (radius 22–40 m, tighter later), some lane-change chicanes and
+        /// gentle bends, and block-length straights between them.
+        /// </summary>
+        bool CityPiece(List<CurvePiece> list, float d, float sign, float room, out float straight)
+        {
+            straight = rng.Range(30f, 85f) * (1f - 0.35f * d);
+            float roll = rng.Next();
+            if (roll < 0.58f)
+            {
+                float r = rng.Range(26f, 40f) - 5f * d;
+                float ang = MathF.Min(room, rng.Range(82f, 96f) * Deg);
+                if (ang < 70f * Deg) return false;
+                Corner(list, ang, r, sign, r < 32f ? RoadFeature.Tight : RoadFeature.Gentle);
+            }
+            else if (roll < 0.82f)
+            {
+                // lane change: a short S
+                float r = rng.Range(34f, 50f), a = rng.Range(24f, 38f) * Deg;
+                if (room < a) return false;
+                Corner(list, a, r, sign, RoadFeature.SBend);
+                list.Add(new CurvePiece(rng.Range(3f, 8f), 0f, 0f, HalfWidth, (byte)RoadFeature.SBend));
+                Corner(list, a, r, -sign, RoadFeature.SBend);
+            }
+            else
+            {
+                float r = rng.Range(55f, 85f);
+                float ang = MathF.Min(room, rng.Range(35f, 60f) * Deg);
+                if (ang < 25f * Deg) return false;
+                Corner(list, ang, r, sign, RoadFeature.Sweeper);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Downhill mountain pass: hairpins from 250 m on (more later), tight corners and S-bends,
+        /// short straights. Few long sweepers.
+        /// </summary>
+        bool DownhillPiece(List<CurvePiece> list, float s, float d, float sign, float room, out float straight)
+        {
+            straight = rng.Range(10f, 38f) * (1f - 0.4f * d);
+            float roll = rng.Next();
+            if (roll < 0.45f)
+            {
+                if (s < 200f || rng.Next() > 0.8f + 0.2f * d) return false;
+                float r = rng.Range(22f, 28f) - 2f * d;
+                float ang = MathF.Min(room, rng.Range(140f, 175f) * Deg);
+                if (ang < 110f * Deg) return false;
+                Corner(list, ang, r, sign, RoadFeature.Hairpin);
+            }
+            else if (roll < 0.72f)
+            {
+                float r1 = rng.Range(30f, 48f) - 6f * d, r2 = rng.Range(30f, 48f) - 6f * d;
+                float a1 = MathF.Min(room, rng.Range(50f, 90f) * Deg), a2 = rng.Range(50f, 90f) * Deg;
+                if (a1 < 30f * Deg) return false;
+                Corner(list, a1, r1, sign, RoadFeature.SBend);
+                list.Add(new CurvePiece(rng.Range(3f, 10f), 0f, 0f, HalfWidth, (byte)RoadFeature.SBend));
+                Corner(list, a2, r2, -sign, RoadFeature.SBend);
+            }
+            else if (roll < 0.93f)
+            {
+                float r = rng.Range(32f, 50f) - 8f * d;
+                float ang = MathF.Min(room, rng.Range(60f, 110f) * Deg);
+                if (ang < 35f * Deg) return false;
+                Corner(list, ang, r, sign, r < 40f ? RoadFeature.Tight : RoadFeature.Gentle);
+            }
+            else
+            {
+                float r = rng.Range(60f, 90f);
+                float ang = MathF.Min(room, rng.Range(35f, 70f) * Deg);
+                if (ang < 20f * Deg) return false;
+                Corner(list, ang, r, sign, RoadFeature.Sweeper);
+            }
+            return true;
         }
 
         static float Length(List<CurvePiece> list)

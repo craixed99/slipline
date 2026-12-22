@@ -106,9 +106,35 @@ namespace Slipline
             float x = Mathf.Lerp(s.prevX, Sim.x, alpha);
             float y = Mathf.Lerp(s.prevY, Sim.y, alpha);
             float th = s.prevTheta + Mathf.DeltaAngle(s.prevTheta * Mathf.Rad2Deg, Sim.theta * Mathf.Rad2Deg) * Mathf.Deg2Rad * alpha;
-            RenderPosition = new Vector3(x, 0f, y);
+            var yaw = Quaternion.Euler(0f, 90f - th * Mathf.Rad2Deg, 0f);
+            var track = s.track;
+            if (track.Elevation == null)
+            {
+                RenderPosition = new Vector3(x, 0f, y);
+                RenderTheta = th;
+                transform.SetPositionAndRotation(RenderPosition, yaw);
+                return;
+            }
+            // sloping road: sit on it, tilted to the road's grade (in the road's direction)
+            float hs = s.q.heading;
+            float along = (x - Sim.x) * Mathf.Cos(hs) + (y - Sim.y) * Mathf.Sin(hs); // interpolation offset
+            float rs = s.q.s + along;
+            float grade = track.Grade(rs);
+            RenderPosition = new Vector3(x, track.Z(rs), y);
             RenderTheta = th;
-            transform.SetPositionAndRotation(RenderPosition, Quaternion.Euler(0f, 90f - th * Mathf.Rad2Deg, 0f));
+            var roadDir = new Vector3(Mathf.Cos(hs), 0f, Mathf.Sin(hs));
+            var normal = (Vector3.up - roadDir * grade).normalized;
+            transform.SetPositionAndRotation(RenderPosition, Quaternion.FromToRotation(Vector3.up, normal) * yaw);
+        }
+
+        /// <summary>Height of the road surface under a world point near the car (0 on flat levels).</summary>
+        public float GroundAt(Vector3 p)
+        {
+            var s = Session;
+            if (s == null || s.track.Elevation == null) return 0f;
+            float hs = s.q.heading;
+            float along = (p.x - Sim.x) * Mathf.Cos(hs) + (p.z - Sim.y) * Mathf.Sin(hs);
+            return s.track.Z(s.q.s + along);
         }
 
         /// <summary>Swap the car: handling from the catalogue and its detailed model (placeholder if missing).</summary>

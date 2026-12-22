@@ -24,6 +24,8 @@ namespace Slipline.Core
         public float offRoadLimit = 4.2f;
         /// <summary>Multiplies all grip. Hook for a difficulty grip drop-off (1 = none).</summary>
         public float gripScale = 1f;
+        /// <summary>How much of gravity along a sloping road acts on the car (downhill level).</summary>
+        public float slopeGravity = 0.85f;
 
         public readonly DriftVehicleSim car;
         public readonly TrackPath track;
@@ -91,6 +93,13 @@ namespace Slipline.Core
             car.surfaceGrip = (onGrass ? grassGrip : 1f) * gripScale;
             car.surfaceDrag = onGrass ? grassDrag : 0f;
             car.Step(inp, Dt);
+            if (track.Elevation != null)
+            {
+                // gravity along the slope (the road's grade, in the road's direction)
+                float a = -DriftVehicleSim.G * slopeGravity * track.Grade(q.s);
+                car.vx += MathF.Cos(q.heading) * a * Dt;
+                car.vy += MathF.Sin(q.heading) * a * Dt;
+            }
             time += Dt;
             offRoad = absLat > q.half + offRoadLimit;
         }

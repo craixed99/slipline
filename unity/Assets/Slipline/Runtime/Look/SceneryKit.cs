@@ -10,7 +10,7 @@ namespace Slipline
     /// </summary>
     public static class SceneryKit
     {
-        public enum Swatch { PineDark, PineLight, Leaf, LeafLight, LeafAutumn, Trunk, Rock, RockDark, Bush, Count }
+        public enum Swatch { PineDark, PineLight, Leaf, LeafLight, LeafAutumn, Trunk, Rock, RockDark, Bush, Metal, LampHead, Roof, Concrete, Count }
 
         public static readonly Color[] Colors =
         {
@@ -23,6 +23,10 @@ namespace Slipline
             new Color(0.50f, 0.49f, 0.46f), // Rock
             new Color(0.35f, 0.34f, 0.33f), // RockDark
             new Color(0.20f, 0.34f, 0.14f), // Bush
+            new Color(0.17f, 0.18f, 0.2f),  // Metal (lamp posts)
+            new Color(1f, 0.93f, 0.78f),    // LampHead
+            new Color(0.27f, 0.27f, 0.29f), // Roof
+            new Color(0.55f, 0.54f, 0.52f), // Concrete (planters, roof edges)
         };
 
         public static Vector2 Uv(Swatch s) => new Vector2(((int)s + 0.5f) / (int)Swatch.Count, 0.5f);
@@ -164,6 +168,31 @@ namespace Slipline
             return p;
         }
 
+        /// <summary>City street lamp: a pole with an arm over the road (+x is toward the road).</summary>
+        public static Proto StreetLamp()
+        {
+            var p = new Proto { radius = 0.6f };
+            var rng = new System.Random(1);
+            Cylinder(p, Vector3.zero, 0.16f, 0.5f, 6, Swatch.Concrete);
+            Cylinder(p, Vector3.zero, 0.09f, 8f, 6, Swatch.Metal);
+            Box(p, new Vector3(1.6f, 7.95f, 0f), new Vector3(3.3f, 0.1f, 0.1f), Swatch.Metal);
+            Box(p, new Vector3(3.05f, 7.85f, 0f), new Vector3(0.7f, 0.14f, 0.3f), Swatch.LampHead);
+            return p;
+        }
+
+        /// <summary>Axis-aligned box centred at c with size sz.</summary>
+        public static void Box(Proto p, Vector3 c, Vector3 sz, Swatch s)
+        {
+            var h = sz * 0.5f;
+            Vector3 V(float x, float y, float z) => c + new Vector3(x * h.x, y * h.y, z * h.z);
+            void Q(Vector3 a, Vector3 b, Vector3 cc, Vector3 d) { p.Tri(a, b, cc, s); p.Tri(a, cc, d, s); }
+            Q(V(-1, 1, -1), V(-1, 1, 1), V(1, 1, 1), V(1, 1, -1));     // top
+            Q(V(-1, -1, -1), V(-1, 1, -1), V(1, 1, -1), V(1, -1, -1)); // -z
+            Q(V(1, -1, 1), V(1, 1, 1), V(-1, 1, 1), V(-1, -1, 1));     // +z
+            Q(V(-1, -1, 1), V(-1, 1, 1), V(-1, 1, -1), V(-1, -1, -1)); // -x
+            Q(V(1, -1, -1), V(1, 1, -1), V(1, 1, 1), V(1, -1, 1));     // +x
+        }
+
         public static Proto Rock(int seed)
         {
             var rng = new System.Random(seed);
@@ -191,20 +220,82 @@ namespace Slipline
                 }
             }
 
+            // building walls: textured with a tiling facade (one submesh per facade style)
+            public const int Facades = 3;
+            readonly List<Vector3> fv = new List<Vector3>();
+            readonly List<Vector3> fn = new List<Vector3>();
+            readonly List<Vector2> fuv = new List<Vector2>();
+            readonly List<int>[] ft = { new List<int>(), new List<int>(), new List<int>() };
+
+            /// <summary>
+            /// A building: walls with the facade texture (one window bay per 3.4 m, one floor per 3.3 m)
+            /// and a flat roof with a parapet in the palette. yawDeg turns it about its centre.
+            /// </summary>
+            public void Building(Vector3 c, float yawDeg, float width, float depth, float height, int facade)
+            {
+                var q = Quaternion.Euler(0f, yawDeg, 0f);
+                float hw = width * 0.5f, hd = depth * 0.5f;
+                Vector3 P(float x, float y, float z) => c + q * new Vector3(x, y, z);
+                var corners = new[] { new Vector2(-hw, -hd), new Vector2(hw, -hd), new Vector2(hw, hd), new Vector2(-hw, hd) };
+                var list = ft[Mathf.Clamp(facade, 0, Facades - 1)];
+                float u0 = 0f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var a = corners[i]; var b = corners[(i + 1) % 4];
+                    float len = (b - a).magnitude;
+                    var nrm = q * new Vector3(b.y - a.y, 0f, -(b.x - a.x)).normalized;
+                    int k = fv.Count;
+                    fv.Add(P(a.x, -1f, a.y)); fv.Add(P(b.x, -1f, b.y)); fv.Add(P(a.x, height, a.y)); fv.Add(P(b.x, height, b.y));
+                    for (int j = 0; j < 4; j++) fn.Add(nrm);
+                    float u1 = u0 + Mathf.Round(len / 3.4f);
+                    float vt = Mathf.Max(1f, Mathf.Round(height / 3.3f));
+                    fuv.Add(new Vector2(u0, -0.3f)); fuv.Add(new Vector2(u1, -0.3f)); fuv.Add(new Vector2(u0, vt)); fuv.Add(new Vector2(u1, vt));
+                    // outward-facing winding
+                    var g = Vector3.Cross(fv[k + 2] - fv[k], fv[k + 1] - fv[k]);
+                    if (Vector3.Dot(g, nrm) >= 0f) { list.Add(k); list.Add(k + 2); list.Add(k + 1); list.Add(k + 1); list.Add(k + 2); list.Add(k + 3); }
+                    else { list.Add(k); list.Add(k + 1); list.Add(k + 2); list.Add(k + 1); list.Add(k + 3); list.Add(k + 2); }
+                    u0 = 0f;
+                }
+                // roof and a low parapet, from the palette
+                var roof = new Proto();
+                Box(roof, new Vector3(0f, height + 0.05f, 0f), new Vector3(width - 0.2f, 0.1f, depth - 0.2f), Swatch.Roof);
+                Box(roof, new Vector3(0f, height + 0.35f, -hd + 0.15f), new Vector3(width, 0.7f, 0.3f), Swatch.Concrete);
+                Box(roof, new Vector3(0f, height + 0.35f, hd - 0.15f), new Vector3(width, 0.7f, 0.3f), Swatch.Concrete);
+                Box(roof, new Vector3(-hw + 0.15f, height + 0.35f, 0f), new Vector3(0.3f, 0.7f, depth), Swatch.Concrete);
+                Box(roof, new Vector3(hw - 0.15f, height + 0.35f, 0f), new Vector3(0.3f, 0.7f, depth), Swatch.Concrete);
+                Add(roof, c, yawDeg, Vector3.one);
+            }
+
             public void Fill(Mesh mesh)
             {
                 mesh.Clear();
-                mesh.indexFormat = v.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
-                mesh.SetVertices(v);
-                mesh.SetNormals(n);
-                mesh.SetUVs(0, uv);
+                int total = v.Count + fv.Count;
+                mesh.indexFormat = total > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+                var allV = new List<Vector3>(total); allV.AddRange(v); allV.AddRange(fv);
+                var allN = new List<Vector3>(total); allN.AddRange(n); allN.AddRange(fn);
+                var allUv = new List<Vector2>(total); allUv.AddRange(uv); allUv.AddRange(fuv);
+                mesh.SetVertices(allV);
+                mesh.SetNormals(allN);
+                mesh.SetUVs(0, allUv);
+                mesh.subMeshCount = 1 + Facades;
                 var tris = new int[v.Count];
                 for (int i = 0; i < tris.Length; i++) tris[i] = i;
                 mesh.SetTriangles(tris, 0);
+                for (int f = 0; f < Facades; f++)
+                {
+                    var t = new int[ft[f].Count];
+                    for (int i = 0; i < t.Length; i++) t[i] = ft[f][i] + v.Count;
+                    mesh.SetTriangles(t, 1 + f);
+                }
                 mesh.RecalculateBounds();
             }
 
-            public void Clear() { v.Clear(); n.Clear(); uv.Clear(); }
+            public void Clear()
+            {
+                v.Clear(); n.Clear(); uv.Clear();
+                fv.Clear(); fn.Clear(); fuv.Clear();
+                foreach (var t in ft) t.Clear();
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ namespace Slipline
     public class RunResult
     {
         public GameMode mode;
+        public LevelId level;
         public bool finished;
         public string reason;
         public long score, previousBest;
@@ -41,6 +42,7 @@ namespace Slipline
 
         public State state { get; private set; } = State.Menu;
         public GameMode mode = GameMode.Endless;
+        public LevelId level = LevelId.Countryside;
         public DriftRun Run { get; private set; }
         public RunResult LastResult { get; private set; }
         public VehicleController Car => car;
@@ -83,6 +85,7 @@ namespace Slipline
             if (tuning == null) tuning = VehicleTuning.CreateDefault();
             var save = SaveSystem.Data;
             mode = (GameMode)Mathf.Clamp(save.mode, 0, 1);
+            level = (LevelId)Mathf.Clamp(save.level, 0, Levels.All.Length - 1);
 
             // car
             var carGo = new GameObject("Car");
@@ -128,7 +131,7 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // World
 
-        void BuildWorld(TrackPath track, float startS, float startSpeed)
+        void BuildWorld(TrackPath track, float startS, float startSpeed, LevelId lvl)
         {
             if (road != null) Destroy(road.gameObject);
             if (fx != null) Destroy(fx.gameObject);
@@ -136,7 +139,8 @@ namespace Slipline
             Run = null;
             car.Init(track, startS, startSpeed);
             road = new GameObject("Road").AddComponent<RoadBuilder>();
-            road.Init(track, car.transform);
+            road.Init(track, car.transform, lvl);
+            look.SetLevel(lvl);
             road.BuildAll(car.Session.q.s);
             fx = TyreEffects.Create(car);
             chase.Snap();
@@ -168,7 +172,7 @@ namespace Slipline
         {
             Time.timeScale = 1f;
             menuSeed = UnityEngine.Random.Range(1, int.MaxValue);
-            BuildWorld(ProceduralCourse.Endless(menuSeed), StartS, 18f);
+            BuildWorld(ProceduralCourse.Endless(menuSeed), StartS, 18f, LevelId.Countryside);
             car.botDriving = true;
             car.controlsEnabled = true;
             car.respawnWhenOffRoad = true;
@@ -185,24 +189,33 @@ namespace Slipline
             SaveSystem.Save();
         }
 
-        public void StartRun() => StartRun(mode);
+        public void SelectLevel(LevelId l)
+        {
+            level = l;
+            SaveSystem.Data.level = (int)l;
+            SaveSystem.Save();
+        }
 
-        public void StartRun(GameMode m)
+        public void StartRun() => StartRun(mode, level);
+
+        public void StartRun(GameMode m, LevelId lvl)
         {
             SelectMode(m);
+            SelectLevel(lvl);
+            var info = Levels.Get(lvl);
             Time.timeScale = 1f;
             sfx.ResetCountdown();
             float finishS = 0f;
             TrackPath track;
             if (m == GameMode.Sprint)
             {
-                track = ProceduralCourse.Sprint(SprintSeed, StartS + SprintLength);
+                track = ProceduralCourse.Sprint(info.sprintSeed, StartS + SprintLength, info.style);
                 finishS = StartS + SprintLength;
                 track.Ensure(finishS + 60f);
             }
-            else track = ProceduralCourse.Endless(UnityEngine.Random.Range(1, int.MaxValue));
+            else track = ProceduralCourse.Endless(UnityEngine.Random.Range(1, int.MaxValue), 7000f, info.style);
 
-            BuildWorld(track, StartS, 0f);
+            BuildWorld(track, StartS, 0f, lvl);
             markers = CourseMarkers.Create(track, StartS + 2.5f, m == GameMode.Sprint ? finishS : -1f);
 
             Run = new DriftRun(m, car.Session, StartS, finishS);
@@ -218,7 +231,7 @@ namespace Slipline
             SetState(State.Playing);
         }
 
-        public void Restart() => StartRun(mode);
+        public void Restart() => StartRun(mode, level);
 
         public void Pause()
         {
@@ -279,12 +292,13 @@ namespace Slipline
         {
             Time.timeScale = 1f;
             var r = Run;
-            var rec = SaveSystem.Records(r.mode);
+            var rec = SaveSystem.Records(r.mode, level);
             var entry = CarCatalog.Get(CarIndex);
             long prevBestAny = SaveSystem.BestAnyMode;
             var res = new RunResult
             {
                 mode = r.mode,
+                level = level,
                 finished = r.phase == RunPhase.Finished,
                 reason = r.endReason,
                 score = r.scorer.total,
@@ -299,7 +313,7 @@ namespace Slipline
                 carName = entry.displayName,
             };
             float prevBestTime = rec.bestTime;
-            res.rank = SaveSystem.AddRun(r.mode, new ScoreEntry
+            res.rank = SaveSystem.AddRun(r.mode, level, new ScoreEntry
             {
                 score = res.score, car = entry.displayName, distance = res.distance, time = res.time,
                 bestMult = res.bestMult, date = DateTime.Now.ToString("d MMM yyyy"),

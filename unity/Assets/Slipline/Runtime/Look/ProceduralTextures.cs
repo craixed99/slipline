@@ -171,6 +171,105 @@ namespace Slipline
             return tex;
         }
 
+        // ---------------------------------------------------------------- city
+
+        /// <summary>
+        /// One window bay of a building facade (tiles: u per 3.4 m bay, v per 3.3 m floor): wall, a recessed
+        /// window with frame, sill and a sky reflection gradient. Three styles: cream stone, grey concrete
+        /// with wide glass, red brick.
+        /// </summary>
+        public static Texture2D Facade(int style)
+        {
+            const int w = 64, h = 64;
+            var tex = Make(w, h, true, 4);
+            var px = new Color32[w * h];
+            Color wall = style == 0 ? new Color(0.78f, 0.72f, 0.6f) : style == 1 ? new Color(0.56f, 0.58f, 0.6f) : new Color(0.55f, 0.26f, 0.2f);
+            Color frame = style == 2 ? new Color(0.85f, 0.83f, 0.78f) : new Color(0.22f, 0.23f, 0.25f);
+            float winL = style == 1 ? 0.08f : 0.22f, winR = style == 1 ? 0.92f : 0.78f, winB = 0.22f, winT = style == 1 ? 0.88f : 0.78f;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                    float n = Fbm(x, y, w, h, 4, 3, 61 + style);
+                    var c = wall * (0.9f + n * 0.18f);
+                    if (style == 2 && (y % 8 == 0 || ((y / 8) % 2 == 0 ? x % 16 == 0 : (x + 8) % 16 == 0))) c *= 0.72f; // brick courses
+                    bool inWin = u > winL && u < winR && v > winB && v < winT;
+                    bool inFrame = u > winL - 0.03f && u < winR + 0.03f && v > winB - 0.03f && v < winT + 0.03f;
+                    if (inFrame && !inWin) c = frame;
+                    if (inWin)
+                    {
+                        float t = (v - winB) / (winT - winB);
+                        c = Color.Lerp(new Color(0.12f, 0.16f, 0.22f), new Color(0.42f, 0.52f, 0.62f), t * 0.8f + (u - winL) * 0.25f);
+                        if (Mathf.Abs(u - (winL + winR) * 0.5f) < 0.012f) c = frame; // mullion
+                    }
+                    if (v > winB - 0.07f && v < winB - 0.03f && u > winL - 0.05f && u < winR + 0.05f) c = wall * 1.12f; // sill
+                    c.a = 1f;
+                    px[y * w + x] = C(c);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>Concrete pavement slabs (u across, v along; about 1.5 m per slab).</summary>
+        public static Texture2D Sidewalk()
+        {
+            const int w = 64, h = 64;
+            var tex = Make(w, h, true, 4);
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float n = Fbm(x, y, w, h, 6, 3, 71), g = Hash(x, y, 73);
+                    var c = new Color(0.62f, 0.61f, 0.58f) * (0.88f + n * 0.16f + g * 0.05f);
+                    if (x % 32 == 0 || y % 32 == 0) c *= 0.7f; // joints
+                    c.a = 1f;
+                    px[y * w + x] = C(c);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>Granite kerb stones (u across, v along).</summary>
+        public static Texture2D CityKerb()
+        {
+            const int w = 16, h = 64;
+            var tex = Make(w, h, true, 4);
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var c = new Color(0.7f, 0.7f, 0.69f) * (0.9f + Hash(x, y, 81) * 0.12f);
+                    if (y % 32 == 0) c *= 0.65f;
+                    c.a = 1f;
+                    px[y * w + x] = C(c);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        /// <summary>Paved plaza ground between the buildings (12 m per tile).</summary>
+        public static Texture2D CityGround()
+        {
+            const int w = 128, h = 128;
+            var tex = Make(w, h, true, 4);
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float n = Fbm(x, y, w, h, 5, 4, 91), g = Hash(x, y, 93);
+                    var c = Color.Lerp(new Color(0.34f, 0.34f, 0.35f), new Color(0.46f, 0.45f, 0.43f), n) * (0.9f + g * 0.12f);
+                    if (x % 16 == 0 || y % 16 == 0) c *= 0.82f;
+                    c.a = 1f;
+                    px[y * w + x] = C(c);
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
         /// <summary>Scenery palette: one colour per texel (point-sampled), indexed by <see cref="SceneryKit"/>.</summary>
         public static Texture2D Palette(Color[] colors)
         {

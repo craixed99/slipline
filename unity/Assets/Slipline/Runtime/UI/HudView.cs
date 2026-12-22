@@ -136,7 +136,7 @@ namespace Slipline
             var sc = run.scorer;
 
             score.text = UIKit.Score(sc.total);
-            long b = SaveSystem.Records(run.mode).Best;
+            long b = SaveSystem.Records(run.mode, gm.level).Best;
             best.text = sc.total > b && b > 0 ? "NEW BEST" : "BEST " + UIKit.Score(b);
             best.color = sc.total > b && b > 0 ? UIKit.Accent : UIKit.Muted;
             speed.text = Mathf.RoundToInt(sim.speed * 3.6f).ToString();
@@ -187,7 +187,7 @@ namespace Slipline
                 countdown.text = n.ToString();
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
-                hint.text = SaveSystem.Records(run.mode).runs < 3
+                hint.text = SaveSystem.Records(run.mode, gm.level).runs < 3
                     ? "Slide a thumb on the lower screen to steer.\nHold HAND BRAKE to kick the back out."
                     : "";
             }

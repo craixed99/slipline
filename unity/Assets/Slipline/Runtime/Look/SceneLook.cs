@@ -98,6 +98,54 @@ namespace Slipline
             if (cam != null) SetUpPostProcessing(cam);
         }
 
+        struct Mood
+        {
+            public Vector3 sun; public Color sunColor; public float intensity;
+            public Color horizon, sky, equator, groundAmb; public float fogStart, fogEnd;
+        }
+
+        Mood? countryside;
+
+        /// <summary>
+        /// Light for a level: countryside keeps the late-afternoon look; the city gets a low golden-hour sun
+        /// and warm haze between the buildings; the downhill pass gets a higher, crisp alpine sun and long
+        /// blue-grey distance haze over the valley.
+        /// </summary>
+        public void SetLevel(LevelId level)
+        {
+            if (countryside == null)
+                countryside = new Mood { sun = sunEuler, sunColor = sunColor, intensity = sunIntensity, horizon = horizon, sky = skyAmbient, equator = equatorAmbient, groundAmb = groundAmbient, fogStart = fogStart, fogEnd = fogEnd };
+            var m = countryside.Value;
+            if (level == LevelId.City)
+                m = new Mood
+                {
+                    sun = new Vector3(22f, -64f, 0f), sunColor = new Color(1f, 0.8f, 0.6f), intensity = 2f,
+                    horizon = new Color(0.9f, 0.78f, 0.66f), sky = new Color(0.62f, 0.64f, 0.78f), equator = new Color(0.6f, 0.52f, 0.46f), groundAmb = new Color(0.26f, 0.24f, 0.22f),
+                    fogStart = 120f, fogEnd = 430f,
+                };
+            else if (level == LevelId.Downhill)
+                m = new Mood
+                {
+                    sun = new Vector3(50f, 28f, 0f), sunColor = new Color(1f, 0.97f, 0.92f), intensity = 2.25f,
+                    horizon = new Color(0.74f, 0.82f, 0.92f), sky = new Color(0.5f, 0.64f, 0.86f), equator = new Color(0.5f, 0.56f, 0.56f), groundAmb = new Color(0.2f, 0.24f, 0.18f),
+                    fogStart = 170f, fogEnd = 640f,
+                };
+            if (Sun != null)
+            {
+                Sun.transform.rotation = Quaternion.Euler(m.sun);
+                Sun.color = m.sunColor;
+                Sun.intensity = m.intensity;
+            }
+            RenderSettings.ambientSkyColor = m.sky;
+            RenderSettings.ambientEquatorColor = m.equator;
+            RenderSettings.ambientGroundColor = m.groundAmb;
+            RenderSettings.fogColor = m.horizon;
+            RenderSettings.fogStartDistance = m.fogStart;
+            RenderSettings.fogEndDistance = m.fogEnd;
+            if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = m.horizon;
+            probeFrames = 3; // re-render the reflections with the new light
+        }
+
         void LateUpdate()
         {
             if (probe != null && probeFrames > 0 && --probeFrames == 0) probe.RenderProbe();

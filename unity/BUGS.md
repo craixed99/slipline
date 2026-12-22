@@ -134,3 +134,16 @@ Updated with every milestone. Newest first within each section.
   game outside the promising entry point, which Safari rejects (Chrome logs it too). The page hides
   WebAssembly.promising/Suspending before the runtime loads, so Unity uses its own fallback. Checked in
   Chrome on the live build: 12 errors without, 0 with, taps work.
+
+## Levels (Countryside, City, Downhill)
+
+- Play opens a level select; each level has its own course style (`CourseStyle`), fixed start-to-finish
+  seed (`Levels.cs`), scenery, light and records (countryside keeps the original record fields).
+- Downhill: the road has a height profile (`TrackPath.Elevation`, always downhill, ~7% average, 208 m
+  over the 3 km course); gravity along the slope acts on the car (`DriveSession.slopeGravity` 0.85). The
+  physics stays 2D; the car, skid marks, smoke, start/finish lines, rails and scenery follow the height.
+- Bot check (CoreTests): all three start-to-finish courses reach the finish; downhill needs 3 resets on
+  its 8 hairpins (hard level). Not yet checked by a person.
+- Road materials are now cached per level and chunk meshes are freed (each run used to make new
+  textures and leak its meshes).
+- Menu background stays on the countryside.
