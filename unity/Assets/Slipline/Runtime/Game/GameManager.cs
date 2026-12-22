@@ -54,6 +54,7 @@ namespace Slipline
         VehicleController car;
         SliderSteering steering;
         HandbrakeInput handbrake;
+        CarAudio audio;
         ChaseCamera chase;
         SceneLook look;
         RoadBuilder road;
@@ -88,6 +89,8 @@ namespace Slipline
             handbrake = carGo.AddComponent<HandbrakeInput>();
             car.steering = steering;
             car.handbrake = handbrake;
+            audio = carGo.AddComponent<CarAudio>();
+            audio.car = car;
 
             // camera and look
             var cam = Camera.main;
@@ -103,6 +106,7 @@ namespace Slipline
             chase = cam.gameObject.GetComponent<ChaseCamera>();
             if (chase == null) chase = cam.gameObject.AddComponent<ChaseCamera>();
             chase.target = car;
+            if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
 
             // chosen car (falls back to the default if it is locked)
             int idx = CarCatalog.IndexOf(save.car);
@@ -144,6 +148,9 @@ namespace Slipline
         void SetState(State s)
         {
             state = s;
+            // engine quieter behind the menu and results; everything stops while paused
+            if (audio != null) audio.background = s == State.Menu || s == State.Results;
+            AudioListener.pause = s == State.Paused;
             StateChanged?.Invoke(s);
         }
 
@@ -343,6 +350,7 @@ namespace Slipline
             steering.invert = s.invertSteering;
             chase.preset = (ChaseCamera.Preset)Mathf.Clamp(s.camera, 0, 2);
             look.SetQuality(s.quality);
+            if (audio != null) audio.volume = new[] { 0f, 0.45f, 1f }[Mathf.Clamp(s.sound, 0, 2)];
             if (ui != null) ui.ApplySettings();
 
             bool wantDev = s.devOverlay || Application.absoluteURL.Contains("#debug");

@@ -35,6 +35,7 @@ static class Program
         ProceduralGeometry();
         ScorerRules();
         Runs(p);
+        Sound(p, args.SkipWhile(a => a != "--wav").Skip(1).FirstOrDefault());
 
         Console.WriteLine();
         foreach (var line in report) Console.WriteLine(line);
@@ -366,5 +367,109 @@ static class Program
             for (int i = 0; i < (int)(1.2f / Dt); i++) { ses2.StepOnce(VehicleInput.Auto(i < (int)(0.5f / Dt) ? 0.5f : 0f)); peak2 = MathF.Max(peak2, car2.DriftDeg); }
             Check("handbrake starts a bigger slide", peak > peak2 + 5f, $"peak {peak:F1}° with handbrake vs {peak2:F1}° without");
         }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Sound: generated loops and the car sound model. With --wav <file>, renders a drive.
+
+    static void Sound(VehicleParams p, string wavPath)
+    {
+        var loops = new (string name, float[] buf)[] {
+            ("engine low", SynthBank.EngineLow()), ("engine high", SynthBank.EngineHigh()),
+            ("screech", SynthBank.Screech()), ("gravel", SynthBank.Gravel()), ("road", SynthBank.Road()) };
+        foreach (var (name, buf) in loops)
+        {
+            bool finite = buf.All(v => !float.IsNaN(v) && !float.IsInfinity(v));
+            float peak = buf.Max(v => MathF.Abs(v));
+            // seam: the jump from the last sample to the first should look like any other step
+            float typical = 0; for (int i = 1; i < buf.Length; i++) typical += MathF.Abs(buf[i] - buf[i - 1]);
+            typical /= buf.Length - 1;
+            float seam = MathF.Abs(buf[0] - buf[buf.Length - 1]);
+            Check($"sound loop '{name}' is clean", finite && peak <= 0.9f && seam < typical * 6f + 0.02f,
+                $"{buf.Length / (float)SynthBank.Rate:F2} s, peak {peak:F2}, seam step {seam:F3} (typical {typical:F3})");
+        }
+
+        // gearbox: revs rise with speed and fall on each upshift
+        var m = new CarSoundModel();
+        var car = new DriftVehicleSim(p);
+        var track = ProceduralCourse.Endless(3);
+        var ses = new DriveSession(car, track);
+        ses.Respawn(5f, 0f);
+        int shifts = 0, lastGear = 1; float maxRpm = 0;
+        for (int i = 0; i < (int)(14f / Dt); i++)
+        {
+            ses.StepOnce(VehicleInput.Auto(0f));
+            if (i % 2 == 0) m.Update(Dt * 2, car, 1f, 0f, false, true);
+            if (m.gear > lastGear) shifts++;
+            lastGear = m.gear; maxRpm = MathF.Max(maxRpm, m.rpm);
+        }
+        Check("engine shifts up through the gears", shifts >= 2 && maxRpm < 7700f, $"{shifts} upshifts to gear {m.gear}, peak {maxRpm:F0} rpm, {car.speed * 3.6f:F0} km/h");
+
+        var g = new CarSoundModel();
+        var c2 = new DriftVehicleSim(p) { speed = 20f };
+        g.Update(0.016f, c2, 1f, 0f, false, true);
+        float gripVol = g.screechVol;
+        c2.slipAngle = 30f * MathF.PI / 180f;
+        g.Update(0.016f, c2, 1f, 0f, false, true);
+        Check("tyres screech when sliding, not when gripping", gripVol < 0.01f && g.screechVol > 0.4f, $"{gripVol:F2} gripping, {g.screechVol:F2} at 30°");
+
+        if (wavPath != null) RenderDrive(p, wavPath, loops.Select(l => l.buf).ToArray());
+    }
+
+    /// <summary>A bot drives 30 s with some handbrake; the sound model mixes the loops as the game does.</summary>
+    static void RenderDrive(VehicleParams p, string path, float[][] loops)
+    {
+        const int rate = SynthBank.Rate;
+        float seconds = 30f;
+        var track = ProceduralCourse.Endless(11);
+        var car = new DriftVehicleSim(p);
+        var ses = new DriveSession(car, track);
+        ses.Respawn(5f, 0f);
+        var bot = new SteerBot(analog: false);
+        var model = new CarSoundModel();
+        var outBuf = new float[(int)(seconds * rate)];
+        var pos = new double[loops.Length];
+        var vol = new float[loops.Length];
+        float[] mixGain = { 1f, 1f, 0.7f, 0.6f, 0.35f };
+        int stepEvery = rate / 120;
+        float throttle = 0f, hb = 0f;
+        for (int i = 0; i < outBuf.Length; i++)
+        {
+            if (i % stepEvery == 0)
+            {
+                float t = i / (float)rate;
+                bool started = t > 1.5f;
+                float steer = started ? bot.Update(car, track, ses.q.s, Dt) : 0f;
+                hb = started && ((t > 9f && t < 9.5f) || (t > 19f && t < 19.6f)) ? 1f : 0f;
+                throttle = started ? 1f : 0f;
+                var inp = VehicleInput.Auto(steer); inp.throttle = throttle; inp.handbrake = hb;
+                ses.StepOnce(inp);
+                if (ses.offRoad) ses.Respawn(ses.q.s, 12f);
+                model.Update(Dt, car, throttle, hb, ses.onGrass, started);
+            }
+            float[] tv = { model.engineLowVol, model.engineHighVol, model.screechVol, model.gravelVol, model.roadVol };
+            float[] tp = { model.engineLowPitch, model.engineHighPitch, model.screechPitch, model.gravelPitch, model.roadPitch };
+            float sum = 0f;
+            for (int k = 0; k < loops.Length; k++)
+            {
+                vol[k] += (tv[k] - vol[k]) * 0.002f; // ~10 ms smoothing, like the game's
+                var b = loops[k];
+                int i0 = (int)pos[k]; float f = (float)(pos[k] - i0);
+                float sample = b[i0 % b.Length] * (1 - f) + b[(i0 + 1) % b.Length] * f;
+                sum += sample * vol[k] * mixGain[k];
+                pos[k] = (pos[k] + tp[k]) % b.Length;
+            }
+            outBuf[i] = MathF.Tanh(sum * 0.6f);
+        }
+        using (var fs = System.IO.File.Create(path))
+        using (var w = new System.IO.BinaryWriter(fs))
+        {
+            int bytes = outBuf.Length * 2;
+            w.Write("RIFF".ToCharArray()); w.Write(36 + bytes); w.Write("WAVE".ToCharArray());
+            w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+            w.Write("data".ToCharArray()); w.Write(bytes);
+            foreach (var v in outBuf) w.Write((short)(MathF.Max(-1f, MathF.Min(1f, v)) * 32000f));
+        }
+        Console.WriteLine($"rendered {seconds:F0} s drive to {path}");
     }
 }

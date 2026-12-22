@@ -48,6 +48,7 @@ namespace Slipline
         public float LastSteer { get; private set; }
         public int OffRoadCount { get; private set; }
         public float LastHandbrake { get; private set; }
+        public float LastThrottle { get; private set; }
 
         SteerBot bot = new SteerBot(analog: true);
         bool ownsTuning;
@@ -67,11 +68,12 @@ namespace Slipline
         {
             float steer = botDriving ? bot.Update(s.car, s.track, s.q.s, DriveSession.Dt)
                                      : steering != null ? steering.Steer : 0f;
-            if (!controlsEnabled) { LastSteer = 0f; return default; }
+            if (!controlsEnabled) { LastSteer = 0f; LastThrottle = 0f; return default; }
             LastSteer = steer;
             var inp = VehicleInput.Auto(steer);
             if (!botDriving && handbrake != null) inp.handbrake = handbrake.Value;
             LastHandbrake = inp.handbrake;
+            LastThrottle = inp.throttle;
             return inp;
         }
 

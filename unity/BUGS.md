@@ -75,3 +75,12 @@ Updated with every milestone. Newest first within each section.
 - **UI uses uGUI's legacy Text** with the built-in font: crisp enough on phones, but no custom typeface.
 - Road-edge failure is a respawn in the test scene. Walls and rules come in Stage 5.
 - No iOS signing or TestFlight pipeline (Stage 8; needs an Apple Developer account).
+
+## Sound
+
+- Engine, tyre squeal, gravel and road/wind loops are generated in code at startup (`Core/Audio/SynthBank.cs`),
+  so there are no audio files to license. `CarSoundModel` drives them from the car: a simulated 5-speed gearbox,
+  squeal from slip angle and handbrake, gravel off the tarmac. `dotnet run -- --wav out.wav` in CoreTests renders
+  a 30 s bot drive for listening.
+- Not yet: score and multiplier chimes, crash sound, menu sounds, per-car engine character.
+- Browsers start audio only after the first tap; Unity handles that.

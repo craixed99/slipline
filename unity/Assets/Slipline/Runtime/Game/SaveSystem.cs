@@ -16,6 +16,7 @@ namespace Slipline
         public int quality = 2;          // 0 low, 1 balanced, 2 high
         public bool showFps;
         public bool devOverlay;
+        public int sound = 2;            // 0 off, 1 quiet, 2 full
 
         public static readonly float[] SliderHalfWidths = { 0.30f, 0.22f, 0.16f };
     }
