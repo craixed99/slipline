@@ -53,6 +53,21 @@
       <button aria-label="Close" onclick="this.parentNode.style.display='none';try{localStorage.setItem('slipline.fstip','1')}catch(e){}">&#x2715;</button></div>
   </div>
   <script>
+    // Unity's runtime uses JS Promise Integration (WebAssembly.promising / Suspending) when the browser has
+    // it. Safari (iOS 26) then throws "SuspendError: Suspending function called outside of a promising()
+    // context" whenever a touch event calls into the game, because Unity's touch handler runs outside the
+    // promising entry point. Without JSPI, Unity's runtime falls back to plain calls (as on browsers that
+    // lack it), which handles touches correctly. So hide JSPI before the runtime loads.
+    (function () {
+      if (typeof WebAssembly === "undefined") return;
+      ["promising", "Suspending"].forEach(function (k) {
+        try { delete WebAssembly[k]; } catch (e) {}
+        try { if (WebAssembly[k]) WebAssembly[k] = undefined; } catch (e) {}
+        try { if (WebAssembly[k]) Object.defineProperty(WebAssembly, k, { value: undefined, configurable: true, writable: true }); } catch (e) {}
+      });
+    })();
+  </script>
+  <script>
     var canvas = document.querySelector("#unity-canvas");
     var buildUrl = "Build";
     var config = {

@@ -127,3 +127,10 @@ Updated with every milestone. Newest first within each section.
   Unity's built-in font (it uses Greek letters).
 - Style inspired by a reference screenshot of a commercial menu pack; nothing from the pack itself is used.
 - Score digits are proportional in Montserrat, so a counting score shifts slightly sideways.
+
+## "SuspendError: Suspending function called outside of a promising() context" on first tap (iOS 26 Safari)
+
+- Unity 6.7's web runtime uses JS Promise Integration when the browser has it; touch handlers call into the
+  game outside the promising entry point, which Safari rejects (Chrome logs it too). The page hides
+  WebAssembly.promising/Suspending before the runtime loads, so Unity uses its own fallback. Checked in
+  Chrome on the live build: 12 errors without, 0 with, taps work.
