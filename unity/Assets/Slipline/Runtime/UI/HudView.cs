@@ -19,7 +19,7 @@ namespace Slipline
         Text score, best, speed, speedUnit, pending, mult, countdown, hint, fps, progressLabel, clock;
         RectTransform multBar, multFill, progress, progressFill;
         UIKit.Btn pause;
-        Image hbButton;
+        Image hbButton, hbFill;
         Text hbLabel;
         RectTransform sliderLine, sliderKnob, sliderCentre;
         float pendingShown, multPulse, fpsT;
@@ -99,9 +99,10 @@ namespace Slipline
             UIKit.Place(fps.rectTransform, Vector2.zero, Vector2.zero, new Vector2(12f, 6f), new Vector2(120f, 16f));
 
             // handbrake
-            hbButton = UIKit.Image(root, "Handbrake", new Color(0.07f, 0.08f, 0.1f, 0.6f), UIKit.Circle, true);
-            var ring = UIKit.Image(hbButton.transform, "Ring", new Color(1f, 1f, 1f, 0.5f), UIKit.Circle);
-            UIKit.Stretch(ring.rectTransform, -2f, -2f, -2f, -2f).SetAsFirstSibling();
+            // outer image: the touch area and a thin ring; inner disc: the fill that lights up
+            hbButton = UIKit.Image(root, "Handbrake", new Color(1f, 1f, 1f, 0.45f), UIKit.Circle, true);
+            hbFill = UIKit.Image(hbButton.transform, "Fill", new Color(0.07f, 0.08f, 0.1f, 0.82f), UIKit.Circle);
+            UIKit.Stretch(hbFill.rectTransform, 2.5f, 2.5f, 2.5f, 2.5f);
             hbLabel = UIKit.Fill(UIKit.Label(hbButton.transform, "HAND\nBRAKE", 12, UIKit.Text));
             hbLabel.lineSpacing = 0.9f;
             TouchZones.Block(hbButton.rectTransform);
@@ -212,7 +213,8 @@ namespace Slipline
 
             // handbrake button feedback
             bool hb = gm.Handbrake.ButtonHeld;
-            hbButton.color = hb ? new Color(1f, 0.69f, 0.13f, 0.85f) : new Color(0.07f, 0.08f, 0.1f, 0.6f);
+            hbFill.color = hb ? UIKit.Accent : new Color(0.07f, 0.08f, 0.1f, 0.82f);
+            hbButton.color = hb ? UIKit.Accent : new Color(1f, 1f, 1f, 0.45f);
             hbLabel.color = hb ? UIKit.DarkText : UIKit.Text;
 
             // steering slider under the thumb
