@@ -27,21 +27,21 @@ namespace Slipline
         }
 
         public Preset preset = Preset.Regular;
-        // Portrait (9:19.5) shows only ~0.46 of the vertical FOV across, so the camera sits high:
-        // Regular shows about the full 13 m road width at the car and ~130 m of road ahead.
-        public Framing close = new Framing { height = 13f, distance = 12f, fov = 58f, carScreenY = -0.45f };
-        public Framing regular = new Framing { height = 18f, distance = 14f, fov = 60f, carScreenY = -0.45f };
-        public Framing far = new Framing { height = 24f, distance = 16f, fov = 60f, carScreenY = -0.40f };
+        // Matched to the Drifto recording: the car about 35-40% of the screen width, centred about 60% down,
+        // camera behind and well above (about 50 degrees down to the car).
+        public Framing close = new Framing { height = 6.2f, distance = 5.2f, fov = 60f, carScreenY = -0.22f };
+        public Framing regular = new Framing { height = 7.6f, distance = 6.2f, fov = 60f, carScreenY = -0.2f };
+        public Framing far = new Framing { height = 10.5f, distance = 8f, fov = 60f, carScreenY = -0.25f };
 
         [Header("Behaviour")]
         [Tooltip("0 = follow the car's travel direction, 1 = follow the road ahead.")]
-        [Range(0f, 1f)] public float roadBias = 0.55f;
+        [Range(0f, 1f)] public float roadBias = 0.3f;
         [Tooltip("How far ahead along the road the camera looks for its heading (seconds of travel).")]
         public float roadLookTime = 1.1f;
         public float yawSmoothing = 3.2f;
         public float positionSmoothing = 9f;
         [Tooltip("Degrees of roll into a drift.")]
-        public float driftRoll = 2.2f;
+        public float driftRoll = 0f; // Drifto's camera doesn't roll
         [Tooltip("Extra field of view at top speed.")]
         public float speedFov = 6f;
         public bool shake = true;

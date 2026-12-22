@@ -79,8 +79,14 @@ namespace Slipline
             Screen.autorotateToLandscapeLeft = false;
             Screen.autorotateToLandscapeRight = false;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // browser: -1 draws on every display refresh (requestAnimationFrame). Any other value makes Unity
+            // time frames with setTimeout, which judders. iPhone Safari refreshes web pages at 60 Hz.
+            Application.targetFrameRate = -1;
+#else
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = Mathf.Clamp(Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value), 60, 120);
+#endif
 
             if (tuning == null) tuning = VehicleTuning.CreateDefault();
             var save = SaveSystem.Data;

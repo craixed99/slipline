@@ -22,7 +22,7 @@ namespace Slipline.Core
     /// </summary>
     public static class TestCourse
     {
-        public const float HalfWidth = 6.5f;
+        public const float HalfWidth = 3.7f; // 7.4 m: two narrow lanes, about 3.5 car widths (Drifto recording)
         /// <summary>Length of the clothoid ramp in and out of every corner (m).</summary>
         public const float Ramp = 14f;
 

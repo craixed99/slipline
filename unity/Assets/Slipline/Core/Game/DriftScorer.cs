@@ -13,20 +13,21 @@ namespace Slipline.Core
     }
 
     /// <summary>
-    /// Drift scoring, ported from the web game.
+    /// Drift scoring, Drifto style (docs/drifto-reference.md).
     ///
-    /// While drifting, points accrue into a pending pot from drift angle, speed, consistency (a steady
-    /// angle beats see-sawing), drift duration and proximity to the road edge. When the drift ends the
-    /// pot is banked, times the multiplier. The multiplier grows with continuous drift time and
-    /// survives short gaps between drifts (a chain across consecutive corners). Losing control throws
-    /// the pending pot away and resets the chain: risk against reward.
+    /// While drifting, points count straight into the total, live, from drift angle, speed, consistency
+    /// (a steady angle beats see-sawing), drift duration and proximity to the road edge, times the
+    /// multiplier. The multiplier rises slowly with drift time (x2 after 4 s, x3 after 12 s, x4 after 24 s)
+    /// and survives short gaps between drifts (a chain across consecutive corners). Losing control keeps
+    /// the points but resets the multiplier. `pending` is the current drift's points, for the HUD and the
+    /// end-of-drift label.
     /// </summary>
     public sealed class DriftScorer
     {
         public const float DriftMinDeg = 13f;
         public const float BankDelay = 0.75f;  // seconds out of drift before banking
         public const float ChainWindow = 2.2f; // seconds out of drift before the multiplier resets
-        public const float MultStep = 1.6f;    // seconds of drift per multiplier step
+        public const float MultStepBase = 4f;  // seconds of drift from x1 to x2; each later step takes 4 s more
         public const int MaxMult = 10;
 
         public long total;
@@ -43,8 +44,11 @@ namespace Slipline.Core
 
         /// <summary>Progress (0..1) toward the next multiplier step.</summary>
         public float MultProgress => mult >= MaxMult ? 1f : chainDrift / MultStep;
-        /// <summary>The pending pot as it would bank now.</summary>
-        public int PendingValue => (int)MathF.Round(pending * mult);
+        /// <summary>Seconds of drift for the next multiplier step.</summary>
+        public float MultStep => MultStepBase * mult;
+        /// <summary>Points scored in the current drift (already in the total).</summary>
+        public int PendingValue => (int)MathF.Round(pending);
+        float carry;
 
         /// <param name="driftDeg">Drift angle, degrees (absolute).</param>
         /// <param name="speed">m/s.</param>
@@ -82,7 +86,11 @@ namespace Slipline.Core
                     if (!closeFlag && closeTime > 0.2f) { closeFlag = true; Push(ScoreEventType.Close); }
                 }
                 float durationF = 1f + MathF.Min(1f, driftTime / 6f) * 0.5f;
-                pending += 140f * angleF * speedF * prox * consistency * durationF * dt;
+                float gain = 140f * angleF * speedF * prox * consistency * durationF * dt * mult;
+                pending += gain;
+                carry += gain;
+                long whole = (long)carry;
+                total += whole; carry -= whole;
 
                 chainDrift += dt * (prox > 1f ? 1.4f : 1f);
                 if (chainDrift >= MultStep && mult < MaxMult)
@@ -107,12 +115,11 @@ namespace Slipline.Core
             }
         }
 
-        /// <summary>Banks the pending pot now (used at the finish line).</summary>
+        /// <summary>Ends the current drift's tally (its points are already in the total): label and event.</summary>
         public void Bank()
         {
             if (pending <= 0f) return;
             int amount = PendingValue;
-            total += amount;
             driftCount++;
             bestBank = Math.Max(bestBank, amount);
             string label = "DRIFT";
@@ -127,11 +134,10 @@ namespace Slipline.Core
             pending = 0f; closeTime = 0f; closeFlag = false; driftTime = 0f;
         }
 
-        /// <summary>Lost control: the pending pot and the chain are gone.</summary>
+        /// <summary>Lost control: the points stay, the multiplier chain is gone.</summary>
         public void Fail(string reason)
         {
-            int lost = PendingValue;
-            if (pending > 0f || mult > 1) events.Add(new ScoreEvent { type = ScoreEventType.Fail, amount = lost, mult = mult, label = reason });
+            if (pending > 0f || mult > 1) events.Add(new ScoreEvent { type = ScoreEventType.Fail, amount = 0, mult = mult, label = reason });
             pending = 0f; mult = 1; chainDrift = 0f; driftTime = 0f;
             closeTime = 0f; closeFlag = false; drifting = false; outTime = 99f;
         }

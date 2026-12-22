@@ -42,7 +42,7 @@ namespace Slipline.Core
 
     public sealed class ProceduralCourse
     {
-        public const float HalfWidth = 6.5f;
+        public const float HalfWidth = 3.7f; // 7.4 m: two narrow lanes, about 3.5 car widths (Drifto recording)
         const float North = MathF.PI / 2f;
         const float Deg = MathF.PI / 180f;
 

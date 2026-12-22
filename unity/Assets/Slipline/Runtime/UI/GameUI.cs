@@ -310,7 +310,7 @@ namespace Slipline
 
         static float[] Stats(CarEntry c)
         {
-            var p = c.physics;
+            var p = c.physics.WithGameTune();
             return new[]
             {
                 p.topSpeed,

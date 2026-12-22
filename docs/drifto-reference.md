@@ -146,3 +146,13 @@ Conclusions: Slipline's drift physics is already in Drifto's range (entry time, 
 differences are presentation and difficulty: Drifto's camera is about twice as close (car twice as big on
 screen) and its road is about half as wide. Small physics differences: Drifto accelerates slightly harder
 from 40–76 km/h and tops out at ~100 km/h.
+
+### Applied to Slipline (22 Dec 2026)
+
+- Camera: Regular preset 7.6 m up, 6.2 m back, car centred ~60% down the screen; no roll; follows the
+  direction of travel more (road bias 0.55 → 0.3).
+- Road: 13 m → 7.4 m wide on every level.
+- Handling: every car's drive force ×1.18 and top speed ×0.92 (`VehicleParams.WithGameTune`):
+  40→75 km/h in 2 s, top ~100 km/h.
+- Scoring: points count into the total live while drifting; losing control keeps the points and resets
+  the multiplier; the multiplier rises slowly (x2 after 4 s of drift, x3 after 12 s, x4 after 24 s).

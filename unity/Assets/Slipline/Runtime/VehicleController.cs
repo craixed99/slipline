@@ -146,7 +146,7 @@ namespace Slipline
             body = null; frontWheels = new Transform[0]; rearWheels = new Transform[0];
             // work on a copy, so switching cars never rewrites the tuning asset (in the Editor it would persist)
             if (!ownsTuning) { tuning = Instantiate(tuning); ownsTuning = true; }
-            tuning.parameters = entry.physics.Clone();
+            tuning.parameters = entry.physics.WithGameTune();
             tuning.displayName = entry.displayName;
             tuning.wheelRadius = entry.wheelRadius;
             tuning.bodyLength = entry.length; tuning.bodyWidth = entry.width; tuning.bodyHeight = entry.height;

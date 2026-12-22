@@ -127,6 +127,21 @@ namespace Slipline.Core
         /// Builds a car from the per-kg baseline used in the Three.js version, so cars stay
         /// consistent when mass and wheelbase change.
         /// </summary>
+        /// <summary>
+        /// Game-wide handling tune applied on top of every car's catalogue values (cars keep their
+        /// differences). Matched to the Drifto recording in docs/drifto-reference.md: a bit more pull
+        /// from 40–80 km/h and a top speed around 100 km/h.
+        /// </summary>
+        public const float GamePowerScale = 1.18f, GameTopSpeedScale = 0.92f;
+
+        public VehicleParams WithGameTune()
+        {
+            var c = Clone();
+            c.engineForce *= GamePowerScale;
+            c.topSpeed *= GameTopSpeedScale;
+            return c;
+        }
+
         public static VehicleParams FromBaseline(float mass, float wheelbase, float topSpeed,
             float power = 1f, float frontWeight = 0.5f, float frontDrive = 0f, float inertiaScale = 1f)
         {

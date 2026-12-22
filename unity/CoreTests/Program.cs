@@ -23,9 +23,14 @@ static class Program
 
     static int Main(string[] args)
     {
-        var p = new VehicleParams();
+        var p = new VehicleParams().WithGameTune();
         if (args.Contains("--drift-study")) { DriftStudy(); return 0; }
-        if (args.Contains("--drifto-compare")) { DriftoCompare(p); return 0; }
+        if (args.Contains("--drifto-compare"))
+        {
+            int k = Array.IndexOf(args, "--power");
+            if (k >= 0) { p.engineForce *= float.Parse(args[k + 1]); p.topSpeed *= float.Parse(args[k + 2]); }
+            DriftoCompare(p); return 0;
+        }
         Accel(p);
         StepSteer(p, "release", 1.0f);
         StepSteer(p, "hold", 1.0f);
@@ -58,11 +63,11 @@ static class Program
     {
         var c = new DriftVehicleSim(p);
         c.Reset(0, 0, MathF.PI / 2, 0);
-        float t = 0, t100 = -1;
-        while (t < 40) { c.Step(VehicleInput.Auto(0), Dt); t += Dt; if (t100 < 0 && c.speed > 27.78f) t100 = t; }
-        Console.WriteLine($"accel: 0-100 km/h {t100:F2} s, top {c.speed * 3.6f:F1} km/h");
-        Check("acceleration", t100 > 3f && t100 < 10f, $"0-100 km/h in {t100:F2} s (expect 3-10)");
-        Check("top speed", c.speed * 3.6f > 100f && c.speed * 3.6f < 116f, $"{c.speed * 3.6f:F1} km/h (expect 100-116)");
+        float t = 0, t90 = -1;
+        while (t < 40) { c.Step(VehicleInput.Auto(0), Dt); t += Dt; if (t90 < 0 && c.speed > 25f) t90 = t; }
+        Console.WriteLine($"accel: 0-90 km/h {t90:F2} s, top {c.speed * 3.6f:F1} km/h");
+        Check("acceleration", t90 > 3f && t90 < 9f, $"0-90 km/h in {t90:F2} s (expect 3-9)");
+        Check("top speed", c.speed * 3.6f > 96f && c.speed * 3.6f < 108f, $"{c.speed * 3.6f:F1} km/h (expect 96-108, Drifto ~100)");
     }
 
     /// <summary>Full steer at 80 km/h for holdS seconds, then release / keep holding / counter-steer.</summary>
@@ -199,7 +204,8 @@ static class Program
                 Check("slider bot drifts", r.driftPct > 8, $"{r.driftPct:F0}% of time above 13° (expect > 8%)");
             }
             if (name.StartsWith("full-lock") && !name.Contains("aggressive"))
-                Check("full-lock bot completes the course", r.offRoadAt < 0, r.offRoadAt < 0 ? $"{r.dist:F0} m" : $"left the road at {r.offRoadAt:F0} m ({r.where})");
+                // the 7.4 m road (Drifto width) is meant to punish holding full lock: it only has to get well into the course
+                Check("full-lock bot gets past 1 km", r.offRoadAt < 0 || r.offRoadAt > 1000f, r.offRoadAt < 0 ? $"{r.dist:F0} m" : $"left the road at {r.offRoadAt:F0} m ({r.where})");
         }
     }
 
@@ -320,10 +326,10 @@ static class Program
     static void ScorerRules()
     {
         var sc = new DriftScorer();
-        for (int i = 0; i < 360; i++) sc.Update(Dt, 30f, 22f, 3f, true);   // 3 s drift
+        for (int i = 0; i < 600; i++) sc.Update(Dt, 30f, 22f, 3f, true);   // 5 s drift
         int pending = sc.PendingValue;
         for (int i = 0; i < 120; i++) sc.Update(Dt, 0f, 22f, 3f, true);    // 1 s grip
-        Check("a drift banks after it ends", sc.total > 0 && sc.pending == 0 && sc.total >= pending, $"banked {sc.total} (pending was {pending}), x{sc.mult}");
+        Check("points count live and the drift closes after it ends", sc.total > 0 && sc.pending == 0 && sc.total >= pending - 1, $"total {sc.total} (drift was {pending}), x{sc.mult}");
         Check("multiplier grows during a drift", sc.bestMult >= 2, $"best x{sc.bestMult}");
 
         var a = new DriftScorer(); var b = new DriftScorer();
@@ -331,9 +337,10 @@ static class Program
         Check("drifting near the edge scores more", b.pending > a.pending * 1.3f, $"{b.pending:F0} vs {a.pending:F0}");
 
         var c = new DriftScorer();
-        for (int i = 0; i < 240; i++) c.Update(Dt, 30f, 22f, 3f, true);
+        for (int i = 0; i < 600; i++) c.Update(Dt, 30f, 22f, 3f, true);
+        long before = c.total;
         c.Fail("OFF TRACK");
-        Check("losing control loses the drift", c.total == 0 && c.mult == 1, $"total {c.total}, x{c.mult}");
+        Check("losing control keeps the points, resets the multiplier", before > 0 && c.total == before && c.mult == 1, $"total {c.total}, x{c.mult}");
     }
 
     static void Runs(VehicleParams p)
