@@ -105,8 +105,9 @@ namespace Slipline
                 bool blob = r.name.Contains("ShadowBlob");
                 r.shadowCastingMode = blob ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                 r.receiveShadows = !blob;
-                // the blob is a soft texture; without it, it would be a hard rectangle
-                if (blob && (mats.Length == 0 || mats[0] == null || mats[0].GetTexture("_BaseMap") == null)) r.enabled = false;
+                // the models' soft shadow blob is off: in the game its quad showed as a faint rectangle under
+                // the car, and the sun already casts the car's real shadow
+                if (blob) r.enabled = false;
             }
         }
 
