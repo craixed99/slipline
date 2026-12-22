@@ -48,10 +48,10 @@ namespace Slipline.Core
         {
             var e = engine;
             float redline = e.redlineRpm, upshift = redline - 350f, downshift = redline * 0.66f;
-            // gearbox, scaled so each car reaches its highest speed (top speed plus the full momentum boost)
-            // near the top of fifth
+            // gearbox, scaled so each car reaches its current top speed (with the momentum boost it has built
+            // up) near the top of fifth; the gearing stretches slowly as the boost grows
             float kmh = sim.speed * 3.6f;
-            float scale = 107f / MathF.Max(60f, sim.p.topSpeed * (1f + sim.p.maxSpeedBoost) * 3.6f) * (redline / 7600f);
+            float scale = 107f / MathF.Max(60f, sim.p.topSpeed * sim.speedBoost * 3.6f) * (redline / 7600f);
             float wheelKmh = kmh * scale * (1f + sim.rearSliding * 0.35f * throttle);
             float target = e.idleRpm;
             bool upshifted = false;
