@@ -11,7 +11,12 @@ namespace Slipline
     public class PhysicsTestBootstrap : MonoBehaviour
     {
         public VehicleTuning tuning;
-        public Color paint = new Color(0.12f, 0.42f, 0.36f);
+        [Tooltip("Car from CarCatalog (kestrel-s, kestrel-c, osprey-t, osprey-f, kaze-s, raijin-gt).")]
+        public string carId = "kestrel-s";
+
+        const string CarKey = "slipline.car", PaintKey = "slipline.paint";
+        public int CarIndex { get; private set; }
+        public int PaintIndex => car != null && car.visual != null ? car.visual.PaintIndex : 0;
 
         void Awake()
         {
@@ -27,26 +32,6 @@ namespace Slipline
 
             if (tuning == null) tuning = VehicleTuning.CreateDefault();
 
-            // light
-            if (FindAnyObjectByType<Light>() == null)
-            {
-                var sun = new GameObject("Sun").AddComponent<Light>();
-                sun.type = LightType.Directional;
-                sun.intensity = 1.25f;
-                sun.color = new Color(1f, 0.96f, 0.9f);
-                sun.shadows = LightShadows.Soft;
-                sun.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
-            }
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.85f);
-            RenderSettings.ambientEquatorColor = new Color(0.5f, 0.55f, 0.5f);
-            RenderSettings.ambientGroundColor = new Color(0.25f, 0.28f, 0.2f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.72f, 0.82f, 0.9f);
-            RenderSettings.fogStartDistance = 160f;
-            RenderSettings.fogEndDistance = 420f;
-
             // track and road
             var track = TestCourse.Create();
             var road = new GameObject("Road").AddComponent<RoadBuilder>();
@@ -57,8 +42,11 @@ namespace Slipline
             car.tuning = tuning;
             car.steering = carGo.AddComponent<SliderSteering>();
             car.Init(track, 5f, 10f);
-            CarRig.Build(car, paint);
+            CarIndex = PlayerPrefs.HasKey(CarKey) ? PlayerPrefs.GetInt(CarKey) : CarCatalog.IndexOf(carId);
+            car.SetCar(CarCatalog.Get(CarIndex), PlayerPrefs.GetInt(PaintKey, 0));
             road.Init(track, carGo.transform);
+            road.BuildAll(car.Session.q.s);
+            TyreEffects.Create(car);
 
             // camera
             var cam = Camera.main;
@@ -67,18 +55,34 @@ namespace Slipline
                 cam = new GameObject("Main Camera").AddComponent<Camera>();
                 cam.tag = "MainCamera";
             }
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = RenderSettings.fogColor;
-            cam.nearClipPlane = 0.3f; cam.farClipPlane = 600f;
+            cam.nearClipPlane = 0.5f; cam.farClipPlane = 700f;
+            new GameObject("SceneLook").AddComponent<SceneLook>().Apply(cam);
             // (no ?? here: Unity objects override == null, which ?? ignores)
             var chase = cam.gameObject.GetComponent<ChaseCamera>();
             if (chase == null) chase = cam.gameObject.AddComponent<ChaseCamera>();
             chase.target = car;
 
             var hud = new GameObject("DevHud").AddComponent<DevHud>();
-            hud.car = car; hud.chase = chase; hud.steering = car.steering;
+            hud.car = car; hud.chase = chase; hud.steering = car.steering; hud.bootstrap = this;
 
             roadBuilder = road; this.car = car;
+        }
+
+        /// <summary>Next car in the catalogue (dev HUD). Keeps the paint slot; remembered between runs.</summary>
+        public void NextCar()
+        {
+            CarIndex = (CarIndex + 1) % CarCatalog.All.Length;
+            car.SetCar(CarCatalog.Get(CarIndex), PaintIndex);
+            PlayerPrefs.SetInt(CarKey, CarIndex);
+            PlayerPrefs.Save();
+        }
+
+        public void NextPaint()
+        {
+            if (car.visual == null) return;
+            car.visual.SetPaint(car.visual.PaintIndex + 1);
+            PlayerPrefs.SetInt(PaintKey, car.visual.PaintIndex);
+            PlayerPrefs.Save();
         }
 
         RoadBuilder roadBuilder;

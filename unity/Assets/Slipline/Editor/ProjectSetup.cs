@@ -41,6 +41,8 @@ namespace Slipline.EditorTools
             ConfigurePlayer();
             ConfigureRenderPipeline();
             EnsureMaterialTemplate();
+            EnsureSkyMaterial();
+            EnsureEffectMaterials();
             var tuning = EnsureTuning();
             EnsureScene(tuning);
             AssetDatabase.SaveAssets();
@@ -84,9 +86,10 @@ namespace Slipline.EditorTools
                 urp = UniversalRenderPipelineAsset.Create(rendererData);
                 AssetDatabase.CreateAsset(urp, assetPath);
             }
-            urp.shadowDistance = 60f;
+            urp.shadowDistance = 70f;
+            urp.shadowCascadeCount = 2;
             urp.msaaSampleCount = 4;
-            urp.supportsHDR = false;
+            urp.supportsHDR = true; // needed for ACES tonemapping and bloom on the lights
             urp.renderScale = 1f;
             EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
@@ -108,6 +111,66 @@ namespace Slipline.EditorTools
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
             AssetDatabase.CreateAsset(new Material(shader) { name = "LitTemplate" }, path);
+        }
+
+        /// <summary>Procedural sky (built-in shader, works in URP). Saved under Resources so it ships.</summary>
+        static void EnsureSkyMaterial()
+        {
+            Directory.CreateDirectory(ResourcesDir);
+            string path = ResourcesDir + "/Sky.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                var shader = Shader.Find("Skybox/Procedural");
+                if (shader == null) { Debug.LogWarning("Slipline: Skybox/Procedural shader not found."); return; }
+                mat = new Material(shader) { name = "Sky" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetFloat("_SunDisk", 2f);          // high quality sun disk
+            mat.SetFloat("_SunSize", 0.035f);
+            mat.SetFloat("_SunSizeConvergence", 6f);
+            mat.SetFloat("_AtmosphereThickness", 0.85f);
+            mat.SetColor("_SkyTint", new Color(0.46f, 0.55f, 0.68f));
+            mat.SetColor("_GroundColor", new Color(0.42f, 0.45f, 0.4f));
+            mat.SetFloat("_Exposure", 1.15f);
+            EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>
+        /// Transparent, unlit, vertex-coloured materials for tyre smoke and skid marks. Made here (not at
+        /// runtime) so the shader variant with these keywords is included in device builds.
+        /// </summary>
+        static void EnsureEffectMaterials()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) { Debug.LogWarning("Slipline: URP Particles/Unlit shader not found."); return; }
+            MakeTransparent(ResourcesDir + "/Smoke.mat", shader, new Color(0.92f, 0.92f, 0.94f, 1f));
+            MakeTransparent(ResourcesDir + "/Skid.mat", shader, new Color(0.04f, 0.04f, 0.045f, 1f));
+        }
+
+        static void MakeTransparent(string path, Shader shader, Color color)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = Path.GetFileNameWithoutExtension(path) };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Surface", 1f);   // transparent
+            mat.SetFloat("_Blend", 0f);     // alpha
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_ColorMode", 0f); // multiply by vertex colour
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
         }
 
         static Slipline.VehicleTuning EnsureTuning()

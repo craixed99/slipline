@@ -1,0 +1,152 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+#if SLIPLINE_URP
+using UnityEngine.Rendering.Universal;
+#endif
+
+namespace Slipline
+{
+    /// <summary>
+    /// Lighting and atmosphere for the driving scenes, set up from code so every scene looks the same:
+    /// a late-afternoon sun with soft shadows, a procedural sky (Resources/Slipline/Sky material),
+    /// matching fog and ambient light, a reflection probe so paint and glass reflect the sky, and a
+    /// post-processing stack (ACES tonemapping, bloom on the lights, colour grading, light vignette).
+    ///
+    /// Mobile budget: one directional light, one shadow cascade pair, the probe renders once at start,
+    /// and the post effects are the cheap URP mobile set.
+    /// </summary>
+    public class SceneLook : MonoBehaviour
+    {
+        public const string SkyMaterialPath = "Slipline/Sky";
+
+        [Header("Sun")]
+        public Vector3 sunEuler = new Vector3(36f, -42f, 0f);
+        public Color sunColor = new Color(1f, 0.93f, 0.82f);
+        public float sunIntensity = 2.1f;
+
+        [Header("Sky and fog")]
+        public Color horizon = new Color(0.78f, 0.84f, 0.9f);
+        public Color skyAmbient = new Color(0.55f, 0.66f, 0.82f);
+        public Color equatorAmbient = new Color(0.52f, 0.54f, 0.5f);
+        public Color groundAmbient = new Color(0.24f, 0.25f, 0.18f);
+        public float fogStart = 140f, fogEnd = 460f;
+
+        public Light Sun { get; private set; }
+        ReflectionProbe probe;
+        int probeFrames;
+
+        public void Apply(Camera cam)
+        {
+            // sun
+            Sun = FindAnyObjectByType<Light>();
+            if (Sun == null || Sun.type != LightType.Directional)
+                Sun = new GameObject("Sun").AddComponent<Light>();
+            Sun.type = LightType.Directional;
+            Sun.color = sunColor;
+            Sun.intensity = sunIntensity;
+            Sun.shadows = LightShadows.Soft;
+            Sun.shadowStrength = 0.85f;
+            Sun.shadowBias = 0.05f;
+            Sun.shadowNormalBias = 0.4f;
+            Sun.transform.rotation = Quaternion.Euler(sunEuler);
+            RenderSettings.sun = Sun;
+
+            // sky
+            var sky = Resources.Load<Material>(SkyMaterialPath);
+            if (sky != null)
+            {
+                RenderSettings.skybox = sky;
+                if (cam != null) cam.clearFlags = CameraClearFlags.Skybox;
+            }
+            else if (cam != null)
+            {
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = horizon;
+            }
+
+            // ambient: a three-colour gradient is predictable on every device (no baked lighting needed)
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = skyAmbient;
+            RenderSettings.ambientEquatorColor = equatorAmbient;
+            RenderSettings.ambientGroundColor = groundAmbient;
+            RenderSettings.ambientIntensity = 1f;
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = horizon;
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
+
+            // reflections: one realtime probe covering the whole world, rendered once the road exists
+            probe = new GameObject("SkyReflections").AddComponent<ReflectionProbe>();
+            probe.transform.SetParent(transform, false);
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.resolution = 128;
+            probe.hdr = true;
+            probe.size = new Vector3(20000f, 2000f, 20000f);
+            probe.boxProjection = false;
+            probe.importance = 0;
+            probe.nearClipPlane = 1f;
+            probe.farClipPlane = 800f;
+            probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+            probe.transform.position = new Vector3(0f, 1.5f, 0f);
+            probeFrames = 3; // render after the road and scenery have been built
+
+            if (cam != null) SetUpPostProcessing(cam);
+        }
+
+        void LateUpdate()
+        {
+            if (probe != null && probeFrames > 0 && --probeFrames == 0) probe.RenderProbe();
+        }
+
+        void SetUpPostProcessing(Camera cam)
+        {
+#if SLIPLINE_URP
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // phones report 3x pixel ratios; cap the browser preview at ~1700 px tall to keep it smooth
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+                urp.renderScale = Mathf.Clamp(1700f / Mathf.Max(1, Screen.height), 0.5f, 1f);
+#endif
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.None; // MSAA from the pipeline asset
+            data.renderShadows = true;
+
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var tone = profile.Add<Tonemapping>(true);
+            tone.mode.Override(TonemappingMode.ACES);
+
+            var bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(1.1f);
+            bloom.intensity.Override(0.55f);
+            bloom.scatter.Override(0.6f);
+            bloom.highQualityFiltering.Override(false);
+
+            var grade = profile.Add<ColorAdjustments>(true);
+            grade.postExposure.Override(0.35f);
+            grade.contrast.Override(14f);
+            grade.saturation.Override(10f);
+
+            var wb = profile.Add<WhiteBalance>(true);
+            wb.temperature.Override(6f);
+
+            var lgg = profile.Add<LiftGammaGain>(true);
+            lgg.lift.Override(new Vector4(0.98f, 1f, 1.04f, 0f));
+            lgg.gain.Override(new Vector4(1.03f, 1f, 0.97f, 0f));
+
+            var vig = profile.Add<Vignette>(true);
+            vig.intensity.Override(0.2f);
+            vig.smoothness.Override(0.45f);
+
+            var volume = new GameObject("PostProcessing").AddComponent<Volume>();
+            volume.transform.SetParent(transform, false);
+            volume.isGlobal = true;
+            volume.priority = 1f;
+            volume.sharedProfile = profile;
+#endif
+        }
+    }
+}

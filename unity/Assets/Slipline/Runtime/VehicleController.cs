@@ -17,7 +17,10 @@ namespace Slipline
         public VehicleTuning tuning;
         public SliderSteering steering;
 
-        [Header("Visual rig (filled in by CarRig)")]
+        [Header("Visuals")]
+        [Tooltip("Detailed model (CarVisual.Create). When missing, the placeholder rig below is used.")]
+        public CarVisual visual;
+        [Tooltip("Placeholder rig (CarRig), only used without a detailed model.")]
         public Transform body;
         public Transform[] frontWheels = new Transform[0];
         public Transform[] rearWheels = new Transform[0];
@@ -41,6 +44,7 @@ namespace Slipline
         public int OffRoadCount { get; private set; }
 
         SteerBot bot = new SteerBot(analog: true);
+        bool ownsTuning;
         float wheelSpin, rearSpin;
         Vector2 rollPitch, rollPitchVel;
 
@@ -91,6 +95,23 @@ namespace Slipline
             transform.SetPositionAndRotation(RenderPosition, Quaternion.Euler(0f, 90f - th * Mathf.Rad2Deg, 0f));
         }
 
+        /// <summary>Swap the car: handling from the catalogue and its detailed model (placeholder if missing).</summary>
+        public void SetCar(CarEntry entry, int paint)
+        {
+            if (visual != null) Destroy(visual.gameObject);
+            foreach (Transform child in transform) Destroy(child.gameObject);
+            body = null; frontWheels = new Transform[0]; rearWheels = new Transform[0];
+            // work on a copy, so switching cars never rewrites the tuning asset (in the Editor it would persist)
+            if (!ownsTuning) { tuning = Instantiate(tuning); ownsTuning = true; }
+            tuning.parameters = entry.physics.Clone();
+            tuning.displayName = entry.displayName;
+            tuning.wheelRadius = entry.wheelRadius;
+            tuning.bodyLength = entry.length; tuning.bodyWidth = entry.width; tuning.bodyHeight = entry.height;
+            if (Sim != null) Sim.p = tuning.parameters;
+            visual = CarVisual.Create(transform, entry, paint);
+            if (visual == null) CarRig.Build(this, entry.paints.Length > 0 ? entry.paints[paint % entry.paints.Length].color : Color.grey);
+        }
+
         void AnimateVisuals(float dt)
         {
             // body roll/pitch: a damped spring toward the acceleration-driven target
@@ -104,12 +125,17 @@ namespace Slipline
                 // rotation about +Z lifts the right side, hence the minus. Positive X = nose down.
                 body.localRotation = Quaternion.Euler(rollPitch.y, 0f, -rollPitch.x);
 
-            float r = Mathf.Max(0.2f, tuning.wheelRadius);
+            float r = Mathf.Max(0.2f, visual != null ? visual.Entry.wheelRadius : tuning.wheelRadius);
             wheelSpin = (wheelSpin + Sim.vLong / r * Mathf.Rad2Deg * dt) % 360f;
             float steerDeg = -Sim.steerAngle * Mathf.Rad2Deg; // positive sim steer = left = negative Unity yaw
-            foreach (var t in frontWheels) if (t) t.localRotation = Quaternion.Euler(wheelSpin, steerDeg, 0f);
             // rear wheels spin faster than the road while sliding under power
             rearSpin = (rearSpin + Sim.vLong * (1f + Sim.rearSliding * 0.35f) / r * Mathf.Rad2Deg * dt) % 360f;
+            if (visual != null)
+            {
+                visual.Animate(rollPitch.x, rollPitch.y, steerDeg, wheelSpin, rearSpin, Sim.ax < -3f);
+                return;
+            }
+            foreach (var t in frontWheels) if (t) t.localRotation = Quaternion.Euler(wheelSpin, steerDeg, 0f);
             foreach (var t in rearWheels) if (t) t.localRotation = Quaternion.Euler(rearSpin, 0f, 0f);
         }
     }

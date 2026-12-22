@@ -1,7 +1,12 @@
 {
   "name": "Slipline.Runtime",
   "rootNamespace": "Slipline",
-  "references": ["Slipline.Core", "Unity.InputSystem"],
+  "references": [
+    "Slipline.Core",
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
@@ -10,7 +15,16 @@
   "autoReferenced": true,
   "defineConstraints": [],
   "versionDefines": [
-    { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "SLIPLINE_INPUT_SYSTEM" }
+    {
+      "name": "com.unity.inputsystem",
+      "expression": "1.0.0",
+      "define": "SLIPLINE_INPUT_SYSTEM"
+    },
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "12.0.0",
+      "define": "SLIPLINE_URP"
+    }
   ],
   "noEngineReferences": false
 }

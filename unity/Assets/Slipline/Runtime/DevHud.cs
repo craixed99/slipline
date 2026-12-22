@@ -15,6 +15,7 @@ namespace Slipline
     {
         public VehicleController car;
         public ChaseCamera chase;
+        public PhysicsTestBootstrap bootstrap;
         public SliderSteering steering;
 
         bool showStats = true, showTune;
@@ -110,6 +111,18 @@ namespace Slipline
             if (GUI.Button(new Rect(bx, by, bw, button.fixedHeight), showTune ? "Stats" : "Tune", button)) showTune = !showTune;
             bx += bw + pad;
             if (GUI.Button(new Rect(bx, by, bw, button.fixedHeight), showStats ? "Hide" : "Show", button)) showStats = !showStats;
+
+            // second row: car and paint
+            float by2 = by + button.fixedHeight + pad * 0.5f;
+            float bw2 = (width - pad * 3) / 2f;
+            if (bootstrap != null)
+            {
+                var entry = CarCatalog.Get(bootstrap.CarIndex);
+                if (GUI.Button(new Rect(left + pad, by2, bw2, button.fixedHeight), $"Car: {entry.displayName}", button)) bootstrap.NextCar();
+                string paintName = car.visual != null && entry.paints.Length > 0 ? entry.paints[car.visual.PaintIndex].name : "-";
+                if (GUI.Button(new Rect(left + pad * 2 + bw2, by2, bw2, button.fixedHeight), $"Paint: {paintName}", button)) bootstrap.NextPaint();
+                by = by2;
+            }
 
             float panelTop = by + button.fixedHeight + pad;
             if (showStats && !showTune) DrawStats(new Rect(left + pad, panelTop, Mathf.Min(width - pad * 2, 300 * scale), 280 * scale));

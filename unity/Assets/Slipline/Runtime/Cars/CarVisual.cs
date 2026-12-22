@@ -1,0 +1,172 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Slipline
+{
+    /// <summary>
+    /// The detailed car model: loads a car's glTF model (imported by glTFast), finds its parts by name
+    /// and animates them from the simulation (body roll and pitch, steered front wheels, rolling tyres).
+    /// It also owns the paint, so the garage can recolour the car without new materials per frame.
+    ///
+    /// The model comes from the web game's parametric builder (tools/export-cars). Part names:
+    /// Body (rolls and pitches), WheelFL / WheelFR / WheelRL / WheelRR (steer), each with a child Spin
+    /// (rolls); material names: Paint, Rim, TailLight. The model's origin is the physics centre of mass
+    /// on the ground, facing +Z.
+    ///
+    /// Rotation axes are measured once against the car root rather than assumed, because the glTF
+    /// import converts handedness and the wheel nodes on the left side are mirrored.
+    /// </summary>
+    public class CarVisual : MonoBehaviour
+    {
+        struct Part
+        {
+            public Transform t;
+            public Quaternion rest;
+            public Vector3 axisA, axisB; // car axes expressed in the part's parent space
+        }
+
+        public CarEntry Entry { get; private set; }
+        public int PaintIndex { get; private set; }
+        /// <summary>Rear wheel pivots (for smoke and skid marks); may be empty for a broken model.</summary>
+        public readonly List<Transform> RearWheels = new List<Transform>();
+
+        Transform root;
+        Part body;
+        bool hasBody;
+        readonly List<Part> steerParts = new List<Part>();
+        readonly List<Part> frontSpin = new List<Part>();
+        readonly List<Part> rearSpin = new List<Part>();
+        Material paintMat, tailMat;
+        Color tailEmission;
+
+        /// <summary>Loads the car's model under <paramref name="carRoot"/>. Returns null if it is missing.</summary>
+        public static CarVisual Create(Transform carRoot, CarEntry entry, int paint)
+        {
+            var prefab = Resources.Load<GameObject>(entry.ModelPath);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"Slipline: car model Resources/{entry.ModelPath} not found.");
+                return null;
+            }
+            var go = Instantiate(prefab, carRoot, false);
+            go.name = "Model";
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            var v = go.AddComponent<CarVisual>();
+            v.Setup(carRoot, entry);
+            v.SetPaint(paint);
+            return v;
+        }
+
+        void Setup(Transform carRoot, CarEntry entry)
+        {
+            root = carRoot;
+            Entry = entry;
+            var all = GetComponentsInChildren<Transform>(true);
+            Transform Find(string n) { foreach (var t in all) if (t.name == n) return t; return null; }
+
+            var b = Find("Body");
+            if (b != null) { body = MakePart(b, Vector3.forward, Vector3.right); hasBody = true; }
+
+            foreach (var name in new[] { "WheelFL", "WheelFR", "WheelRL", "WheelRR" })
+            {
+                var pivot = Find(name);
+                if (pivot == null) { Debug.LogWarning($"Slipline: {entry.id} has no {name}."); continue; }
+                bool front = name[5] == 'F';
+                if (front) steerParts.Add(MakePart(pivot, Vector3.up, Vector3.up));
+                else RearWheels.Add(pivot);
+                foreach (var t in pivot.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "Spin") (front ? frontSpin : rearSpin).Add(MakePart(t, Vector3.right, Vector3.right));
+            }
+
+            // one shared paint material for every renderer that uses "Paint"; same for the tail lights
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    string n = mats[i].name;
+                    if (n.StartsWith("Paint"))
+                    {
+                        if (paintMat == null) paintMat = new Material(mats[i]) { name = "Paint (instance)" };
+                        mats[i] = paintMat; changed = true;
+                    }
+                    else if (n.StartsWith("TailLight"))
+                    {
+                        if (tailMat == null)
+                        {
+                            tailMat = new Material(mats[i]) { name = "TailLight (instance)" };
+                            tailEmission = GetColor(tailMat, "emissiveFactor", "_EmissionColor");
+                        }
+                        mats[i] = tailMat; changed = true;
+                    }
+                }
+                if (changed) r.sharedMaterials = mats;
+                r.shadowCastingMode = r.name.Contains("ShadowBlob")
+                    ? UnityEngine.Rendering.ShadowCastingMode.Off
+                    : UnityEngine.Rendering.ShadowCastingMode.On;
+                r.receiveShadows = true;
+            }
+        }
+
+        Part MakePart(Transform t, Vector3 carAxisA, Vector3 carAxisB)
+        {
+            var parent = t.parent;
+            return new Part
+            {
+                t = t,
+                rest = t.localRotation,
+                axisA = parent.InverseTransformDirection(root.TransformDirection(carAxisA)).normalized,
+                axisB = parent.InverseTransformDirection(root.TransformDirection(carAxisB)).normalized,
+            };
+        }
+
+        public void SetPaint(int index)
+        {
+            if (Entry.paints == null || Entry.paints.Length == 0) return;
+            PaintIndex = ((index % Entry.paints.Length) + Entry.paints.Length) % Entry.paints.Length;
+            if (paintMat == null) return;
+            var p = Entry.paints[PaintIndex];
+            SetColor(paintMat, p.color, "baseColorFactor", "_BaseColor", "_Color");
+            SetFloat(paintMat, p.metallic, "metallicFactor", "_Metallic");
+            SetFloat(paintMat, 1f - p.smoothness, "roughnessFactor");
+            SetFloat(paintMat, p.smoothness, "_Smoothness");
+        }
+
+        /// <summary>
+        /// Pose the parts. Roll/pitch in degrees (roll: positive = body leans right); steer in degrees of
+        /// yaw (positive = right); spins in degrees of wheel rotation (positive = rolling forward).
+        /// </summary>
+        public void Animate(float rollDeg, float pitchDeg, float steerDeg, float frontSpinDeg, float rearSpinDeg, bool braking)
+        {
+            if (hasBody)
+                body.t.localRotation = Quaternion.AngleAxis(pitchDeg, body.axisB) * Quaternion.AngleAxis(-rollDeg, body.axisA) * body.rest;
+            foreach (var p in steerParts) p.t.localRotation = Quaternion.AngleAxis(steerDeg, p.axisA) * p.rest;
+            foreach (var p in frontSpin) p.t.localRotation = Quaternion.AngleAxis(frontSpinDeg, p.axisA) * p.rest;
+            foreach (var p in rearSpin) p.t.localRotation = Quaternion.AngleAxis(rearSpinDeg, p.axisA) * p.rest;
+            if (tailMat != null)
+            {
+                var c = tailEmission * (braking ? 3.5f : 1f);
+                SetColor(tailMat, c, "emissiveFactor", "_EmissionColor");
+            }
+        }
+
+        static void SetColor(Material m, Color c, params string[] props)
+        {
+            foreach (var p in props) if (m.HasProperty(p)) m.SetColor(p, c);
+        }
+
+        static void SetFloat(Material m, float v, params string[] props)
+        {
+            foreach (var p in props) if (m.HasProperty(p)) m.SetFloat(p, v);
+        }
+
+        static Color GetColor(Material m, params string[] props)
+        {
+            foreach (var p in props) if (m.HasProperty(p)) return m.GetColor(p);
+            return Color.red;
+        }
+    }
+}

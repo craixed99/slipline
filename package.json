@@ -9,7 +9,8 @@
     "build": "tsc --noEmit -p . && vite build",
     "ios": "npm run build && npx cap sync ios && npx cap open ios",
     "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "export-cars": "node tools/export-cars/run.mjs"
   },
   "keywords": [],
   "author": "",

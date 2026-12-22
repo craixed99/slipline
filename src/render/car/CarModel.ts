@@ -65,7 +65,11 @@ export class CarModel {
     this.rimMat = new THREE.MeshStandardMaterial({ color: fin.color, metalness: fin.metal, roughness: fin.rough, envMapIntensity: 1.2 });
     this.disposables.push(this.paintMat, glass, trim, gloss, chrome, this.rimMat, panel);
 
+    // names identify parts and materials in the exported glTF (tools/export-cars)
+    this.paintMat.name = 'Paint'; glass.name = 'Glass'; trim.name = 'Trim'; gloss.name = 'GlossBlack';
+    chrome.name = 'Chrome'; this.rimMat.name = 'Rim'; this.body.name = 'Body';
     const bodyMesh = new THREE.Mesh(g.geometry, [this.paintMat, glass, trim, gloss]);
+    bodyMesh.name = 'Shell';
     bodyMesh.castShadow = true; bodyMesh.receiveShadow = false;
     this.body.add(bodyMesh);
     this.root.add(this.body);
@@ -134,6 +138,7 @@ export class CarModel {
     // rear
     const tail = taillightTexture(d.tail);
     this.tailMat = this.decalMat(tail.map, tail.glow, 0.7, '#ff1020');
+    this.tailMat.name = 'TailLight';
     const tw = d.width * (d.tail === 'bar' ? 0.3 : 0.27), th = tw / tail.aspect * 1.2;
     const ty = d.tailTop - 0.09;
     for (const s of [-1, 1]) this.decal(mesh, new THREE.Vector3(g.tailX + 0.2, ty, s * W2 * (d.tail === 'bar' ? 0.66 : 0.68)), 'back', tw, th, this.tailMat, s < 0);
@@ -270,9 +275,11 @@ export class CarModel {
         const left = s < 0;
         const pivot = new THREE.Group();
         pivot.position.set(ax, d.wheelR, s * g.wheelZ);
+        pivot.name = `Wheel${front ? 'F' : 'R'}${left ? 'L' : 'R'}`;
         const mirror = new THREE.Group(); // turns the wheel so the rim face points outward on both sides
         if (left) mirror.rotation.y = Math.PI;
         const spinner = new THREE.Group();
+        spinner.name = 'Spin';
         const tire = new THREE.Mesh(parts.tire, rubber); tire.castShadow = true;
         const face = new THREE.Mesh(parts.face, this.rimMat); face.castShadow = true;
         const barrel = new THREE.Mesh(parts.barrel, barrelMat);
@@ -301,6 +308,7 @@ export class CarModel {
     const geo = new THREE.PlaneGeometry(d.length * 1.15, d.width * 1.45);
     geo.rotateX(-Math.PI / 2);
     const blob = new THREE.Mesh(geo, mat);
+    blob.name = 'ShadowBlob';
     blob.position.set((this.geom.noseX + this.geom.tailX) / 2, 0.03, 0); blob.renderOrder = 1;
     this.root.add(blob);
     this.disposables.push(t, mat, geo);
