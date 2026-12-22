@@ -19,13 +19,19 @@ namespace Slipline
         [System.Serializable]
         public struct Framing
         {
-            public float height, distance, pitch, fov, lookAhead;
+            [Tooltip("Camera height above the car (m).")] public float height;
+            [Tooltip("Horizontal distance behind the car (m).")] public float distance;
+            [Tooltip("Vertical field of view (degrees). Portrait screens use the vertical FOV.")] public float fov;
+            [Tooltip("Where the car sits on screen: -1 bottom edge, 0 centre, 1 top edge.")]
+            [Range(-0.9f, 0.2f)] public float carScreenY;
         }
 
         public Preset preset = Preset.Regular;
-        public Framing close = new Framing { height = 7.5f, distance = 8.5f, pitch = 38f, fov = 54f, lookAhead = 7f };
-        public Framing regular = new Framing { height = 11f, distance = 11f, pitch = 44f, fov = 52f, lookAhead = 10f };
-        public Framing far = new Framing { height = 16f, distance = 14f, pitch = 50f, fov = 50f, lookAhead = 13f };
+        // Portrait (9:19.5) shows only ~0.46 of the vertical FOV across, so the camera sits high:
+        // Regular shows about the full 13 m road width at the car and ~130 m of road ahead.
+        public Framing close = new Framing { height = 13f, distance = 12f, fov = 58f, carScreenY = -0.45f };
+        public Framing regular = new Framing { height = 18f, distance = 14f, fov = 60f, carScreenY = -0.45f };
+        public Framing far = new Framing { height = 24f, distance = 16f, fov = 60f, carScreenY = -0.40f };
 
         [Header("Behaviour")]
         [Tooltip("0 = follow the car's travel direction, 1 = follow the road ahead.")]
@@ -54,6 +60,18 @@ namespace Slipline
 
         public void Cycle() => preset = (Preset)(((int)preset + 1) % 3);
 
+        /// <summary>
+        /// Pitch (degrees below horizontal) that puts the car at carScreenY: the angle down to the car
+        /// minus the angle that screen height is below the view centre. Everything above the car on
+        /// screen is road ahead.
+        /// </summary>
+        public static float PitchFor(Framing f, float verticalFov)
+        {
+            float toCar = Mathf.Atan2(f.height, f.distance);
+            float offset = Mathf.Atan(-f.carScreenY * Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad));
+            return (toCar - offset) * Mathf.Rad2Deg;
+        }
+
         void LateUpdate()
         {
             if (target == null || target.Session == null) return;
@@ -73,9 +91,8 @@ namespace Slipline
 
             var fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             var carPos = target.RenderPosition;
-            // aim point ahead of the car so the car sits in the lower part of the portrait screen
-            var aim = carPos + fwd * f.lookAhead;
-            var want = aim - fwd * f.distance + Vector3.up * f.height;
+            // behind and above the car; the pitch below puts the car at carScreenY on screen
+            var want = carPos - fwd * f.distance + Vector3.up * f.height;
             pos = init ? Vector3.Lerp(pos, want, 1f - Mathf.Exp(-positionSmoothing * dt)) : want;
             init = true;
 
@@ -88,12 +105,14 @@ namespace Slipline
                 float a = shakeAmount * (sim.rearSliding - 0.3f) * Mathf.Clamp01(sim.speed / 25f);
                 p += new Vector3(Mathf.PerlinNoise(Time.time * 23f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 21f) - 0.5f, 0f) * a;
             }
-            transform.SetPositionAndRotation(p, Quaternion.Euler(f.pitch, yaw, roll));
+            float fov = f.fov;
             if (cam != null)
             {
                 float speedK = Mathf.Clamp01(sim.speed / Mathf.Max(1f, sim.p.topSpeed));
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, f.fov + speedFov * speedK * speedK, 1f - Mathf.Exp(-2f * dt));
+                fov = cam.fieldOfView;
             }
+            transform.SetPositionAndRotation(p, Quaternion.Euler(PitchFor(f, fov), yaw, roll));
         }
     }
 }

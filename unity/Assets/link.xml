@@ -1,0 +1,8 @@
+<!-- Keep the collider classes that GameObject.CreatePrimitive adds. The game destroys them straight away
+     (driving uses its own physics), but without this the web build strips them and logs an error per primitive. -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+</linker>

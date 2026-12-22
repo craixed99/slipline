@@ -4,20 +4,26 @@ Updated with every milestone. Newest first within each section.
 
 ## Open: needs verification
 
-- **Headless Personal licence activation is untested.** The `unity-webgl` job activates with the
-  `UNITY_EMAIL`/`UNITY_PASSWORD` secrets through unity-cli. Two-factor sign-in may block it; the fallback is a
-  one-time `Unity_lic.ulf` from Unity Hub in a Codespace, stored as `UNITY_LICENSE` (docs/unity-plan.md).
+- **iPhone Safari is untested.** Verified only in headless Chromium at iPhone 13 size (software rendering, 2–3
+  FPS there): the build loads, the scene runs, and a touch drag on the lower half steers (steer 1.00, drift
+  starts). Real FPS, Safari's WebGL and touch behaviour need a phone.
+- **`SuspendError: trying to suspend without WebAssembly.promising` on touchstart/touchend** (Chromium, Unity
+  6.7 web runtime). It comes from Unity's own touch handler, not project code, and the game keeps running and
+  steering. Safari has no native JSPI, so it may not occur there. Watch for it on the phone.
+- **The web build is 44 MB uncompressed** (WebGL compression is off because GitHub Pages can't send the
+  headers). First load on mobile data is slow; Safari caches it afterwards.
 
-- **The Unity project has never been opened by Unity.** The runtime scripts compile against Unity's
-  2021.3 reference API (the only one on NuGet), with one expected gap: `Resolution.refreshRateRatio`, which
-  exists from 2022.2. The editor scripts (`ProjectSetup`, `BuildScript`) have not been compiled at all.
-  Verified by: the first cloud Unity build (unity-webgl job).
-- **The URP package version in `Packages/manifest.json` (17.7.0) is a best guess.** URP is a core package
-  locked to the editor version and is not on the public registry. Unity should correct it to the bundled
-  version on first open. If package resolution fails, set the version Unity reports.
-- **`UniversalRenderPipelineAsset.Create(rendererData)` in ProjectSetup** relies on URP filling in default
-  resources (post-processing data) for a renderer created in code. If the first build renders pink or warns
-  about missing resources, create the URP asset from Unity's menu once and commit it instead.
+## Fixed (first Unity build, 22 Dec 2026)
+
+- **First compile:** the project compiled and built for WebGL in the cloud with no errors (one CS0162 warning
+  in SliderSteering, from the input-system branch). Headless Personal licence activation works once the Unity
+  account has a real password. The URP version and `UniversalRenderPipelineAsset.Create` were fine.
+- **Camera put the car below the screen:** the aim point was 10 m ahead and the camera 11 m back from it, so
+  the camera sat almost above the car. The camera now sits behind the car and solves its pitch so the car is
+  at a set screen height (`carScreenY`). Presets were raised so the portrait view shows the full road width.
+- **"Can't add component because class 'CapsuleCollider' doesn't exist!":** engine-code stripping removed
+  the collider classes `CreatePrimitive` adds. `Assets/link.xml` keeps them.
+
 - **Touch in the browser (WebGL):** the slider reads `Touchscreen.primaryTouch`. Behaviour in iOS Safari is
   unverified until the first WebGL build.
 
