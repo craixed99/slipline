@@ -25,6 +25,7 @@ static class Program
     {
         var p = new VehicleParams();
         if (args.Contains("--drift-study")) { DriftStudy(); return 0; }
+        if (args.Contains("--drifto-compare")) { DriftoCompare(p); return 0; }
         Accel(p);
         StepSteer(p, "release", 1.0f);
         StepSteer(p, "hold", 1.0f);
@@ -199,6 +200,33 @@ static class Program
             }
             if (name.StartsWith("full-lock") && !name.Contains("aggressive"))
                 Check("full-lock bot completes the course", r.offRoadAt < 0, r.offRoadAt < 0 ? $"{r.dist:F0} m" : $"left the road at {r.offRoadAt:F0} m ({r.where})");
+        }
+    }
+
+    /// <summary>Numbers to put next to the Drifto recording: speed from 40 km/h on a straight, and a held drift.</summary>
+    static void DriftoCompare(VehicleParams p)
+    {
+        var car = new DriftVehicleSim(p);
+        car.Reset(0, 0, MathF.PI / 2f, 40f / 3.6f);
+        var line = "straight from 40 km/h:";
+        for (int i = 0; i <= (int)(12f / Dt); i++)
+        {
+            if (i % (int)(0.5f / Dt) == 0) line += $" {i * Dt:F1}s={car.speed * 3.6f:F0}";
+            car.Step(VehicleInput.Auto(0f), Dt);
+        }
+        Console.WriteLine(line);
+        Console.WriteLine($"top speed param {p.topSpeed * 3.6f:F0} km/h");
+        foreach (float steer in new[] { 0.5f, 0.75f, 1f })
+        {
+            var c = new DriftVehicleSim(p);
+            c.Reset(0, 0, MathF.PI / 2f, 82f / 3.6f);
+            var l = $"held steer {steer:F2} from 82 km/h:";
+            for (int i = 0; i <= (int)(3f / Dt); i++)
+            {
+                if (i % (int)(0.25f / Dt) == 0) l += $" {i * Dt:F2}s {c.speed * 3.6f:F0}km/h {c.DriftDeg:F0}deg |";
+                c.Step(VehicleInput.Auto(steer), Dt);
+            }
+            Console.WriteLine(l);
         }
     }
 

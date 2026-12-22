@@ -121,3 +121,28 @@ Drifto is free on the App Store, so you can play it on your iPhone. These answer
 - Google Play listing, reviews and developer replies: <https://play.google.com/store/apps/details?id=com.UnluckyDuck.Drifto>
 - Steam store data, "Drifto: Infinite Touge": <https://store.steampowered.com/app/2949020/>
 - Softonic summary (secondary): <https://drifto.en.softonic.com/iphone>
+
+## Measured from a gameplay recording (22 Dec 2026)
+
+Source: a 22-second iPhone screen recording of Drifto supplied by the project owner (588×1280, 60 fps),
+read frame by frame at 2–4 frames per second using the speedometer Drifto shows next to the car. These
+are **observed** values from one run of one car; angles are estimated by eye from the frames, ±5°.
+
+| | Drifto (recording) | Slipline (Kestrel S, same test in CoreTests `--drifto-compare`) |
+|---|---|---|
+| Speed from 40 km/h, straight | 50 / 60 / 68 / 76 km/h at 0.5 / 1 / 1.5 / 2 s | 50 / 58 / 66 / 72 km/h |
+| Top speed | ~100 km/h (plateau 99–101) | 106 km/h, still creeping up (112 parameter) |
+| Drift entry | rear visibly out ~0.25–0.5 s after the steer | 8° at 0.5 s, 20° at 0.75 s |
+| Held drift angle | ~25–35° | 25° (half steer), 33° (¾), 42° (full) |
+| Speed in a long drift | rises ~4 km/h in the first second (80→85), then falls ~3.5 km/h per s (85→76.5 over 2.5 s) | ¾ steer: 82→69 over 3 s (−4.3 km/h/s); half steer: −0.7 km/h/s |
+| Control | a horizontal slider near the bottom (about 80% down): a white dot follows the finger, a dark dot marks the centre | same idea (Slipline's slider) |
+| Camera | behind and well above; follows the direction of travel, so the car's body is seen turned 25–35° in a drift; no roll | similar, but Slipline adds a small roll in drifts |
+| Car on screen | **large: about 35–40% of the screen width**, centred, about 60% down | about 15% of the screen width |
+| Road | two lanes with a yellow centre line and white edge lines, guardrails, grass verge; **about 2.5–3.5 car widths wide (≈ 6–7 m)** | 13 m wide (about 7 car widths) |
+| Scoring | points count up live during a drift (small numbers: 235 in a 22 s run); multiplier ×1 → ×2 at ~5.5 s → ×3 at ~17 s | drift "pot" banks when the drift ends |
+| Run end | at 20 s, after the car ran wide at the edge; offers "Continue run?" (ad) | run ends when leaving the road |
+
+Conclusions: Slipline's drift physics is already in Drifto's range (entry time, angle, speed loss). The large
+differences are presentation and difficulty: Drifto's camera is about twice as close (car twice as big on
+screen) and its road is about half as wide. Small physics differences: Drifto accelerates slightly harder
+from 40–76 km/h and tops out at ~100 km/h.
