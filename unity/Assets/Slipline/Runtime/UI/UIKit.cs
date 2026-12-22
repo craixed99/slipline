@@ -228,15 +228,42 @@ namespace Slipline
     }
 
     /// <summary>Keeps its RectTransform inside Screen.safeArea (Dynamic Island, home indicator).</summary>
+    /// <summary>
+    /// Keeps its rect inside the screen's safe area (clear of the Dynamic Island, status bar and home
+    /// indicator). On iOS that comes from Screen.safeArea; in the web build Unity reports the whole
+    /// screen, so the page's CSS safe-area insets are read instead (Plugins/WebGL/SliplinePage.jslib).
+    /// </summary>
     public class SafeArea : MonoBehaviour
     {
         Rect last;
         Vector2Int lastSize;
+        float poll;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern float SliplineSafeInset(int side);
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern int SliplineStandalone();
+#endif
+
+        static Rect Current()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            float top = SliplineSafeInset(0), right = SliplineSafeInset(1), bottom = SliplineSafeInset(2), left = SliplineSafeInset(3);
+            // a Home Screen web app draws under the status bar; if the page reports no inset there,
+            // keep a status-bar-sized margin anyway
+            if (SliplineStandalone() == 1 && top < 1f) top = Screen.height * 0.055f;
+            return new Rect(left, bottom, Screen.width - left - right, Screen.height - top - bottom);
+#else
+            return Screen.safeArea;
+#endif
+        }
 
         void Update()
         {
-            var safe = Screen.safeArea;
+            poll -= Time.unscaledDeltaTime;
             var size = new Vector2Int(Screen.width, Screen.height);
+            if (poll > 0f && size == lastSize) return;
+            poll = 0.5f;
+            var safe = Current();
             if (safe == last && size == lastSize) return;
             last = safe; lastSize = size;
             var rt = (RectTransform)transform;
