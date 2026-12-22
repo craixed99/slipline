@@ -63,6 +63,7 @@ namespace Slipline
             Sim = new DriftVehicleSim(tuning.parameters);
             Session = new DriveSession(Sim, track);
             Session.Respawn(startS, startSpeed);
+            rollPitch = rollPitchVel = Vector2.zero;
             ApplyPose(1f);
         }
 
@@ -128,14 +129,28 @@ namespace Slipline
             if (visual == null) CarRig.Build(this, entry.paints.Length > 0 ? entry.paints[paint % entry.paints.Length].color : Color.grey);
         }
 
+        const float MaxRoll = 7f, MaxPitch = 4f; // degrees, at the most extreme
+
         void AnimateVisuals(float dt)
         {
             // body roll/pitch: a damped spring toward the acceleration-driven target
             var target = new Vector2(Sim.ay / DriftVehicleSim.G * rollPerG, -Sim.ax / DriftVehicleSim.G * pitchPerG);
+            target.x = Mathf.Clamp(target.x, -MaxRoll, MaxRoll);
+            target.y = Mathf.Clamp(target.y, -MaxPitch, MaxPitch);
             float w = 2f * Mathf.PI * suspensionFrequency;
-            var acc = (target - rollPitch) * (w * w) - rollPitchVel * (2f * suspensionDamping * w);
-            rollPitchVel += acc * dt;
-            rollPitch += rollPitchVel * dt;
+            // fixed small steps (semi-implicit): a single big step at a low frame rate or after a
+            // hitch would overshoot and grow until the body flipped over
+            float left = Mathf.Min(dt, 0.25f);
+            while (left > 0f)
+            {
+                float h = Mathf.Min(left, 1f / 240f);
+                var acc = (target - rollPitch) * (w * w) - rollPitchVel * (2f * suspensionDamping * w);
+                rollPitchVel += acc * h;
+                rollPitch += rollPitchVel * h;
+                left -= h;
+            }
+            rollPitch.x = Mathf.Clamp(rollPitch.x, -MaxRoll * 1.5f, MaxRoll * 1.5f);
+            rollPitch.y = Mathf.Clamp(rollPitch.y, -MaxPitch * 1.5f, MaxPitch * 1.5f);
             if (body != null)
                 // positive ay = accelerating left, so the body leans right: in Unity a positive
                 // rotation about +Z lifts the right side, hence the minus. Positive X = nose down.
