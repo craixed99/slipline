@@ -48,10 +48,9 @@ namespace Slipline
                 Debug.LogWarning($"Slipline: car model Resources/{entry.ModelPath} not found.");
                 return null;
             }
+            // keep the prefab's own root transform: it holds the turn that points the model along +Z
             var go = Instantiate(prefab, carRoot, false);
             go.name = "Model";
-            go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.identity;
             var v = go.AddComponent<CarVisual>();
             v.Setup(carRoot, entry);
             v.SetPaint(paint);
