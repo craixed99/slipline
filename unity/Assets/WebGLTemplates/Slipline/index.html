@@ -18,7 +18,9 @@
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #231a40;
       overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    #game { position: fixed; inset: 0; }
+    /* fill the whole screen: iOS Home Screen apps with a see-through status bar make 100% (and inset: 0)
+       short by the status bar's height, leaving an empty band at the bottom; the script below sizes it */
+    #game { position: fixed; left: 0; top: 0; width: 100%; height: 100%; height: 100lvh; }
     #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #231a40;
       touch-action: none; outline: none; }
     #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -94,6 +96,20 @@
     // no page scrolling, pinch zoom or double-tap zoom while playing
     document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
     document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+    // Home Screen app on iOS: size the game to the full screen height (see the #game style)
+    (function () {
+      var app = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      if (!app) return;
+      var game = document.querySelector("#game");
+      function fit() {
+        var portrait = window.innerHeight >= window.innerWidth;
+        var full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+        game.style.height = Math.max(window.innerHeight, full) + "px";
+      }
+      fit();
+      window.addEventListener("resize", fit);
+      window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+    })();
     // in a Safari tab on iPhone (no way to hide Safari's bars there), suggest the Home Screen app once
     (function () {
       var ios = /iPhone|iPod/.test(navigator.userAgent);
