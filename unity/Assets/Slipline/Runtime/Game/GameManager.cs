@@ -55,6 +55,8 @@ namespace Slipline
         SliderSteering steering;
         HandbrakeInput handbrake;
         CarAudio audio;
+        GameSfx sfx;
+        public GameSfx Sfx => sfx;
         ChaseCamera chase;
         SceneLook look;
         RoadBuilder road;
@@ -91,6 +93,7 @@ namespace Slipline
             car.handbrake = handbrake;
             audio = carGo.AddComponent<CarAudio>();
             audio.car = car;
+            sfx = gameObject.AddComponent<GameSfx>();
 
             // camera and look
             var cam = Camera.main;
@@ -181,6 +184,7 @@ namespace Slipline
         {
             SelectMode(m);
             Time.timeScale = 1f;
+            sfx.ResetCountdown();
             float finishS = 0f;
             TrackPath track;
             if (m == GameMode.Sprint)
@@ -233,6 +237,7 @@ namespace Slipline
             if (state == State.Playing && Run != null)
             {
                 car.controlsEnabled = Run.Controllable;
+                sfx.Countdown(Run.countdown, Run.phase == RunPhase.Countdown);
                 if (Run.Over)
                 {
                     steering.Release();
@@ -245,10 +250,12 @@ namespace Slipline
                         car.controlsEnabled = true;
                         car.respawnWhenOffRoad = true;
                         endTimer = 2.2f;
+                        sfx.Finish();
                     }
                     else
                     {
                         Time.timeScale = 0.45f; // brief slow motion on the crash
+                        sfx.Crash();
                         endTimer = 1.4f;
                     }
                     SetState(State.Ending);
@@ -350,7 +357,9 @@ namespace Slipline
             steering.invert = s.invertSteering;
             chase.preset = (ChaseCamera.Preset)Mathf.Clamp(s.camera, 0, 2);
             look.SetQuality(s.quality);
-            if (audio != null) audio.volume = new[] { 0f, 0.45f, 1f }[Mathf.Clamp(s.sound, 0, 2)];
+            float vol = new[] { 0f, 0.45f, 1f }[Mathf.Clamp(s.sound, 0, 2)];
+            if (audio != null) audio.volume = vol;
+            if (sfx != null) sfx.volume = vol;
             if (ui != null) ui.ApplySettings();
 
             bool wantDev = s.devOverlay || Application.absoluteURL.Contains("#debug");

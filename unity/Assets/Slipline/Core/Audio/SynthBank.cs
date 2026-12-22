@@ -13,14 +13,18 @@ namespace Slipline.Core
     ///  - Road: low-passed noise for tyre roar and wind at speed.
     /// Engine-free (float arrays), so the tests can render and check them.
     /// </summary>
-    public static class SynthBank
+    public static partial class SynthBank
     {
         public const int Rate = 44100;
-        /// <summary>Firing frequency (Hz) the two engine layers are generated at. 6 cylinders: rpm / 20.</summary>
-        public const float LowLayerHz = 100f, HighLayerHz = 225f;
 
-        public static float[] EngineLow(int seed = 1) => Engine(LowLayerHz, 2f, seed, 380f, 820f, 0.10f, 0.55f);
-        public static float[] EngineHigh(int seed = 2) => Engine(HighLayerHz, 2f, seed, 760f, 1650f, 0.18f, 0.3f);
+        /// <summary>A car's engine loop, low (around 2300 rpm) or high (around 5600 rpm).</summary>
+        public static float[] EngineLayer(EngineProfile e, bool high)
+        {
+            float k = high ? 1.4f : 1f; // the rasp and upper resonance open up at high revs
+            return Engine(high ? e.HighLayerHz : e.LowLayerHz, 2f, e.seed * 2 + (high ? 1 : 0),
+                e.res1 * (high ? 1.6f : 1f), e.res2 * (high ? 1.55f : 1f),
+                MathF.Min(0.45f, e.rasp * k), e.burble * (high ? 0.55f : 1f));
+        }
 
         /// <summary>
         /// Periodic firing pulses: each firing excites two damped resonances (the exhaust), plus the
@@ -61,7 +65,11 @@ namespace Slipline.Core
                 buf[i] = v;
             }
             Normalize(buf, 0.85f);
-            return buf;
+            // start the loop half a cycle in, between firings, so the wrap point is a quiet stretch
+            var rot = new float[n];
+            int h = period / 2;
+            for (int i = 0; i < n; i++) rot[i] = buf[(i + h) % n];
+            return rot;
         }
 
         /// <summary>Tyre squeal: three wavering partials over band-passed noise.</summary>
@@ -142,6 +150,13 @@ namespace Slipline.Core
                 buf[i] = buf[i] * MathF.Sin(x * MathF.PI / 2f) + raw[n + i] * MathF.Cos(x * MathF.PI / 2f);
             }
             return buf;
+        }
+
+        /// <summary>Fades the last <paramref name="seconds"/> to silence, so a one-shot never ends with a click.</summary>
+        static void FadeTail(float[] buf, float seconds = 0.06f)
+        {
+            int f = Math.Min(buf.Length, (int)(seconds * Rate));
+            for (int i = 0; i < f; i++) buf[buf.Length - 1 - i] *= i / (float)f;
         }
 
         static void Normalize(float[] buf, float peak)

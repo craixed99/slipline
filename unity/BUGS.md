@@ -78,9 +78,15 @@ Updated with every milestone. Newest first within each section.
 
 ## Sound
 
-- Engine, tyre squeal, gravel and road/wind loops are generated in code at startup (`Core/Audio/SynthBank.cs`),
-  so there are no audio files to license. `CarSoundModel` drives them from the car: a simulated 5-speed gearbox,
-  squeal from slip angle and handbrake, gravel off the tarmac. `dotnet run -- --wav out.wav` in CoreTests renders
-  a 30 s bot drive for listening.
-- Not yet: score and multiplier chimes, crash sound, menu sounds, per-car engine character.
+- All sound is generated in code at startup (`Core/Audio/SynthBank.cs`, `SynthSfx.cs`), so there are no audio
+  files to license.
+- Engines: one `EngineProfile` per car (cylinders, exhaust resonances, rasp, V-engine burble, rev range,
+  turbo whistle and blow-off). Kestrel S/C turbo straight six, Osprey Touring twin-turbo V8, Osprey
+  Fastback twin-turbo V6, Kaze S turbo four with a big blow-off, Raijin GT race V6.
+- `CarSoundModel`: 5-speed gearbox in each car's rev range, squeal from slip angle and handbrake, gravel off
+  the tarmac, road and wind with speed.
+- `GameSfx`: countdown beeps and GO, multiplier ticks rising up a scale, banked-drift chimes (bigger at x5+ or
+  5,000+), pot-lost tone, close-call whoosh, finish fanfare, crash.
+- `dotnet run -- --wav out.wav` in CoreTests renders every car plus the effects for listening.
+- Not yet: menu button clicks, crash sounds for wall hits (no wall collisions yet), music.
 - Browsers start audio only after the first tap; Unity handles that.

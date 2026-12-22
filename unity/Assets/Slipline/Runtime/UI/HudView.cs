@@ -168,6 +168,7 @@ namespace Slipline
             // events → popups
             foreach (var e in sc.events)
             {
+                if (gm.Sfx != null) gm.Sfx.OnScore(e);
                 switch (e.type)
                 {
                     case ScoreEventType.Bank: AddPopup(e.label + "  +" + UIKit.Score(e.amount), UIKit.Accent, 20); break;

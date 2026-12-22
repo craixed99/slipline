@@ -49,6 +49,8 @@ namespace Slipline
         public int OffRoadCount { get; private set; }
         public float LastHandbrake { get; private set; }
         public float LastThrottle { get; private set; }
+        /// <summary>The car from the catalogue now fitted (null for the default rig).</summary>
+        public CarEntry Entry { get; private set; }
 
         SteerBot bot = new SteerBot(analog: true);
         bool ownsTuning;
@@ -110,6 +112,7 @@ namespace Slipline
         /// <summary>Swap the car: handling from the catalogue and its detailed model (placeholder if missing).</summary>
         public void SetCar(CarEntry entry, int paint)
         {
+            Entry = entry;
             if (visual != null) Destroy(visual.gameObject);
             foreach (Transform child in transform) Destroy(child.gameObject);
             body = null; frontWheels = new Transform[0]; rearWheels = new Transform[0];
