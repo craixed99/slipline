@@ -52,12 +52,13 @@ namespace Slipline
         Material roadMat, kerbMat, shoulderMat, railMat, sceneryMat;
         Transform ground;
         SceneryKit.Proto[] pines, broadleaves, bushes, rocks;
-        readonly SceneryKit.Batch batch = new SceneryKit.Batch();
+        readonly SceneryKit.Batch batch = new SceneryKit.Batch(), lights = new SceneryKit.Batch();
+        static Material lightMat; // car park lamps: they glow and cast no shadow
 
         class Chunk
         {
             public GameObject go;
-            public Mesh road, scenery;
+            public Mesh road, scenery, lights;
         }
 
         public void Init(TrackPath track, Transform follow, LevelId level = LevelId.Countryside, PillarField pillars = null)
@@ -138,8 +139,8 @@ namespace Slipline
         void OnDestroy()
         {
             // meshes made with new Mesh() are not freed with their GameObjects
-            foreach (var ch in chunks.Values) { Destroy(ch.road); Destroy(ch.scenery); }
-            foreach (var ch in pool) { Destroy(ch.road); Destroy(ch.scenery); }
+            foreach (var ch in chunks.Values) { Destroy(ch.road); Destroy(ch.scenery); Destroy(ch.lights); }
+            foreach (var ch in pool) { Destroy(ch.road); Destroy(ch.scenery); Destroy(ch.lights); }
         }
 
         public void Refresh(float s)
@@ -194,6 +195,18 @@ namespace Slipline
             var sr = sc.AddComponent<MeshRenderer>();
             sr.sharedMaterials = sceneryMats;
             sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            if (park)
+            {
+                if (lightMat == null) lightMat = MaterialLibrary.Emissive(new Color(0.95f, 0.98f, 1f), 1.7f);
+                var li = new GameObject("Ceiling lights");
+                li.transform.SetParent(ch.go.transform, false);
+                ch.lights = new Mesh { name = "Ceiling lights" };
+                li.AddComponent<MeshFilter>().sharedMesh = ch.lights;
+                var lr = li.AddComponent<MeshRenderer>();
+                lr.sharedMaterial = lightMat;
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                lr.receiveShadows = false;
+            }
             return ch;
         }
 
@@ -203,6 +216,7 @@ namespace Slipline
             ch.go.SetActive(true);
             BuildRoad(ch.road, i0, i1);
             BuildScenery(ch.scenery, index, i0, i1);
+            if (park) { lights.Fill(ch.lights); lights.Clear(); }
             return ch;
         }
 
@@ -472,7 +486,7 @@ namespace Slipline
 
         /// <summary>
         /// City blocks along both sides: a row of buildings (10–22 m wide, 3 to 14 floors) behind the
-        /// pavement, street lamps with arms over the road, and trees in the pavement between them.
+        /// pavement, street lamps with arms over the road, and trees behind the pavement between them.
         /// Every footprint is checked against all nearby road, so corners and hairpins stay open.
         /// </summary>
         void BuildCity(int i0, int i1, System.Random rng)
@@ -485,7 +499,7 @@ namespace Slipline
                 {
                     float width = 10f + (float)rng.NextDouble() * 12f, depth = 12f + (float)rng.NextDouble() * 12f;
                     float floors = 3f + Mathf.Floor(Mathf.Pow((float)rng.NextDouble(), 1.6f) * 12f);
-                    float setback = 0.6f + (float)rng.NextDouble() * 2f;
+                    float setback = 2.2f + (float)rng.NextDouble() * 2f; // room for the camera, which swings out in a drift
                     int ci = Mathf.Min(i1 - 1, cursor + (int)(width * 0.5f));
                     var sm = track.Get(ci);
                     float lat = side * (sm.half + edge + setback + depth * 0.5f);
@@ -517,10 +531,10 @@ namespace Slipline
                 for (int i = i0 + (side > 0 ? 18 : 3); i < i1; i += 30)
                 {
                     var sm = track.Get(i);
-                    float lat = side * (sm.half + kerbWidth + shoulderWidth - 0.9f);
+                    float lat = side * (sm.half + kerbWidth + shoulderWidth + 1.2f); // behind the pavement: crowns are at camera height
                     float x = sm.x - Mathf.Sin(sm.heading) * lat, y = sm.y + Mathf.Cos(sm.heading) * lat;
                     if (!ClearOfRoad(x, y, i, 1.6f)) continue;
-                    batch.Add(broadleaves[rng.Next(broadleaves.Length)], new Vector3(x, 0.15f, y), (float)rng.NextDouble() * 360f, new Vector3(0.55f, 0.6f, 0.55f));
+                    batch.Add(broadleaves[rng.Next(broadleaves.Length)], new Vector3(x, 0f, y), (float)rng.NextDouble() * 360f, new Vector3(0.55f, 0.6f, 0.55f));
                 }
             }
         }
@@ -551,7 +565,7 @@ namespace Slipline
                     {
                         float lat = j * (sm.half + 3.5f);
                         float x = sm.x - Mathf.Sin(sm.heading) * lat, y = sm.y + Mathf.Cos(sm.heading) * lat;
-                        batch.Add(ceilingLight, new Vector3(x, 0f, y), yaw, Vector3.one);
+                        lights.Add(ceilingLight, new Vector3(x, 0f, y), yaw, Vector3.one);
                     }
             }
         }

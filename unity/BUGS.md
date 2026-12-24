@@ -59,6 +59,8 @@ Updated with every milestone. Newest first within each section.
   player, and must finish every level.
 - Corners were widened (see `ProceduralCourse`), so the start-to-finish courses are new. Records made before this
   date were set on the old courses with the old handling.
+- The camera swings up to about 10 m off the road's centre in a drift. City buildings and trees stand far enough back
+  for the Regular and Close camera; with Far it can still dip behind a building front now and then.
 - Not yet judged by a person: the spin guard beyond 57° of drift, how the other five cars feel, and whether the
   corners suit a player as well as they suit the bot.
 - Lifting the thumb centres the steering. Whether Drifto does this is unknown.
