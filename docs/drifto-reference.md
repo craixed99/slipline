@@ -187,7 +187,7 @@ onset, body lean.
 - *Speed build-up:* after 2 s without drifting the top speed grows by 2% per second, up to +35%; drifting takes it
   away. The owner reports that Drifto's car keeps getting faster; the rate and the limit are guesses.
 - *Lifting the thumb* centres the steering.
-- *Steering direction and slider style* are settings. Drifto as recorded = Steering slider "Fixed centre" and Invert
-  steering "On"; Slipline's defaults are the other way round.
+- *Steering direction* is a setting. Drifto as recorded = Invert steering "On"; Slipline's default is "Off" (dot left
+  = car turns left). The slider with a fixed centre is the default since 24 December, as in Drifto.
 - *Grass* has 62% of the grip. *Slopes* pull with 85% of gravity.
 - *Corner sizes* (21 m and up in the car park, 26 m and up elsewhere) were widened to suit this handling.

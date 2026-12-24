@@ -8,7 +8,7 @@ namespace Slipline
     [Serializable]
     public class GameSettings
     {
-        public int steerMode;            // SliderSteering.SliderMode
+        public int steerMode = 1;        // SliderSteering.SliderMode: fixed centre, as in Drifto
         public int sensitivity = 1;      // 0 low, 1 medium, 2 high
         public bool invertSteering;
         public int camera = 1;           // ChaseCamera.Preset
@@ -54,7 +54,8 @@ namespace Slipline
     [Serializable]
     public class SaveData
     {
-        public int version = 1;
+        public const int CurrentVersion = 2;
+        public int version = CurrentVersion;
         public GameSettings settings = new GameSettings();
         public ModeRecords endless = new ModeRecords();
         public ModeRecords sprint = new ModeRecords();
@@ -87,6 +88,9 @@ namespace Slipline
                 if (data.sprint == null) data.sprint = new ModeRecords();
                 if (data.paints == null) data.paints = new List<string>();
                 if (data.levels == null) data.levels = new List<LevelRecords>();
+                // version 2: the fixed slider became the default; switch it on once for existing players too
+                if (data.version < 2) data.settings.steerMode = 1;
+                data.version = SaveData.CurrentVersion;
                 return data;
             }
         }

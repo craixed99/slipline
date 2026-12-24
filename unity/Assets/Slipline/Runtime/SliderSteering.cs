@@ -9,9 +9,9 @@ namespace Slipline
     /// One-thumb analog steering slider, the control scheme documented in docs/drifto-reference.md.
     ///
     /// Touch: put a thumb down anywhere in the lower part of the screen and slide sideways. The
-    /// distance from the slider centre sets how fast the car turns, in exact proportion. In Dynamic mode
-    /// the centre is wherever the thumb first lands; in Fixed mode (Drifto's) it is the middle of the
-    /// screen. Lifting the thumb centres the steering (unconfirmed against the reference; see the doc).
+    /// distance from the slider centre sets how fast the car turns, in exact proportion. In Fixed mode (the
+    /// default, and Drifto's) the centre is the middle of the screen; in Dynamic mode it is wherever the
+    /// thumb first lands. Lifting the thumb centres the steering (unconfirmed against the reference; see the doc).
     ///
     /// Also reads keyboard (← → / A D, ramped like a thumb) and gamepad left stick, so the
     /// game can be driven in the editor or on Steam-style setups.
@@ -22,7 +22,7 @@ namespace Slipline
     {
         public enum SliderMode { Dynamic, Fixed }
 
-        public SliderMode mode = SliderMode.Dynamic;
+        public SliderMode mode = SliderMode.Fixed;
         [Tooltip("Slider half-width as a fraction of screen width: this far from the centre = full steering. 0.447 as measured in Drifto.")]
         [Range(0.08f, 0.8f)] public float halfWidth = 0.447f;
         [Tooltip("Touches starting in the top part of the screen (HUD buttons) do not steer.")]

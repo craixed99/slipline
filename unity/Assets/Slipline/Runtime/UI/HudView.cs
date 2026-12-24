@@ -103,7 +103,7 @@ namespace Slipline
             UIKit.Place(countdown.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 120f));
             countdown.horizontalOverflow = HorizontalWrapMode.Overflow; // "OFF ROAD" stays on one line
             hint = UIKit.Label(root, "", 15, UIKit.Text, TextAnchor.MiddleCenter, FontStyle.Bold, true);
-            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(330f, 60f));
+            UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0.2f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(350f, 50f)); // just above the steering bar
 
             fps = UIKit.Label(root, "", 11, UIKit.Muted, TextAnchor.LowerLeft, FontStyle.Bold, true);
             UIKit.Place(fps.rectTransform, Vector2.zero, Vector2.zero, new Vector2(12f, 6f), new Vector2(120f, 16f));
@@ -209,7 +209,9 @@ namespace Slipline
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
                 hint.text = SaveSystem.Records(run.mode, gm.level).runs < 3
-                    ? "Slide a thumb sideways to steer: further = faster.\nNo brakes: a deep drift slows the car."
+                    ? (gm.Steering.mode == SliderSteering.SliderMode.Fixed ? "Slide a thumb along the bar to steer: further = faster."
+                                                                           : "Slide a thumb sideways to steer: further = faster.")
+                      + "\nNo brakes: a deep drift slows the car."
                     : "";
             }
             else if (run.phase == RunPhase.Driving && run.time < 0.8f)
