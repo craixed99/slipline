@@ -18,10 +18,8 @@ Updated with every milestone. Newest first within each section.
 - Main menu (with the chosen car driving behind it), garage (car, paint, stats, unlocks), settings,
   records (top 10 per mode), pause and results screens. Built from code in `Runtime/UI`.
 - Endless and start-to-finish modes (`ProceduralCourse`, `DriftRun`), drift scoring with multiplier and
-  chains (`DriftScorer`, ported from the web game), handbrake button. Rules and generator are covered by
-  `CoreTests`.
-- Unverified on a real iPhone: multi-touch (steer with one thumb while holding the handbrake with the
-  other), safe-area insets, and the pause-on-background behaviour.
+  chains (`DriftScorer`, ported from the web game). Rules and generator are covered by `CoreTests`.
+- Unverified on a real iPhone: the pause-on-background behaviour.
 
 ## Graphics upgrade (22 Dec 2026)
 
@@ -52,17 +50,18 @@ Updated with every milestone. Newest first within each section.
 - **Touch in the browser (WebGL):** the slider reads `Touchscreen.primaryTouch`. Behaviour in iOS Safari is
   unverified until the first WebGL build.
 
-## Open: physics and feel
+## Handling, camera and steering rebuilt from Drifto recordings (24 Dec 2026)
 
-- **The slider test bot can't take the R24 hairpin from about 100 km/h.** The full-lock bots can. Trace: the
-  analog bot only half-commits (steer 0.3, angle limit 22°), and a half slide scrubs only 99 → 90 km/h. Two
-  attempts to teach the bot to commit earlier made it worse and were reverted. Undecided until a human plays
-  it: is the car too reluctant to scrub speed, or is the bot simply weak? Reported as KNOWN in CoreTests,
-  not as a failure.
-- **The slide starts between 30% and 40% slider.** Below that the car grips, and the drift begins at about 22°
-  rather than growing from 0°. The breakaway point may need softening after hands-on testing.
-- **Releasing the thumb centres the steering.** Whether the reference does this is unknown (checklist item 2
-  in docs/drifto-reference.md).
+- The tyre-model car is gone. `DriftVehicleSim` now runs the handling law measured in the owner's recordings
+  (docs/drifto-reference.md); CoreTests replays the recorded thumb movements and compares. What is measured and what
+  is our own addition is listed at the end of that document.
+- `SteerBot` is new: it plans 2.5 s ahead with the car's own law. In CoreTests it reacts 0.1 s late, like a quick
+  player, and must finish every level.
+- Corners were widened (see `ProceduralCourse`), so the start-to-finish courses are new. Records made before this
+  date were set on the old courses with the old handling.
+- Not yet judged by a person: the spin guard beyond 57° of drift, how the other five cars feel, and whether the
+  corners suit a player as well as they suit the bot.
+- Lifting the thumb centres the steering. Whether Drifto does this is unknown.
 
 ## Unfinished by design (later stages)
 
@@ -83,7 +82,7 @@ Updated with every milestone. Newest first within each section.
 - Engines: one `EngineProfile` per car (cylinders, exhaust resonances, rasp, V-engine burble, rev range,
   turbo whistle and blow-off). Kestrel S/C turbo straight six, Osprey Touring twin-turbo V8, Osprey
   Fastback twin-turbo V6, Kaze S turbo four with a big blow-off, Raijin GT race V6.
-- `CarSoundModel`: 5-speed gearbox in each car's rev range, squeal from slip angle and handbrake, gravel off
+- `CarSoundModel`: 5-speed gearbox in each car's rev range, squeal from the drift angle, gravel off
   the tarmac, road and wind with speed.
 - `GameSfx`: countdown beeps and GO, multiplier ticks rising up a scale, banked-drift chimes (bigger at x5+ or
   5,000+), pot-lost tone, close-call whoosh, finish fanfare, crash.
@@ -96,18 +95,6 @@ Updated with every milestone. Newest first within each section.
 - Settings: Music and Sound, each Off / Quiet / Full.
 - Not yet: wall-hit sounds (no wall collisions yet); only one race track and one menu track.
 - Browsers start audio only after the first tap; Unity handles that.
-
-## Drift speed (tuned after playtest feedback: "decelerates too much while drifting")
-
-- Measured with `dotnet run -- --drift-study` in CoreTests. Before: a held full-lock slide went 54 -> 22 km/h
-  in 3.5 s, 98 -> 47 km/h; a 60% steer drift 98 -> 80.
-- Now: `slideScrub` 6 with `scrubCurve` 6 (balanced drifts up to ~35° barely scrub; only full lock near the
-  angle limit brakes hard) and `slideDriveAssist` 0.6 (throttle pushes along the path while sliding).
-  60% steer drift 98 -> 88 km/h (and gains speed from 54); full lock 98 -> 51, so a deep drift still slows
-  you for a hairpin.
-- Bots now pull the handbrake while turning into corners that are too fast; the sprint bot finishes with no
-  resets. The slider bot's R24 hairpin miss is unchanged (known, see above).
-- Needs a playtest on the phone: whether full-lock drifts still feel too slow.
 
 ## Sound playback in the web build (after "sounds buggy: cuts in and out, unrealistic", Home Screen app)
 
@@ -142,8 +129,7 @@ Updated with every milestone. Newest first within each section.
 - Downhill: the road has a height profile (`TrackPath.Elevation`, always downhill, ~7% average, 208 m
   over the 3 km course); gravity along the slope acts on the car (`DriveSession.slopeGravity` 0.85). The
   physics stays 2D; the car, skid marks, smoke, start/finish lines, rails and scenery follow the height.
-- Bot check (CoreTests): all three start-to-finish courses reach the finish; downhill needs 3 resets on
-  its 8 hairpins (hard level). Not yet checked by a person.
+- Bot check (CoreTests): every start-to-finish course is finished without a reset.
 - Road materials are now cached per level and chunk meshes are freed (each run used to make new
   textures and leak its meshes).
 - Menu background stays on the countryside.
@@ -156,6 +142,6 @@ Updated with every milestone. Newest first within each section.
   strips, dark indoor light. Right-angle turns round the row ends, U-turns into the next aisle, chicanes.
 - Pillars (`Core/Track/PillarField.cs`; one every 22 m per side, sides staggered, 2.4 m off the lane) are one list for both drawing and the crash check: hitting one
   ends an endless run ("HIT A PILLAR") or resets the car in start to finish. The inside of tight turns has
-  no pillars (open row ends). Bot check: finishes the 3 km course with 8 resets.
+  no pillars (open row ends).
 - HUD: speed (left) and score with multiplier (right) are drawn beside the car and move with it; the top
   shows only the best score; the current drift's points stay under it.

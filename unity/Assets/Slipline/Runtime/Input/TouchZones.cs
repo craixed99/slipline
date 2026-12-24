@@ -7,8 +7,8 @@ using UnityEngine.InputSystem;
 namespace Slipline
 {
     /// <summary>
-    /// Screen areas owned by UI (pause button, handbrake button): a touch that starts in one of them
-    /// never steers. Also a small multi-touch reader shared by the steering slider and the handbrake.
+    /// Screen areas owned by UI (the pause button): a touch that starts in one of them never steers.
+    /// Also the small multi-touch reader the steering slider uses.
     /// </summary>
     public static class TouchZones
     {

@@ -314,9 +314,9 @@ namespace Slipline
             return new[]
             {
                 p.topSpeed,
-                p.engineForce / Mathf.Max(1f, p.mass),
-                p.grip * p.rearGripBias,
-                p.powerOversteer + p.maxDriftAngle,
+                p.thrust,
+                p.baseGrip + p.slideGrip,
+                p.turnRate / (p.baseGrip + p.slideGrip), // how readily it goes sideways
             };
         }
 
@@ -351,9 +351,9 @@ namespace Slipline
             });
 
             var help = UIKit.Label(settings,
-                "STEER  Put a thumb down on the lower screen and slide left or right.\n" +
-                "Drift through corners: points count up while you slide, times the multiplier, which climbs the longer " +
-                "you keep drifting. The longer you drive without drifting, the faster the car gets. " +
+                "STEER  Slide a thumb sideways on the lower screen: the further from the centre, the faster the car turns.\n" +
+                "BRAKE  There is none. A deep drift slows the car, so start sliding before a tight corner.\n" +
+                "SCORE  Points count up while you drift, times the multiplier, which climbs the longer you keep going. " +
                 "Leaving the road or hitting a pillar ends the run.",
                 11, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Italic);
             help.fontStyle = FontStyle.Normal;

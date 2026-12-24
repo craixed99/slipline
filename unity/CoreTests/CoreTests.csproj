@@ -12,5 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Slipline/Core/**/*.cs" />
+    <!-- thumb movements, speed and drift angle read off screen recordings of Drifto (docs/drifto-reference.md) -->
+    <EmbeddedResource Include="recordings/*.csv" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

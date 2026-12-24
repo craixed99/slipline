@@ -28,6 +28,9 @@ namespace Slipline.Core
     ///
     /// Difficulty rises with distance (tighter radii, shorter straights, more hairpins). With a
     /// finish distance, the road becomes a long straight run-out after the finish line.
+    ///
+    /// Corner sizes suit the car: in the Drifto recordings its handling was measured from, corners are
+    /// entered at about 100 km/h, slow the car to 65–80 km/h and have a radius of 27 m and up.
     /// </summary>
     /// <summary>Road character of a level.</summary>
     public enum CourseStyle
@@ -163,14 +166,14 @@ namespace Slipline.Core
                 }
                 else if (roll < 0.60f)
                 {
-                    float r = rng.Range(36f, 58f) - 10f * d;
+                    float r = rng.Range(38f, 58f) - 8f * d;
                     float ang = MathF.Min(room, rng.Range(60f, 110f) * Deg);
                     if (ang < 30f * Deg) continue;
                     Corner(list, ang, r, sign, r < 45f ? RoadFeature.Tight : RoadFeature.Gentle);
                 }
                 else if (roll < 0.82f)
                 {
-                    float r1 = rng.Range(36f, 60f) - 10f * d, r2 = rng.Range(36f, 60f) - 10f * d;
+                    float r1 = rng.Range(38f, 60f) - 8f * d, r2 = rng.Range(38f, 60f) - 8f * d;
                     float a1 = MathF.Min(room, rng.Range(45f, 85f) * Deg);
                     float a2 = rng.Range(45f, 85f) * Deg;
                     if (a1 < 25f * Deg) continue;
@@ -182,7 +185,7 @@ namespace Slipline.Core
                 {
                     // hairpins: never in the first 600 m, more likely later
                     if (s < 600f || rng.Next() > 0.35f + 0.5f * d) continue;
-                    float r = rng.Range(22f, 29f) - 3f * d;
+                    float r = rng.Range(28f, 35f) - 3f * d;
                     float ang = MathF.Min(room, rng.Range(130f, 170f) * Deg);
                     if (ang < 100f * Deg) continue;
                     Corner(list, ang, r, sign, RoadFeature.Hairpin);
@@ -209,7 +212,7 @@ namespace Slipline.Core
         }
 
         /// <summary>
-        /// City: mostly right-angle corners (radius 22–40 m, tighter later), some lane-change chicanes and
+        /// City: mostly right-angle corners (radius 27–42 m, tighter later), some lane-change chicanes and
         /// gentle bends, and block-length straights between them.
         /// </summary>
         bool CityPiece(List<CurvePiece> list, float d, float sign, float room, out float straight)
@@ -218,15 +221,15 @@ namespace Slipline.Core
             float roll = rng.Next();
             if (roll < 0.58f)
             {
-                float r = rng.Range(26f, 40f) - 5f * d;
+                float r = rng.Range(31f, 42f) - 4f * d;
                 float ang = MathF.Min(room, rng.Range(82f, 96f) * Deg);
                 if (ang < 70f * Deg) return false;
-                Corner(list, ang, r, sign, r < 32f ? RoadFeature.Tight : RoadFeature.Gentle);
+                Corner(list, ang, r, sign, r < 35f ? RoadFeature.Tight : RoadFeature.Gentle);
             }
             else if (roll < 0.82f)
             {
                 // lane change: a short S
-                float r = rng.Range(34f, 50f), a = rng.Range(24f, 38f) * Deg;
+                float r = rng.Range(38f, 54f), a = rng.Range(24f, 38f) * Deg;
                 if (room < a) return false;
                 Corner(list, a, r, sign, RoadFeature.SBend);
                 list.Add(new CurvePiece(rng.Range(3f, 8f), 0f, 0f, half, (byte)RoadFeature.SBend));
@@ -243,7 +246,7 @@ namespace Slipline.Core
         }
 
         /// <summary>
-        /// Car park: right-angle turns round the end of a row (radius 13–19 m, tighter later), U-turns into the
+        /// Car park: right-angle turns round the end of a row (radius 21–27 m, tighter later), U-turns into the
         /// next aisle, quick chicanes; short aisles between them.
         /// </summary>
         bool CarParkPiece(List<CurvePiece> list, float s, float d, float sign, float room, out float straight)
@@ -252,14 +255,14 @@ namespace Slipline.Core
             float roll = rng.Next();
             if (roll < 0.55f)
             {
-                float r = rng.Range(18f, 23f) - 3f * d;
+                float r = rng.Range(24f, 28f) - 3f * d;
                 float ang = MathF.Min(room, rng.Range(84f, 96f) * Deg);
                 if (ang < 70f * Deg) return false;
                 Corner(list, ang, r, sign, RoadFeature.Tight);
             }
             else if (roll < 0.78f)
             {
-                float r = rng.Range(22f, 30f), a = rng.Range(28f, 42f) * Deg;
+                float r = rng.Range(28f, 36f), a = rng.Range(28f, 42f) * Deg;
                 if (room < a) return false;
                 Corner(list, a, r, sign, RoadFeature.SBend);
                 list.Add(new CurvePiece(rng.Range(2f, 6f), 0f, 0f, half, (byte)RoadFeature.SBend));
@@ -268,7 +271,7 @@ namespace Slipline.Core
             else
             {
                 if (s < 150f) return false;
-                float r = rng.Range(16f, 18f);
+                float r = rng.Range(21f, 24f);
                 float ang = MathF.Min(room, rng.Range(160f, 178f) * Deg);
                 if (ang < 120f * Deg) return false;
                 Corner(list, ang, r, sign, RoadFeature.Hairpin);
@@ -287,14 +290,14 @@ namespace Slipline.Core
             if (roll < 0.45f)
             {
                 if (s < 200f || rng.Next() > 0.8f + 0.2f * d) return false;
-                float r = rng.Range(22f, 28f) - 2f * d;
+                float r = rng.Range(28f, 34f) - 2f * d;
                 float ang = MathF.Min(room, rng.Range(140f, 175f) * Deg);
                 if (ang < 110f * Deg) return false;
                 Corner(list, ang, r, sign, RoadFeature.Hairpin);
             }
             else if (roll < 0.72f)
             {
-                float r1 = rng.Range(30f, 48f) - 6f * d, r2 = rng.Range(30f, 48f) - 6f * d;
+                float r1 = rng.Range(36f, 50f) - 5f * d, r2 = rng.Range(36f, 50f) - 5f * d;
                 float a1 = MathF.Min(room, rng.Range(50f, 90f) * Deg), a2 = rng.Range(50f, 90f) * Deg;
                 if (a1 < 30f * Deg) return false;
                 Corner(list, a1, r1, sign, RoadFeature.SBend);
@@ -303,10 +306,10 @@ namespace Slipline.Core
             }
             else if (roll < 0.93f)
             {
-                float r = rng.Range(32f, 50f) - 8f * d;
+                float r = rng.Range(37f, 52f) - 7f * d;
                 float ang = MathF.Min(room, rng.Range(60f, 110f) * Deg);
                 if (ang < 35f * Deg) return false;
-                Corner(list, ang, r, sign, r < 40f ? RoadFeature.Tight : RoadFeature.Gentle);
+                Corner(list, ang, r, sign, r < 42f ? RoadFeature.Tight : RoadFeature.Gentle);
             }
             else
             {

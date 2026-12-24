@@ -4,8 +4,11 @@ using System.Linq;
 using Slipline.Core;
 
 /// <summary>
-/// Physics and track checks for the engine-free Unity core. Run: dotnet run -c Release
+/// Physics, track, rules and sound checks for the engine-free Unity core. Run: dotnet run -c Release
 /// Prints measurements, then PASS/FAIL per check; exits 1 if any check fails.
+///
+/// Options: --set:field=value tries a handling value (any VehicleParams field), --trace prints the replay
+/// next to the recording, --wav file renders a listening preview.
 /// </summary>
 static class Program
 {
@@ -24,40 +27,20 @@ static class Program
     static int Main(string[] args)
     {
         var p = new VehicleParams().WithGameTune();
-        if (args.Contains("--drift-study")) { DriftStudy(); return 0; }
-        if (args.Contains("--drifto-compare"))
+        foreach (var kv in args.Where(a => a.StartsWith("--set:")))
         {
-            int k = Array.IndexOf(args, "--power");
-            if (k >= 0) { p.engineForce *= float.Parse(args[k + 1]); p.topSpeed *= float.Parse(args[k + 2]); }
-            foreach (var kv in args.Where(a => a.StartsWith("--set:")))
-            {
-                var parts = kv.Substring(6).Split('=');
-                var fi = typeof(VehicleParams).GetField(parts[0]);
-                fi.SetValue(p, float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
-            }
-            int kc = Array.IndexOf(args, "--carve");
-            if (kc >= 0) p.driftCarve = float.Parse(args[kc + 1]);
-            DriftoCompare(p); return 0;
+            var parts = kv.Substring(6).Split('=');
+            typeof(VehicleParams).GetField(parts[0]).SetValue(p, float.Parse(parts[1]));
         }
+        Replays(p, args.Contains("--trace"));
         Accel(p);
-        DriftLine(p);
-        DriftStart(p);
-        StepSteer(p, "release", 1.0f);
-        StepSteer(p, "hold", 1.0f);
-        StepSteer(p, "counter", 1.0f);
-        PartialSteer(p);
-        {
-            // a balanced drift holds its speed; a full-lock slide still slows the car for hairpins
-            string Num(string t) => t.Split(' ')[2];
-            var bal = HeldSlide(p, 7f, 0.6f); var full = HeldSlide(p, 7f, 1f);
-            float b0 = float.Parse(bal.Split(' ')[0]), b1 = float.Parse(Num(bal)), f0 = float.Parse(full.Split(' ')[0]), f1 = float.Parse(Num(full));
-            Check("balanced drift keeps its speed", b1 >= b0 * 0.85f, "60% steer held 3.5 s: " + bal);
-            Check("full-lock drift still slows the car", f1 <= f0 * 0.85f, // Drifto: about -3.5 km/h per second in a long drift
-                 "full lock held 3.5 s: " + full);
-        }
+        Steering(p);
+        HeldSlider(p);
+        Release(p);
+        FullSlider(p);
+        Garage();
         CourseGeometry();
         FrameRateIndependence(p);
-        Bots(p, args.Contains("--long") ? 300f : 180f);
         ProceduralGeometry();
         ScorerRules();
         Runs(p);
@@ -70,71 +53,160 @@ static class Program
     }
 
     // ---------------------------------------------------------------------------------------
+    // Handling, against the Drifto recordings (docs/drifto-reference.md, "Measured handling")
+
+    /// <summary>One line per 1/30 s: time, slider (-1..1, + = turns left), speed (km/h), then drift angle or ramp flag.</summary>
+    static float[][] Recording(string name)
+    {
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream(name);
+        using var reader = new System.IO.StreamReader(stream);
+        reader.ReadLine(); // column names
+        var rows = new List<float[]>();
+        for (string line; (line = reader.ReadLine()) != null;) rows.Add(line.Split(',').Select(float.Parse).ToArray());
+        return rows.ToArray();
+    }
+
+    /// <summary>
+    /// The player's thumb movements, read off two screen recordings of Drifto, drive our car with no other
+    /// input or correction. Its speed and drift angle must stay with the recorded ones to the end.
+    /// </summary>
+    static void Replays(VehicleParams p, bool trace)
+    {
+        // 17 s with the drift angle readable all the way
+        var rec = Recording("drifto-angle-run.csv");
+        var car = new DriftVehicleSim(p);
+        car.Reset(0, 0, MathF.PI / 2, rec[0][2] / 3.6f);
+        double v2 = 0, a2 = 0; float worst = 0;
+        for (int i = 0; i < rec.Length; i++)
+        {
+            float dv = car.speed * 3.6f - rec[i][2], da = Deg(car.slipAngle) - rec[i][3];
+            v2 += dv * dv; a2 += da * da; worst = MathF.Max(worst, MathF.Abs(da));
+            if (trace && i % 8 == 0) Console.WriteLine($"  {rec[i][0],5:F2} s  slider {rec[i][1],5:F2}  speed {car.speed * 3.6f,5:F1} ({rec[i][2],5:F1})  drift {Deg(car.slipAngle),5:F1} ({rec[i][3],5:F1})");
+            for (int k = 0; k < 4 && i + 1 < rec.Length; k++)
+                car.Step(VehicleInput.Auto(rec[i][1] + (rec[i + 1][1] - rec[i][1]) * (k + 0.5f) / 4f), Dt);
+        }
+        double va = Math.Sqrt(v2 / rec.Length), aa = Math.Sqrt(a2 / rec.Length);
+        Check("replay of a 17 s Drifto run: drift angle", aa < 1 && worst < 3f, $"off by {aa:F2}° (rms), {worst:F1}° at worst");
+        Check("replay of a 17 s Drifto run: speed", va < 1, $"off by {va:F1} km/h (rms)");
+
+        // 41 s with only the speed readable all the way; it includes a spiral ramp, whose slope (fitted) is added here
+        rec = Recording("drifto-long-run.csv");
+        car = new DriftVehicleSim(p);
+        car.Reset(0, 0, MathF.PI / 2, rec[0][2] / 3.6f);
+        const float Ramp = 1.5f; // m/s² lost to climbing
+        v2 = 0;
+        for (int i = 0; i < rec.Length; i++)
+        {
+            float dv = car.speed * 3.6f - rec[i][2]; v2 += dv * dv;
+            for (int k = 0; k < 4 && i + 1 < rec.Length; k++)
+            {
+                if (rec[i][3] > 0.5f) { float f = 1f - Ramp * Dt / MathF.Max(1f, car.speed); car.vx *= f; car.vy *= f; }
+                car.Step(VehicleInput.Auto(rec[i][1] + (rec[i + 1][1] - rec[i][1]) * (k + 0.5f) / 4f), Dt);
+            }
+        }
+        va = Math.Sqrt(v2 / rec.Length);
+        Check("replay of a 41 s Drifto run: speed", va < 2.5, $"off by {va:F1} km/h (rms)");
+    }
+
     static void Accel(VehicleParams p)
     {
         var c = new DriftVehicleSim(p);
         c.Reset(0, 0, MathF.PI / 2, 0);
-        float t = 0, t90 = -1, v6 = 0;
-        while (t < 40) { c.Step(VehicleInput.Auto(0), Dt); t += Dt; if (t90 < 0 && c.speed > 25f) t90 = t; if (v6 == 0 && t >= 6f) v6 = c.speed * 3.6f; }
-        Console.WriteLine($"accel: 0-90 km/h {t90:F2} s, top {c.speed * 3.6f:F1} km/h");
-        Check("acceleration", t90 > 3f && t90 < 9f, $"0-90 km/h in {t90:F2} s (expect 3-9)");
-        Check("speed after 6 s from rest", v6 > 92f && v6 < 108f, $"{v6:F0} km/h (expect 92-108, Drifto ~100)");
-        Check("speed keeps building without drifting", c.speed * 3.6f > 130f && c.speed * 3.6f < 156f, $"{c.speed * 3.6f:F0} km/h after 40 s (expect 130-156)");
+        float t = 0, t100 = -1, v6 = 0;
+        while (t < 40) { c.Step(VehicleInput.Auto(0), Dt); t += Dt; if (t100 < 0 && c.speed > 100f / 3.6f) t100 = t; if (v6 == 0 && t >= 6f) v6 = c.speed * 3.6f; }
+        Check("acceleration", t100 > 3.5f && t100 < 5f, $"0-100 km/h in {t100:F1} s (Drifto: 4 s from 20 km/h)");
+        Check("speed keeps building without drifting", v6 < 116f && c.speed * 3.6f > 135f && c.speed * 3.6f < 155f, $"{v6:F0} km/h after 6 s, {c.speed * 3.6f:F0} km/h after 40 s");
     }
 
-    /// <summary>Full steer at 80 km/h for holdS seconds, then release / keep holding / counter-steer.</summary>
-    static void StepSteer(VehicleParams p, string after, float holdS)
+    /// <summary>The slider sets the turn rate: in proportion, whatever the speed and the drift angle.</summary>
+    static void Steering(VehicleParams p)
     {
-        var c = new DriftVehicleSim(p);
-        c.Reset(0, 0, MathF.PI / 2, 22f);
-        float t = 0, peak = 0, recover = -1, dir0 = MathF.Atan2(c.vy, c.vx), minSigned = 0;
-        bool spin = false;
-        var trace = new List<string>();
-        while (t < 5f)
-        {
-            float steer = t < holdS ? 1f : after == "hold" ? 1f : after == "counter" ? (t < holdS + 0.4f ? -1f : 0f) : 0f;
-            c.Step(VehicleInput.Auto(steer), Dt); t += Dt;
-            peak = MathF.Max(peak, c.DriftDeg);
-            minSigned = MathF.Min(minSigned, Deg(c.slipAngle));
-            if (c.DriftDeg > 110) spin = true;
-            if (t > holdS && recover < 0 && c.DriftDeg < 5 && after != "hold") recover = t - holdS;
-            if (Math.Abs(t * 4 - Math.Round(t * 4)) < Dt * 2 && trace.Count < 20) trace.Add($"{t:F2}:{Deg(c.slipAngle):F0}°/{c.speed * 3.6f:F0}");
-        }
-        float turned = Deg(SteerBot.Wrap(MathF.Atan2(c.vy, c.vx) - dir0));
-        Console.WriteLine($"step-steer {after}: peak {peak:F1}°, recover {recover:F2} s, end {c.speed * 3.6f:F0} km/h, turned {turned:F0}°\n   {string.Join(" ", trace)}");
-        Check($"step steer + {after}: no spin", !spin, $"peak drift {peak:F1}°");
-        if (after == "release")
-        {
-            Check("step steer + release: rear steps out", peak > 15f, $"peak {peak:F1}° (expect > 15)");
-            Check("step steer + release: recovers", recover > 0 && recover < 2.5f, $"back under 5° after {recover:F2} s (expect < 2.5)");
-        }
-        if (after == "hold") Check("held steer: slide stays bounded", peak < 65f, $"peak {peak:F1}° (expect < 65)");
-        if (after == "counter") Check("counter-steer: recovers faster than releasing", recover > 0 && recover < 1.2f, $"slide gone after {recover:F2} s");
-    }
-
-    /// <summary>Analog check: more slider = more drift angle (monotonic response).</summary>
-    static void PartialSteer(VehicleParams p)
-    {
-        var peaks = new List<float>();
-        var speeds = new List<float>();
-        foreach (float amount in new[] { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f })
+        float Rate(float slider, float kmh, float seconds)
         {
             var c = new DriftVehicleSim(p);
-            c.Reset(0, 0, MathF.PI / 2, 22f);
-            float t = 0, sum = 0, n = 0;
-            while (t < 3f) { c.Step(VehicleInput.Auto(amount), Dt); t += Dt; if (t > 1.5f) { sum += c.DriftDeg; n++; } }
-            peaks.Add(sum / n);
-            speeds.Add(c.speed * 3.6f);
+            c.Reset(0, 0, MathF.PI / 2, kmh / 3.6f);
+            for (float t = 0; t < seconds; t += Dt) c.Step(VehicleInput.Auto(slider), Dt);
+            return Deg(c.r);
         }
-        Console.WriteLine($"analog steer 20..100%: settled drift {string.Join(" / ", peaks.Select(v => v.ToString("F1") + "°"))}\n   speed after 3 s from 80 km/h: {string.Join(" / ", speeds.Select(v => v.ToString("F0")))} km/h");
-        bool mono = true;
-        for (int i = 1; i < peaks.Count; i++) if (peaks[i] + 0.5f < peaks[i - 1]) mono = false;
-        // a slider must give a usable range of angles, not an on/off switch
-        int distinct = 0;
-        for (int i = 1; i < peaks.Count; i++) if (peaks[i] - peaks[i - 1] > 1.5f) distinct++;
-        float mid = peaks[4]; // 60%
-        Check("analog steering is progressive", mono && distinct >= 4 && mid > 12f && mid < peaks[8] - 8f,
-            $"{string.Join(" ", peaks.Select(v => v.ToString("F0")))}° for 20..100% ({distinct} rising steps; 60% gives {mid:F0}°)");
+        float full = Deg(p.turnRate);
+        var rates = new[] { Rate(0.1f, 60, 0.3f), Rate(0.4f, 60, 0.3f), Rate(0.4f, 100, 0.3f), Rate(0.4f, 100, 0.8f), Rate(-0.4f, 100, 0.3f) };
+        bool ok = Near(rates[0], 0.1f * full) && Near(rates[1], 0.4f * full) && Near(rates[2], 0.4f * full) && Near(rates[3], 0.4f * full) && Near(rates[4], -0.4f * full);
+        Check("steering is direct and proportional", ok, $"{rates[0]:F0}°/s at 10%, {rates[1]:F0}°/s at 40% ({rates[2]:F0} at 100 km/h, {rates[3]:F0} deep in the drift), {full:F0}°/s at full");
+    }
+
+    static bool Near(float a, float b) => MathF.Abs(a - b) <= 0.01f * MathF.Abs(b) + 0.05f;
+
+    /// <summary>Holding the slider: every amount has its own drift angle, reached without a jolt.</summary>
+    static void HeldSlider(VehicleParams p)
+    {
+        var angles = new List<float>(); var log = new List<string>(); bool smooth = true;
+        foreach (float amount in new[] { 0.05f, 0.1f, 0.15f, 0.2f, 0.25f, 0.3f, 0.35f, 0.4f })
+        {
+            var c = new DriftVehicleSim(p);
+            c.Reset(0, 0, MathF.PI / 2, 85f / 3.6f);
+            float peak = 0, last = 0, lastRate = 0, travel0 = 0, speed = 0; int n = 0;
+            for (int i = 0; i < (int)(2.5f / Dt); i++)
+            {
+                c.Step(VehicleInput.Auto(amount), Dt);
+                float rate = (c.DriftDeg - last) / Dt; last = c.DriftDeg;
+                // the drift angle grows at most as fast as the car turns, and never in a jump
+                if (rate > amount * Deg(p.turnRate) + 1f || (i > 6 && MathF.Abs(rate - lastRate) > 12f)) smooth = false;
+                lastRate = rate; peak = MathF.Max(peak, c.DriftDeg);
+                if (i == (int)(1.5f / Dt)) travel0 = MathF.Atan2(c.vy, c.vx);
+                if (i >= (int)(1.5f / Dt)) { speed += c.speed; n++; }
+            }
+            float turned = MathF.Abs(SteerBot.Wrap(MathF.Atan2(c.vy, c.vx) - travel0));
+            angles.Add(c.DriftDeg);
+            log.Add($"{amount * 100:F0}%: {c.DriftDeg:F0}°, {speed / n * 3.6f:F0} km/h, radius {speed / n / MathF.Max(1e-3f, turned):F0} m");
+        }
+        Console.WriteLine("slider held for 2.5 s from 85 km/h: " + string.Join(" | ", log));
+        bool rising = Enumerable.Range(1, angles.Count - 1).All(i => angles[i] > angles[i - 1] + 1f);
+        Check("gentle steering grips", angles[0] < 1f, $"{angles[0]:F1}° at 5% slider");
+        Check("more slider, more drift, without jumps", rising && smooth && angles[7] > 40f, string.Join(" ", angles.Select(a => $"{a:F0}°")) + " for 5..40%");
+    }
+
+    /// <summary>
+    /// Letting go in a drift: the car slides on for a good second or two while it straightens itself (that is
+    /// what the measured law gives; the recordings have no complete release), and counter-steering is faster.
+    /// </summary>
+    static void Release(VehicleParams p)
+    {
+        float Recover(float after, out float peak)
+        {
+            var c = new DriftVehicleSim(p);
+            c.Reset(0, 0, MathF.PI / 2, 95f / 3.6f);
+            peak = 0;
+            while (c.DriftDeg < 40f) { c.Step(VehicleInput.Auto(0.45f), Dt); peak = MathF.Max(peak, c.DriftDeg); }
+            for (float t = Dt; t < 5f; t += Dt) { c.Step(VehicleInput.Auto(c.slipAngle < -0.02f ? after : 0f), Dt); if (c.DriftDeg < 3f) return t; }
+            return 99f;
+        }
+        float free = Recover(0f, out _), counter = Recover(-0.3f, out _);
+        Check("letting go straightens the car smoothly", free > 1.2f && free < 2.6f, $"40° drift gone after {free:F2} s");
+        Check("counter-steering straightens it faster", counter < free * 0.75f, $"{counter:F2} s");
+    }
+
+    /// <summary>Full slider held: a deep slide that brakes hard, but never a spin.</summary>
+    static void FullSlider(VehicleParams p)
+    {
+        foreach (float kmh in new[] { 40f, 100f, 140f })
+        {
+            var c = new DriftVehicleSim(p);
+            c.Reset(0, 0, MathF.PI / 2, kmh / 3.6f);
+            float peak = 0, lowest = 999;
+            for (float t = 0; t < 6f; t += Dt) { c.Step(VehicleInput.Auto(1f), Dt); peak = MathF.Max(peak, c.DriftDeg); lowest = MathF.Min(lowest, c.speed * 3.6f); }
+            Check($"full slider held from {kmh:F0} km/h: no spin", peak < Deg(p.spinLimit) + 0.5f && lowest > 15f, $"deepest {peak:F0}°, slows to {lowest:F0} km/h");
+        }
+    }
+
+    /// <summary>Catalogue values that differ from the reference car change the handling the way they should.</summary>
+    static void Garage()
+    {
+        var a = new VehicleParams().WithGameTune();
+        var light = new VehicleParams { mass = 1250f, inertia = 1164f, engineForce = 7837.5f, topSpeed = 30f, rearGripBias = 0.8f, maxSteer = 0.6f }.WithGameTune();
+        Check("the reference car has the measured handling", Near(a.thrust, 9f) && Near(a.topSpeed, 29.9f) && Near(a.baseGrip, 4.3f) && Near(a.slideGrip, 17.3f) && Near(a.turnRate, 2.49f) && Near(a.scrub, 22.5f),
+            $"pull {a.thrust:F1}, top {a.topSpeed * 3.6f:F0} km/h, grip {a.baseGrip:F1} + {a.slideGrip:F1}, turn {Deg(a.turnRate):F0}°/s, scrub {a.scrub:F1}");
+        Check("a light coupe turns quicker and grips less", light.turnRate > a.turnRate * 1.05f && light.turnRate < a.turnRate * 1.25f && light.slideGrip < a.slideGrip && light.topSpeed < a.topSpeed,
+            $"turn {Deg(light.turnRate):F0}°/s, grip {light.slideGrip:F1}, top {light.topSpeed * 3.6f:F0} km/h");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -181,7 +253,7 @@ static class Program
             var car = new DriftVehicleSim(p);
             var session = new DriveSession(car, track);
             session.Respawn(5, 10);
-            var bot = new SteerBot(analog: true);
+            var bot = new SteerBot();
             int steps = 0;
             while (steps < 120 * 20)
             {
@@ -194,126 +266,6 @@ static class Program
         float worst = results.Max(r => MathF.Sqrt((r.x - r0.x) * (r.x - r0.x) + (r.y - r0.y) * (r.y - r0.y)));
         Console.WriteLine($"frame-rate independence: final positions differ by at most {worst:E2} m across {string.Join(", ", results.Select(r => r.name))}");
         Check("physics independent of frame rate", worst < 1e-3f, $"max position difference {worst:E2} m after 20 s");
-    }
-
-    // ---------------------------------------------------------------------------------------
-    static void Bots(VehicleParams p, float seconds)
-    {
-        foreach (var (name, make) in new (string, Func<SteerBot>)[] {
-            ("slider bot", () => new SteerBot(analog: true)),
-            ("slider bot, aggressive", () => SteerBot.Aggressive(analog: true)),
-            ("full-lock bot", () => new SteerBot(analog: false)),
-            ("full-lock bot, aggressive", () => SteerBot.Aggressive(analog: false)) })
-        {
-            var r = BotRun(p, make(), seconds);
-            Console.WriteLine($"{name}: {r.summary}\n   {r.perFeature}");
-            if (name == "slider bot")
-            {
-                // Known issue (see BUGS.md): the analog test bot cannot yet scrub enough speed for
-                // the R24 hairpin from ~100 km/h. Reported, not failed, until a human playtest says
-                // whether the car or the bot is at fault.
-                report.Add((r.offRoadAt < 0 ? "PASS" : "KNOWN") + $"  slider bot completes the course: " + (r.offRoadAt < 0 ? $"{seconds:F0} s, {r.dist:F0} m" : $"left the road at {r.offRoadAt:F0} m ({r.where})"));
-                Check("slider bot drifts", r.driftPct >= 3, $"{r.driftPct:F0}% of time above 13° (expect >= 3%: the bots drift only to shed speed, and the tighter drift line needs less of it)");
-            }
-            if (name.StartsWith("full-lock") && !name.Contains("aggressive"))
-                // the 7.4 m road (Drifto width) and the speed that builds on straights punish a bang-bang driver
-                Check("full-lock bot gets past 400 m", r.offRoadAt < 0 || r.offRoadAt > 400f, r.offRoadAt < 0 ? $"{r.dist:F0} m" : $"left the road at {r.offRoadAt:F0} m ({r.where})");
-        }
-    }
-
-    /// <summary>Numbers to put next to the Drifto recording: speed from 40 km/h on a straight, and a held drift.</summary>
-    static void DriftoCompare(VehicleParams p)
-    {
-        var car = new DriftVehicleSim(p);
-        car.Reset(0, 0, MathF.PI / 2f, 40f / 3.6f);
-        var line = "straight from 40 km/h:";
-        for (int i = 0; i <= (int)(12f / Dt); i++)
-        {
-            if (i % (int)(0.5f / Dt) == 0) line += $" {i * Dt:F1}s={car.speed * 3.6f:F0}";
-            car.Step(VehicleInput.Auto(0f), Dt);
-        }
-        Console.WriteLine(line);
-        Console.WriteLine($"top speed param {p.topSpeed * 3.6f:F0} km/h");
-        // drift initiation: from 80 km/h, how much steering starts a drift (13°) within 2 s, and how fast
-        var initLine = "initiation from 80 km/h:";
-        foreach (float steer in new[] { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 1f })
-        {
-            var c = new DriftVehicleSim(p);
-            c.Reset(0, 0, MathF.PI / 2f, 80f / 3.6f);
-            float tDrift = -1f, maxDeg = 0f;
-            for (int i = 0; i <= (int)(2f / Dt); i++)
-            {
-                c.Step(VehicleInput.Auto(steer), Dt);
-                maxDeg = MathF.Max(maxDeg, c.DriftDeg);
-                if (tDrift < 0f && c.DriftDeg > 13f) tDrift = i * Dt;
-            }
-            initLine += $" {steer:F1}:{(tDrift < 0 ? "grip" : tDrift.ToString("F2") + "s")}/{maxDeg:F0}deg";
-        }
-        Console.WriteLine(initLine);
-        foreach (float steer in new[] { 0.5f, 0.75f, 1f })
-        {
-            // line through a held drift: how fast the direction of travel turns (radius = speed / rate)
-            var g = new DriftVehicleSim(p);
-            g.Reset(0, 0, MathF.PI / 2f, 82f / 3.6f);
-            float h0 = 0, h1 = 0, sp = 0, dg = 0; int n = 0;
-            for (int i = 0; i <= (int)(3f / Dt); i++)
-            {
-                g.Step(VehicleInput.Auto(steer), Dt);
-                float vh = MathF.Atan2(g.vy, g.vx);
-                if (i == (int)(1f / Dt)) h0 = vh;
-                if (i == (int)(3f / Dt)) h1 = vh;
-                if (i >= (int)(1f / Dt)) { sp += g.speed; dg += g.DriftDeg; n++; }
-            }
-            float dh = h1 - h0; while (dh > MathF.PI) dh -= 2 * MathF.PI; while (dh < -MathF.PI) dh += 2 * MathF.PI;
-            float rate = MathF.Abs(dh) / 2f;
-            Console.WriteLine($"line steer {steer:F2}: travel turns {rate * 57.3f:F0} deg/s, radius {sp / n / MathF.Max(1e-3f, rate):F0} m, speed {sp / n * 3.6f:F0} km/h, drift {dg / n:F0} deg");
-            var c = new DriftVehicleSim(p);
-            c.Reset(0, 0, MathF.PI / 2f, 82f / 3.6f);
-            var l = $"held steer {steer:F2} from 82 km/h:";
-            for (int i = 0; i <= (int)(3f / Dt); i++)
-            {
-                if (i % (int)(0.25f / Dt) == 0) l += $" {i * Dt:F2}s {c.speed * 3.6f:F0}km/h {c.DriftDeg:F0}deg |";
-                c.Step(VehicleInput.Auto(steer), Dt);
-            }
-            Console.WriteLine(l);
-        }
-    }
-
-    static (string summary, string perFeature, float offRoadAt, float dist, float driftPct, string where) BotRun(VehicleParams p, SteerBot bot, float seconds)
-    {
-        var track = TestCourse.Create();
-        var car = new DriftVehicleSim(p);
-        var ses = new DriveSession(car, track);
-        ses.Respawn(5, 8);
-        float driftT = 0, angSum = 0, maxDrift = 0, speedSum = 0, grassT = 0, offAt = -1, s0 = ses.q.s;
-        int spins = 0; bool spinning = false; string where = "";
-        var featTime = new Dictionary<RoadFeature, (float t, float drift, float ang)>();
-        int steps = (int)(seconds / Dt);
-        for (int i = 0; i < steps; i++)
-        {
-            float steer = bot.Update(car, track, ses.q.s, Dt);
-            var inp = VehicleInput.Auto(steer); inp.handbrake = bot.handbrake;
-            ses.StepOnce(inp);
-            float d = car.DriftDeg;
-            var f = (RoadFeature)ses.q.feature;
-            featTime.TryGetValue(f, out var ft);
-            ft.t += Dt; if (d > 13) { ft.drift += Dt; ft.ang += d * Dt; }
-            featTime[f] = ft;
-            speedSum += car.speed * Dt;
-            if (ses.onGrass) grassT += Dt;
-            if (d > 13) { driftT += Dt; angSum += d * Dt; }
-            maxDrift = MathF.Max(maxDrift, d);
-            if (d > 100 && !spinning) { spins++; spinning = true; }
-            if (d < 60) spinning = false;
-            if (Environment.GetEnvironmentVariable("TRACE") == "1" && !bot.analog && ses.q.s > 930 && ses.q.s < 1110 && i % 12 == 0)
-                Console.WriteLine($"  s {ses.q.s:F0} {f} k {ses.q.k:F3} v {car.speed * 3.6f:F0} hb {bot.handbrake:F0} steer {steer:F2} in {car.steerInput:F2} wheel {Deg(car.steerAngle):F0} slip {Deg(car.slipAngle):F0} lim {Deg(car.driftLimit):F0} lat {ses.q.lateral:F1}");
-            if (ses.offRoad) { offAt = ses.q.s - s0; where = f.ToString(); break; }
-        }
-        float T = ses.time;
-        float dist = ses.q.s - s0;
-        string summary = $"{T:F0} s, {dist:F0} m, avg {speedSum / T * 3.6f:F0} km/h, drifting {driftT / T * 100:F0}% (avg {(driftT > 0 ? angSum / driftT : 0):F1}°, max {maxDrift:F0}°), grass {grassT:F1} s, spins {spins}" + (offAt >= 0 ? $", OFF ROAD at {offAt:F0} m in {where}" : "");
-        string per = string.Join(", ", featTime.OrderBy(k => k.Key).Select(k => $"{k.Key} {(k.Value.drift / MathF.Max(k.Value.t, 1e-3f) * 100):F0}%@{(k.Value.drift > 0 ? k.Value.ang / k.Value.drift : 0):F0}°"));
-        return (summary, per, offAt, dist, driftT / T * 100, where);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -366,39 +318,6 @@ static class Program
         Check("sprint course runs straight after the finish", runout, "curvature 0 from 3000 m");
     }
 
-    static void DriftLine(VehicleParams p)
-    {
-        // a held ¾-steer drift from 82 km/h must hold a line tight enough for the courses' corners (25 m) at speed
-        var g = new DriftVehicleSim(p);
-        g.Reset(0, 0, MathF.PI / 2f, 82f / 3.6f);
-        float h0 = 0, h1 = 0, sp = 0, dg = 0; int n = 0;
-        for (int i = 0; i <= (int)(3f / Dt); i++)
-        {
-            g.Step(VehicleInput.Auto(0.75f), Dt);
-            float vh = MathF.Atan2(g.vy, g.vx);
-            if (i == (int)(1f / Dt)) h0 = vh;
-            if (i == (int)(3f / Dt)) h1 = vh;
-            if (i >= (int)(1f / Dt)) { sp += g.speed; dg += g.DriftDeg; n++; }
-        }
-        float dh = MathF.Abs(SteerBot.Wrap(h1 - h0)) / 2f;
-        float radius = sp / n / MathF.Max(1e-3f, dh);
-        Check("a held drift carves a tight line", radius < 26f && dg / n > 20f && sp / n * 3.6f > 65f, $"radius {radius:F0} m at {sp / n * 3.6f:F0} km/h, drift {dg / n:F0} deg");
-    }
-
-    static void DriftStart(VehicleParams p)
-    {
-        // gentle steering grips; a drift needs at least half steering and builds over most of a second
-        float At(float steer)
-        {
-            var c = new DriftVehicleSim(p);
-            c.Reset(0, 0, MathF.PI / 2f, 80f / 3.6f);
-            for (int i = 0; i <= (int)(2f / Dt); i++) { c.Step(VehicleInput.Auto(steer), Dt); if (c.DriftDeg > 13f) return i * Dt; }
-            return -1f;
-        }
-        float t4 = At(0.4f), t7 = At(0.7f);
-        Check("drift starts only with firm steering", t4 < 0f && t7 > 0.6f, $"40% steer: {(t4 < 0 ? "grips" : "drifts after " + t4.ToString("F2") + " s")}, 70% steer: drifts after {t7:F2} s");
-    }
-
     static void ScorerRules()
     {
         var sc = new DriftScorer();
@@ -421,99 +340,39 @@ static class Program
 
     static void Runs(VehicleParams p)
     {
-        // endless: a bot plays for up to 4 minutes
+        // endless and start to finish on every level, with a driver who reacts 0.1 s late: the roads must suit the car
+        var jobs = new List<Func<string[]>>();
+        foreach (var style in new[] { CourseStyle.Country, CourseStyle.City, CourseStyle.Downhill, CourseStyle.CarPark })
         {
-            var track = ProceduralCourse.Endless(42);
-            var car = new DriftVehicleSim(p);
-            var ses = new DriveSession(car, track);
-            ses.Respawn(5f, 0f);
-            var run = new DriftRun(GameMode.Endless, ses, 5f, 0f);
-            var bot = SteerBot.Aggressive(analog: true); // a driver who drifts on purpose
-            int steps = (int)(240f / Dt);
-            for (int i = 0; i < steps && !run.Over; i++)
-            {
-                float steer = run.Controllable ? bot.Update(car, track, ses.q.s, Dt) : 0f;
-                ses.StepOnce(run.Controllable ? VehicleInput.Auto(steer) : default);
-                run.Step(Dt);
-            }
-            Console.WriteLine($"endless run (bot): {run.time:F0} s, {run.Distance:F0} m, score {run.scorer.total}, drifts {run.scorer.driftCount}, best x{run.scorer.bestMult}, {(run.Over ? "ended: " + run.endReason : "still going")}");
-            Check("endless run scores points", run.scorer.total > 20, $"{run.scorer.total} points in {run.Distance:F0} m");
+            jobs.Add(() => EndlessRun(p, style, 42));
+            jobs.Add(() => EndlessRun(p, style, 7));
+            jobs.Add(() => SprintRun(p, style));
         }
-        // sprint: the bot must reach the finish line, with resets if needed
+        var results = new string[jobs.Count][];
+        System.Threading.Tasks.Parallel.For(0, jobs.Count, i => results[i] = jobs[i]());
+        foreach (var r in results) Check(r[0], r[1] == "ok", r[2]);
+
+        // level geometry: downhill only goes down, the others are flat, and the pillars keep out of the lane
+        foreach (var style in new[] { CourseStyle.Country, CourseStyle.City, CourseStyle.Downhill, CourseStyle.CarPark })
         {
-            var track = ProceduralCourse.Sprint(7, 2500f);
-            var car = new DriftVehicleSim(p);
-            var ses = new DriveSession(car, track);
-            ses.Respawn(5f, 0f);
-            var run = new DriftRun(GameMode.Sprint, ses, 5f, 2505f);
-            var bot = new SteerBot(analog: false);
-            int steps = (int)(400f / Dt);
-            for (int i = 0; i < steps && !run.Over; i++)
-            {
-                float steer = run.Controllable ? bot.Update(car, track, ses.q.s, Dt) : 0f;
-                ses.StepOnce(run.Controllable ? VehicleInput.Auto(steer) : default);
-                run.Step(Dt);
-            }
-            Console.WriteLine($"sprint run (bot): {run.time:F1} s, score {run.scorer.total}, resets {run.resets}, {run.endReason}");
-            Check("sprint run reaches the finish", run.phase == RunPhase.Finished, $"{run.endReason} after {run.time:F1} s, {run.resets} resets");
-        }
-        // levels: the game's start-to-finish course of each style is drivable to the finish
-        foreach (var (style, seed) in new[] { (CourseStyle.Country, 20261222), (CourseStyle.City, 20261223), (CourseStyle.Downhill, 20261224), (CourseStyle.CarPark, 20261225) })
-        {
-            var track = ProceduralCourse.Sprint(seed, 3005f, style);
+            var track = ProceduralCourse.Sprint(SprintSeed(style), 3005f, style);
             track.Ensure(3100f);
-            int hairpins = 0; float minR = 1e9f; byte lastF = 255;
-            foreach (var smp in track.All())
+            float zEnd = track.Z(3005f), minR = track.All().Where(v => MathF.Abs(v.k) > 1e-4f).Min(v => 1f / MathF.Abs(v.k));
+            Check($"{style} corners are no tighter than the car can drift", minR > 20f, $"tightest radius {minR:F0} m");
+            if (style == CourseStyle.Downhill)
             {
-                if (MathF.Abs(smp.k) > 1e-4f) minR = MathF.Min(minR, 1f / MathF.Abs(smp.k));
-                if (smp.feature != lastF && smp.feature == (byte)RoadFeature.Hairpin) hairpins++;
-                lastF = smp.feature;
+                bool down = true;
+                for (float zs = 1f; zs < 3005f; zs += 1f) if (track.Z(zs) > track.Z(zs - 1f) + 1e-4f) down = false;
+                Check("downhill road only goes down", down && zEnd < -150f, $"drop {-zEnd:F0} m");
             }
-            bool downhillOk = true; float zEnd = track.Z(3005f);
-            for (float zs = 1f; zs < 3005f; zs += 1f) if (track.Z(zs) > track.Z(zs - 1f) + 1e-4f) downhillOk = false;
-            var car = new DriftVehicleSim(p);
-            var ses = new DriveSession(car, track);
-            ses.Respawn(5f, 0f);
-            var run = new DriftRun(GameMode.Sprint, ses, 5f, 3005f);
-            int pillarCount = 0;
+            else Check($"{style} road is flat", zEnd == 0f, $"{zEnd}");
             if (style == CourseStyle.CarPark)
             {
-                ses.grassGrip = 1f; ses.grassDrag = 0f; ses.grassMargin = 5.6f; ses.offRoadLimit = 6.2f;
-                run.pillars = new PillarField(track);
                 // every pillar stands outside the lane everywhere (never in a U-turn's other leg)
-                var check = new PillarField(track); check.Ensure(3000f);
-                pillarCount = check.All.Count;
-                bool outside = true;
-                foreach (var pl in check.All)
-                {
-                    var qq = track.Query(pl.x, pl.y, (int)pl.s);
-                    if (MathF.Abs(qq.lateral) < qq.half + 0.5f) outside = false;
-                }
-                Check("car park pillars stand outside the lane", outside && pillarCount > 100, $"{pillarCount} pillars up to 3 km");
+                var field = new PillarField(track); field.Ensure(3000f);
+                bool outside = field.All.All(pl => { var q = track.Query(pl.x, pl.y, (int)pl.s); return MathF.Abs(q.lateral) >= q.half + 0.5f; });
+                Check("car park pillars stand outside the lane", outside && field.All.Count > 100, $"{field.All.Count} pillars up to 3 km");
             }
-            var bot = new SteerBot(analog: false);
-            var failWhy = new Dictionary<string, int>();
-            float top = 0f;
-            for (int i = 0; i < (int)(400f / Dt) && !run.Over; i++)
-            {
-                float steer = run.Controllable ? bot.Update(car, track, ses.q.s, Dt) : 0f;
-                var inp = run.Controllable ? VehicleInput.Auto(steer) : default;
-                inp.handbrake = run.Controllable ? bot.handbrake : 0f;
-                ses.StepOnce(inp);
-                string pre = $"lat {ses.q.lateral:F1}/{ses.q.half:F1} k {ses.q.k:F3} speed {car.speed * 3.6f:F0} drift {car.DriftDeg:F0} steer {steer:F2}";
-                run.Step(Dt);
-                top = MathF.Max(top, car.speed);
-                foreach (var ev in run.scorer.events) if (ev.type == ScoreEventType.Fail && Environment.GetEnvironmentVariable("PDEBUG") != null) Console.WriteLine("   hit " + pre);
-                foreach (var ev in run.scorer.events) if (ev.type == ScoreEventType.Fail) failWhy[ev.label + "@" + (RoadFeature)ses.q.feature] = failWhy.TryGetValue(ev.label + "@" + (RoadFeature)ses.q.feature, out var fc) ? fc + 1 : 1;
-                run.scorer.events.Clear();
-            }
-            if (failWhy.Count > 0) Console.WriteLine("  fails: " + string.Join(", ", failWhy.Select(kv => kv.Key + " " + kv.Value)));
-            Console.WriteLine($"level {style}: pillars {pillarCount}, min radius {minR:F0} m, hairpins {hairpins}, drop {-zEnd:F0} m, bot {run.time:F1} s, top {top * 3.6f:F0} km/h, resets {run.resets}, score {run.scorer.total}, {run.endReason}");
-            Check($"{style} course reaches the finish (bot)", run.phase == RunPhase.Finished, $"{run.endReason}, {run.resets} resets");
-            if (style == CourseStyle.Downhill)
-                Check("downhill road only goes down", downhillOk && zEnd < -150f, $"drop {-zEnd:F0} m");
-            else
-                Check($"{style} road is flat", zEnd == 0f, $"{zEnd}");
         }
         // stationary car during countdown, then a stall check does not trigger at the start
         {
@@ -525,27 +384,47 @@ static class Program
             for (int i = 0; i < (int)(2.5f / Dt); i++) { ses.StepOnce(default); run.Step(Dt); }
             Check("car waits during the countdown", run.phase == RunPhase.Countdown && car.speed < 0.1f, $"{run.phase}, {car.speed:F2} m/s");
         }
-        // handbrake: kicks the rear out on a straight at speed
+    }
+
+    /// <summary>The seeds of the game's start-to-finish courses (Levels).</summary>
+    static int SprintSeed(CourseStyle style) => style == CourseStyle.City ? 20261223 : style == CourseStyle.Downhill ? 20261224 : style == CourseStyle.CarPark ? 20261225 : 20261222;
+
+    static DriftRun Drive(VehicleParams p, TrackPath track, CourseStyle style, GameMode mode, float finish, float seconds, float reaction, out float topKmh, out float drifting)
+    {
+        var car = new DriftVehicleSim(p);
+        var ses = new DriveSession(car, track);
+        ses.Respawn(5f, 0f);
+        var run = new DriftRun(mode, ses, 5f, finish);
+        if (style == CourseStyle.CarPark)
         {
-            var track = ProceduralCourse.Endless(1);
-            var car = new DriftVehicleSim(p);
-            var ses = new DriveSession(car, track);
-            ses.Respawn(5f, 25f);
-            float peak = 0;
-            for (int i = 0; i < (int)(1.2f / Dt); i++)
-            {
-                var inp = VehicleInput.Auto(i < (int)(0.5f / Dt) ? 0.5f : 0f);
-                if (i < (int)(0.5f / Dt)) inp.handbrake = 1f;
-                ses.StepOnce(inp);
-                peak = MathF.Max(peak, car.DriftDeg);
-            }
-            var car2 = new DriftVehicleSim(p);
-            var ses2 = new DriveSession(car2, ProceduralCourse.Endless(1));
-            ses2.Respawn(5f, 25f);
-            float peak2 = 0;
-            for (int i = 0; i < (int)(1.2f / Dt); i++) { ses2.StepOnce(VehicleInput.Auto(i < (int)(0.5f / Dt) ? 0.5f : 0f)); peak2 = MathF.Max(peak2, car2.DriftDeg); }
-            Check("handbrake starts a bigger slide", peak > peak2 + 5f, $"peak {peak:F1}° with handbrake vs {peak2:F1}° without");
+            ses.grassGrip = 1f; ses.grassDrag = 0f; ses.grassMargin = 5.6f; ses.offRoadLimit = 6.2f;
+            run.pillars = new PillarField(track);
         }
+        var bot = new SteerBot(42) { reaction = reaction };
+        int drift = 0, n = 0; topKmh = 0;
+        for (int i = 0; i < (int)((seconds + DriftRun.CountdownTime) / Dt) && !run.Over; i++)
+        {
+            ses.StepOnce(run.Controllable ? VehicleInput.Auto(bot.Update(car, track, ses.q.s, Dt)) : default);
+            run.Step(Dt);
+            topKmh = MathF.Max(topKmh, car.speed * 3.6f);
+            if (run.Controllable) { n++; if (car.DriftDeg > DriftScorer.DriftMinDeg) drift++; }
+        }
+        drifting = 100f * drift / Math.Max(1, n);
+        return run;
+    }
+
+    static string[] EndlessRun(VehicleParams p, CourseStyle style, int seed)
+    {
+        var run = Drive(p, ProceduralCourse.Endless(seed, 7000f, style), style, GameMode.Endless, 0f, 90f, 0.1f, out float top, out float drifting);
+        bool ok = !run.Over && run.scorer.total > 10000 && drifting > 50f;
+        return new[] { $"{style} endless run (seed {seed})", ok ? "ok" : "", $"{run.time:F0} s, {run.Distance / 1000f:F1} km, drifting {drifting:F0}% of the time, top {top:F0} km/h, {run.scorer.total} points, best x{run.scorer.bestMult}" + (run.Over ? ", " + run.endReason : "") };
+    }
+
+    static string[] SprintRun(VehicleParams p, CourseStyle style)
+    {
+        var run = Drive(p, ProceduralCourse.Sprint(SprintSeed(style), 3005f, style), style, GameMode.Sprint, 3005f, 300f, 0.1f, out float top, out float drifting);
+        bool ok = run.phase == RunPhase.Finished && run.resets <= 1;
+        return new[] { $"{style} start to finish", ok ? "ok" : "", $"3 km in {run.time:F0} s, {run.resets} resets, top {top:F0} km/h, {run.scorer.total} points" };
     }
 
     // ---------------------------------------------------------------------------------------
@@ -600,7 +479,7 @@ static class Program
             for (int i = 0; i < (int)(14f / Dt); i++)
             {
                 ses.StepOnce(VehicleInput.Auto(0f));
-                if (i % 2 == 0) { m.Update(Dt * 2, car, 1f, 0f, false, true); if (m.blowOff) blowOffs++; }
+                if (i % 2 == 0) { m.Update(Dt * 2, car, 1f, false, true); if (m.blowOff) blowOffs++; }
                 if (m.gear > lastGear) shifts++;
                 lastGear = m.gear; maxRpm = MathF.Max(maxRpm, m.rpm);
             }
@@ -612,10 +491,10 @@ static class Program
 
         var g = new CarSoundModel();
         var c2 = new DriftVehicleSim(p) { speed = 20f };
-        g.Update(0.016f, c2, 1f, 0f, false, true);
+        g.Update(0.016f, c2, 1f, false, true);
         float gripVol = g.screechVol;
         c2.slipAngle = 30f * MathF.PI / 180f;
-        g.Update(0.016f, c2, 1f, 0f, false, true);
+        g.Update(0.016f, c2, 1f, false, true);
         Check("tyres screech when sliding, not when gripping", gripVol < 0.01f && g.screechVol > 0.4f, $"{gripVol:F2} gripping, {g.screechVol:F2} at 30°");
 
         // music: loops of whole bars, seamless, in range; and how long generating them takes
@@ -654,8 +533,7 @@ static class Program
     }
 
     /// <summary>
-    /// Listening preview: each car drives 8 s with a handbrake pull (bot steering, the game's sound
-    /// mix), then the effects in a row: countdown, multiplier ticks, banks, fail, close call, finish, crash.
+    /// Listening preview: each car drives 8 s (bot steering, the game's sound mix), then the effects in a row: countdown, multiplier ticks, banks, fail, close call, finish, crash.
     /// </summary>
     static void RenderPreview(VehicleParams p, string path, Dictionary<string, float[]> fx)
     {
@@ -666,7 +544,7 @@ static class Program
         {
             var e = EngineProfile.For(id);
             var loops = new[] { SynthBank.EngineLayer(e, false), SynthBank.EngineLayer(e, true) }.Concat(shared).ToArray();
-            outBuf.AddRange(Drive(p, e, loops, 8f, fx["blow-off"]));
+            outBuf.AddRange(RenderDrive(p, e, loops, 8f, fx["blow-off"]));
             outBuf.AddRange(new float[rate / 3]);
         }
         void Add(string name, float gain, float pitch = 1f, float gap = 0.25f)
@@ -684,14 +562,14 @@ static class Program
         Console.WriteLine($"rendered {outBuf.Count / (float)rate:F0} s preview to {path}");
     }
 
-    static float[] Drive(VehicleParams p, EngineProfile engine, float[][] loops, float seconds, float[] blowOff)
+    static float[] RenderDrive(VehicleParams p, EngineProfile engine, float[][] loops, float seconds, float[] blowOff)
     {
         const int rate = SynthBank.Rate;
         var track = ProceduralCourse.Endless(11);
         var car = new DriftVehicleSim(p);
         var ses = new DriveSession(car, track);
         ses.Respawn(5f, 0f);
-        var bot = new SteerBot(analog: false);
+        var bot = new SteerBot { style = 1f };
         var model = new CarSoundModel(engine);
         var outBuf = new float[(int)(seconds * rate)];
         var pos = new double[loops.Length];
@@ -707,13 +585,12 @@ static class Program
             {
                 bool started = t > 1f;
                 float steer = started ? bot.Update(car, track, ses.q.s, Dt) : 0f;
-                float hb = started && t > 5.5f && t < 6f ? 1f : 0f;
                 // lift briefly at 4.5 s to hear the blow-off
                 float throttle = started && !(t > 4.5f && t < 4.8f) ? 1f : 0f;
-                var inp = VehicleInput.Auto(steer); inp.throttle = throttle; inp.handbrake = hb;
+                var inp = VehicleInput.Auto(steer); inp.throttle = throttle;
                 ses.StepOnce(inp);
                 if (ses.offRoad) ses.Respawn(ses.q.s, 12f);
-                model.Update(Dt, car, throttle, hb, ses.onGrass, started);
+                model.Update(Dt, car, throttle, ses.onGrass, started);
                 if (model.blowOff) { bo = 0; boVol = model.blowOffVol * 0.5f; boPitch = engine.turboHz / 3000f; }
             }
             float[] tv = { model.engineLowVol, model.engineHighVol, model.turboVol, model.screechVol, model.gravelVol, model.roadVol };
@@ -749,66 +626,5 @@ static class Program
         w.Write("fmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
         w.Write("data".ToCharArray()); w.Write(bytes);
         foreach (var v in data) w.Write((short)(MathF.Max(-1f, MathF.Min(1f, v)) * 32000f));
-    }
-
-    /// <summary>Speed kept through drifts: the bot drives 120 s; reports speed in and out of slides and the slowdown rate while sliding.</summary>
-    static string DriftSpeed(VehicleParams p, int seed = 5)
-    {
-        var track = ProceduralCourse.Endless(seed);
-        var car = new DriftVehicleSim(p);
-        var ses = new DriveSession(car, track);
-        ses.Respawn(5f, 0f);
-        var bot = new SteerBot(analog: true);
-        double vDrift = 0, vGrip = 0, decel = 0; int nD = 0, nG = 0, offs = 0; float prev = 0;
-        float minDriftV = 99;
-        int steps = (int)(120f / Dt);
-        for (int i = 0; i < steps; i++)
-        {
-            var bi = VehicleInput.Auto(bot.Update(car, track, ses.q.s, Dt)); bi.handbrake = bot.handbrake;
-            ses.StepOnce(bi);
-            if (ses.offRoad) { offs++; ses.Respawn(ses.q.s, 12f); prev = car.speed; continue; }
-            if (i > 120 * 5)
-            {
-                if (car.DriftDeg > 15f) { vDrift += car.speed; nD++; decel += (prev - car.speed) / Dt; minDriftV = MathF.Min(minDriftV, car.speed); }
-                else { vGrip += car.speed; nG++; }
-            }
-            prev = car.speed;
-        }
-        return $"drifting {100f * nD / (nD + nG):F0}% of the time at {vDrift / Math.Max(1, nD) * 3.6:F0} km/h (lowest {minDriftV * 3.6f:F0}), gripping at {vGrip / Math.Max(1, nG) * 3.6:F0} km/h, losing {decel / Math.Max(1, nD) * 3.6:F1} km/h per s while sliding, {offs} off-road, {ses.q.s / 1000f:F1} km";
-    }
-
-    /// <summary>Held 30° slide from 100 km/h for 2 s at full throttle: speed lost.</summary>
-    static string HeldSlide(VehicleParams p, float flickAt = 2.5f, float hold = 1f)
-    {
-        var track = ProceduralCourse.Endless(1);
-        var car = new DriftVehicleSim(p);
-        var ses = new DriveSession(car, track);
-        ses.Respawn(5f, 0f);
-        car.speed = 0f;
-        // set the car moving at 100 km/h, then flick into a slide and hold the steering
-        float v0 = 0f, vEnd = 0f, maxAng = 0f;
-        for (int i = 0; i < (int)((flickAt + 3.5f) / Dt); i++)
-        {
-            float t = i * Dt;
-            float steer = t < flickAt ? 0f : t < flickAt + 0.3f ? -1f : hold;
-            ses.StepOnce(VehicleInput.Auto(steer));
-            if (MathF.Abs(t - flickAt) < Dt / 2) v0 = car.speed;
-            if (t > flickAt + 0.3f) maxAng = MathF.Max(maxAng, car.DriftDeg);
-            vEnd = car.speed;
-        }
-        return $"{v0 * 3.6f:F0} -> {vEnd * 3.6f:F0} km/h (peak {maxAng:F0}°)";
-    }
-
-    static void DriftStudy()
-    {
-        foreach (var (name, scrub, curve, assist) in new[] { ("old 5.5 c3", 5.5f, 3f, 0f), ("6 c6 a.6", 6f, 6f, 0.6f), ("7 c8 a.6", 7f, 8f, 0.6f), ("5 c6 a.7", 5f, 6f, 0.7f), ("8 c10 a.7", 8f, 10f, 0.7f) })
-        {
-            var p = new VehicleParams { slideScrub = scrub, scrubCurve = curve, slideDriveAssist = assist };
-            var full = BotRun(p, new SteerBot(analog: false), 180f);
-            var slider = BotRun(p, new SteerBot(analog: true), 180f);
-            Console.WriteLine($"{name,-10} {DriftSpeed(p)}");
-            Console.WriteLine($"{"",-10} full-lock hold: {HeldSlide(p)}, from speed {HeldSlide(p, 7f)}; 60% steer hold: {HeldSlide(p, 2.5f, 0.6f)}, from speed {HeldSlide(p, 7f, 0.6f)}");
-            Console.WriteLine($"{"",-10} full-lock bot off at {full.offRoadAt:F0} ({full.where}), slider bot off at {slider.offRoadAt:F0}");
-        }
     }
 }

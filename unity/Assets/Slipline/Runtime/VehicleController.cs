@@ -26,10 +26,10 @@ namespace Slipline
         public Transform[] rearWheels = new Transform[0];
 
         [Header("Suspension feel")]
-        [Tooltip("Body roll per g of lateral acceleration (degrees).")]
-        public float rollPerG = 1.2f; // body lean: subtle (owner feedback: it leaned far too much)
+        [Tooltip("Body roll per g of lateral acceleration (degrees). 1.7 as measured in Drifto: about 3° in a hard drift.")]
+        public float rollPerG = 1.7f;
         [Tooltip("Body pitch per g of longitudinal acceleration (degrees).")]
-        public float pitchPerG = 2.0f;
+        public float pitchPerG = 1.5f;
         public float suspensionFrequency = 2.2f;
         public float suspensionDamping = 0.55f;
 
@@ -41,18 +41,16 @@ namespace Slipline
         [Header("Game")]
         [Tooltip("False: no steering or throttle (countdown, crash).")]
         public bool controlsEnabled = true;
-        public HandbrakeInput handbrake;
 
         public DriveSession Session { get; private set; }
         public DriftVehicleSim Sim { get; private set; }
         public float LastSteer { get; private set; }
         public int OffRoadCount { get; private set; }
-        public float LastHandbrake { get; private set; }
         public float LastThrottle { get; private set; }
         /// <summary>The car from the catalogue now fitted (null for the default rig).</summary>
         public CarEntry Entry { get; private set; }
 
-        SteerBot bot = new SteerBot(analog: true);
+        readonly SteerBot bot = new SteerBot { style = 0.35f }; // the menu car shows off a little
         bool ownsTuning;
         float wheelSpin, rearSpin;
         Vector2 rollPitch, rollPitchVel;
@@ -74,9 +72,6 @@ namespace Slipline
             if (!controlsEnabled) { LastSteer = 0f; LastThrottle = 0f; return default; }
             LastSteer = steer;
             var inp = VehicleInput.Auto(steer);
-            if (botDriving) inp.handbrake = bot.handbrake;
-            // the player has no handbrake (removed: steering alone drifts the car, as in Drifto)
-            LastHandbrake = inp.handbrake;
             LastThrottle = inp.throttle;
             return inp;
         }
@@ -155,7 +150,7 @@ namespace Slipline
             if (visual == null) CarRig.Build(this, entry.paints.Length > 0 ? entry.paints[paint % entry.paints.Length].color : Color.grey);
         }
 
-        const float MaxRoll = 3f, MaxPitch = 2.5f; // degrees, at the most extreme
+        const float MaxRoll = 3.2f, MaxPitch = 2f; // degrees, at the most extreme
 
         void AnimateVisuals(float dt)
         {
@@ -186,11 +181,10 @@ namespace Slipline
             wheelSpin = (wheelSpin + Sim.vLong / r * Mathf.Rad2Deg * dt) % 360f;
             float steerDeg = -Sim.steerAngle * Mathf.Rad2Deg; // positive sim steer = left = negative Unity yaw
             // rear wheels spin faster than the road while sliding under power
-            if (LastHandbrake < 0.5f) // locked rear wheels with the handbrake on
-                rearSpin = (rearSpin + Sim.vLong * (1f + Sim.rearSliding * 0.35f) / r * Mathf.Rad2Deg * dt) % 360f;
+            rearSpin = (rearSpin + Sim.vLong * (1f + Sim.rearSliding * 0.35f) / r * Mathf.Rad2Deg * dt) % 360f;
             if (visual != null)
             {
-                visual.Animate(rollPitch.x, rollPitch.y, steerDeg, wheelSpin, rearSpin, Sim.ax < -3f || LastHandbrake > 0.5f);
+                visual.Animate(rollPitch.x, rollPitch.y, steerDeg, wheelSpin, rearSpin, Sim.ax < -3f);
                 return;
             }
             foreach (var t in frontWheels) if (t) t.localRotation = Quaternion.Euler(wheelSpin, steerDeg, 0f);

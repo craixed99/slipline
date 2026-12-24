@@ -17,7 +17,7 @@ namespace Slipline
                 tagline = "Four doors, six cylinders, zero manners.", unlockScore = 0, drivetrain = "RWD",
                 wheelRadius = 0.345f, length = 4.79f, width = 1.9f, height = 1.43f,
                 caliper = new Color32(26, 79, 214, 255),
-                physics = new VehicleParams { mass = 1730f, inertia = 2171.63195f, cgToFront = 1.4285f, cgToRear = 1.4285f, cgHeight = 0.5f, engineForce = 11418f, topSpeed = 31f, brakeForce = 13494f, handbrakeForce = 3806f, dragCoef = 1.35391f, rollResist = 18.05217f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.84f, slideRatioRear = 0.68f, powerOversteer = 0.75f, maxSteer = 0.55f, rackSpeed = 4.5f, counterAssist = 0.9f, maxDriftAngle = 0.85f },
+                physics = new VehicleParams { mass = 1730f, inertia = 2171.63195f, cgToFront = 1.4285f, cgToRear = 1.4285f, engineForce = 11418f, topSpeed = 31f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.84f, maxSteer = 0.55f },
                 paints = new[]
                 {
                     new CarPaint("Isle Green", new Color32(31, 107, 92, 255), 0.55f, 0.7f),
@@ -34,7 +34,7 @@ namespace Slipline
                 tagline = "Long hood, short temper.", unlockScore = 12000, drivetrain = "RWD",
                 wheelRadius = 0.345f, length = 4.8f, width = 1.89f, height = 1.39f,
                 caliper = new Color32(216, 178, 28, 255),
-                physics = new VehicleParams { mass = 1700f, inertia = 2133.97359f, cgToFront = 1.4285f, cgToRear = 1.4285f, cgHeight = 0.5f, engineForce = 11556.6f, topSpeed = 31.5f, brakeForce = 13260f, handbrakeForce = 3740f, dragCoef = 1.33043f, rollResist = 17.73913f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.82f, slideRatioRear = 0.68f, powerOversteer = 0.75f, maxSteer = 0.55f, rackSpeed = 4.5f, counterAssist = 0.9f, maxDriftAngle = 0.85f },
+                physics = new VehicleParams { mass = 1700f, inertia = 2133.97359f, cgToFront = 1.4285f, cgToRear = 1.4285f, engineForce = 11556.6f, topSpeed = 31.5f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.82f, maxSteer = 0.55f },
                 paints = new[]
                 {
                     new CarPaint("Sao Yellow", new Color32(227, 184, 31, 255), 0.3f, 0.7f),
@@ -51,7 +51,7 @@ namespace Slipline
                 tagline = "Family hauler. Tire destroyer.", unlockScore = 25000, drivetrain = "AWD",
                 wheelRadius = 0.36f, length = 4.995f, width = 1.95f, height = 1.46f,
                 caliper = new Color32(196, 29, 36, 255),
-                physics = new VehicleParams { mass = 2075f, inertia = 3005.23936f, cgToFront = 1.55078f, cgToRear = 1.37522f, cgHeight = 0.5f, engineForce = 14790.6f, topSpeed = 32f, brakeForce = 16185f, handbrakeForce = 4565f, dragCoef = 1.62391f, rollResist = 21.65217f, frontDrive = 0.3f, grip = 1.6f, rearGripBias = 0.86f, slideRatioRear = 0.68f, powerOversteer = 0.75f, maxSteer = 0.55f, rackSpeed = 4.5f, counterAssist = 0.9f, maxDriftAngle = 0.85f },
+                physics = new VehicleParams { mass = 2075f, inertia = 3005.23936f, cgToFront = 1.55078f, cgToRear = 1.37522f, engineForce = 14790.6f, topSpeed = 32f, frontDrive = 0.3f, grip = 1.6f, rearGripBias = 0.86f, maxSteer = 0.55f },
                 paints = new[]
                 {
                     new CarPaint("Nardo Grey", new Color32(143, 146, 148, 255), 0.05f, 0.6f),
@@ -68,7 +68,7 @@ namespace Slipline
                 tagline = "All-wheel grip, all-out angle.", unlockScore = 40000, drivetrain = "AWD",
                 wheelRadius = 0.345f, length = 4.72f, width = 1.86f, height = 1.37f,
                 caliper = new Color32(196, 29, 36, 255),
-                physics = new VehicleParams { mass = 1780f, inertia = 2094.3246f, cgToFront = 1.43832f, cgToRear = 1.32768f, cgHeight = 0.5f, engineForce = 11982.96f, topSpeed = 31.5f, brakeForce = 13884f, handbrakeForce = 3916f, dragCoef = 1.39304f, rollResist = 18.57391f, frontDrive = 0.25f, grip = 1.6f, rearGripBias = 0.84f, slideRatioRear = 0.68f, powerOversteer = 0.75f, maxSteer = 0.55f, rackSpeed = 4.5f, counterAssist = 0.9f, maxDriftAngle = 0.85f },
+                physics = new VehicleParams { mass = 1780f, inertia = 2094.3246f, cgToFront = 1.43832f, cgToRear = 1.32768f, engineForce = 11982.96f, topSpeed = 31.5f, frontDrive = 0.25f, grip = 1.6f, rearGripBias = 0.84f, maxSteer = 0.55f },
                 paints = new[]
                 {
                     new CarPaint("Sonoma Green", new Color32(85, 97, 63, 255), 0.5f, 0.65f),
@@ -85,7 +85,7 @@ namespace Slipline
                 tagline = "Light, eager and always sideways.", unlockScore = 60000, drivetrain = "RWD",
                 wheelRadius = 0.322f, length = 4.445f, width = 1.695f, height = 1.285f,
                 caliper = new Color32(216, 31, 42, 255),
-                physics = new VehicleParams { mass = 1250f, inertia = 1164.32983f, cgToFront = 1.2625f, cgToRear = 1.2625f, cgHeight = 0.5f, engineForce = 7837.5f, topSpeed = 30f, brakeForce = 9750f, handbrakeForce = 2750f, dragCoef = 0.97826f, rollResist = 13.04348f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.8f, slideRatioRear = 0.66f, powerOversteer = 0.75f, maxSteer = 0.6f, rackSpeed = 5.2f, counterAssist = 0.9f, maxDriftAngle = 0.85f },
+                physics = new VehicleParams { mass = 1250f, inertia = 1164.32983f, cgToFront = 1.2625f, cgToRear = 1.2625f, engineForce = 7837.5f, topSpeed = 30f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.8f, maxSteer = 0.6f },
                 paints = new[]
                 {
                     new CarPaint("Lightning Yellow", new Color32(232, 194, 28, 255), 0.2f, 0.7f),
@@ -102,7 +102,7 @@ namespace Slipline
                 tagline = "Twin-turbo thunder. AWD bite.", unlockScore = 90000, drivetrain = "AWD",
                 wheelRadius = 0.355f, length = 4.71f, width = 1.895f, height = 1.37f,
                 caliper = new Color32(42, 44, 51, 255),
-                physics = new VehicleParams { mass = 1750f, inertia = 2183.91926f, cgToFront = 1.4734f, cgToRear = 1.3066f, cgHeight = 0.5f, engineForce = 13860f, topSpeed = 34f, brakeForce = 13650f, handbrakeForce = 3850f, dragCoef = 1.36957f, rollResist = 18.26087f, frontDrive = 0.35f, grip = 1.66f, rearGripBias = 0.85f, slideRatioRear = 0.68f, powerOversteer = 0.75f, maxSteer = 0.55f, rackSpeed = 4.5f, counterAssist = 0.9f, maxDriftAngle = 0.85f },
+                physics = new VehicleParams { mass = 1750f, inertia = 2183.91926f, cgToFront = 1.4734f, cgToRear = 1.3066f, engineForce = 13860f, topSpeed = 34f, frontDrive = 0.35f, grip = 1.66f, rearGripBias = 0.85f, maxSteer = 0.55f },
                 paints = new[]
                 {
                     new CarPaint("Bayside Blue", new Color32(30, 79, 184, 255), 0.6f, 0.75f),

@@ -9,7 +9,7 @@ namespace Slipline
     /// car's engine profile and played through <see cref="SoundOut"/>; CarSoundModel drives them from
     /// the car's state: two engine layers cross-faded and pitched by RPM through a simulated gearbox,
     /// a tone filter that opens with revs and throttle, turbo whistle and blow-off, tyre squeal from
-    /// the slip angle and the handbrake, gravel rumble on the verge, and road and wind noise.
+    /// the drift angle, gravel rumble on the verge, and road and wind noise.
     /// </summary>
     public class CarAudio : MonoBehaviour
     {
@@ -81,7 +81,7 @@ namespace Slipline
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             bool active = car.controlsEnabled;
             float throttle = active ? car.LastThrottle : 0f;
-            model.Update(dt, car.Sim, throttle, car.LastHandbrake, car.Session.onGrass, active);
+            model.Update(dt, car.Sim, throttle, car.Session.onGrass, active);
             bg = Mathf.MoveTowards(bg, muted ? 0f : background ? 0.4f : 1f, dt * 2f);
             float slow = Mathf.Lerp(0.82f, 1f, Time.timeScale); // slow motion lowers everything a little
             float other = muted ? bg : Mathf.Min(1f, bg + 0.3f);

@@ -45,12 +45,11 @@ async function exportCar(i: number): Promise<{ id: string; b64: string; tris: nu
   drivetrain: c.drivetrain, wheelR: c.design.wheelR, length: c.design.length, width: c.design.width,
   height: c.design.height, caliper: c.design.caliper,
   paints: c.paints,
+  // the data sheet Unity's VehicleParams.WithGameTune turns into the handling
   phys: {
-    mass: c.mass, inertia: c.inertia, cgToFront: c.cgToFront, cgToRear: c.cgToRear, cgHeight: c.cgHeight,
-    engineForce: c.engineForce, topSpeed: c.topSpeed, brakeForce: c.brakeForce, handbrakeForce: c.handbrakeForce,
-    dragCoef: c.dragCoef, rollResist: c.rollResist, frontDrive: c.frontDrive, grip: c.grip,
-    rearGripBias: c.rearGripBias, slideRatioRear: c.slideRatioRear, powerOversteer: c.powerOversteer,
-    maxSteer: c.maxSteer, rackSpeed: c.rackSpeed, counterAssist: c.counterAssist, maxDriftAngle: c.maxDriftAngle,
+    mass: c.mass, inertia: c.inertia, cgToFront: c.cgToFront, cgToRear: c.cgToRear,
+    engineForce: c.engineForce, topSpeed: c.topSpeed, frontDrive: c.frontDrive, grip: c.grip,
+    rearGripBias: c.rearGripBias, maxSteer: c.maxSteer,
   },
 }));
 (window as any).exportReady = true;

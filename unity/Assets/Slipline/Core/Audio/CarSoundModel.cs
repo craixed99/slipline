@@ -41,10 +41,9 @@ namespace Slipline.Core
         /// <param name="dt">Frame time (s).</param>
         /// <param name="sim">Car state.</param>
         /// <param name="throttle">0..1 applied throttle.</param>
-        /// <param name="handbrake">0..1.</param>
         /// <param name="onGrass">Wheels off the tarmac.</param>
         /// <param name="active">False before the start and after a crash: the engine idles.</param>
-        public void Update(float dt, DriftVehicleSim sim, float throttle, float handbrake, bool onGrass, bool active)
+        public void Update(float dt, DriftVehicleSim sim, float throttle, bool onGrass, bool active)
         {
             var e = engine;
             float redline = e.redlineRpm, upshift = redline - 350f, downshift = redline * 0.66f;
@@ -93,13 +92,11 @@ namespace Slipline.Core
             turboVol = e.turbo * boost * boost * 0.6f;
             turboPitch = e.turboHz / 1000f * (0.55f + 0.45f * boost);
 
-            // tyres: from about 8° of slip, full at 35°; a locked rear (handbrake) screeches too
-            float slip = Clamp01((sim.DriftDeg - 8f) / 27f);
-            slip = MathF.Max(slip, sim.rearSliding * 0.6f);
-            if (handbrake > 0.5f && sim.speed > 3f) slip = MathF.Max(slip, 0.75f);
+            // tyres: from about 6° of drift, full at 45°
+            float slip = Clamp01((sim.DriftDeg - 6f) / 39f);
             float speedK = Clamp01(sim.speed / 8f);
             wob += dt * 5f;
-            screechVol = onGrass ? 0f : slip * slip * speedK * 0.85f;
+            screechVol = onGrass ? 0f : slip * speedK * 0.85f;
             screechPitch = 0.92f + slip * 0.16f + 0.03f * MathF.Sin(wob);
 
             gravelVol = onGrass ? Clamp01(sim.speed / 10f) * 0.9f : 0f;

@@ -61,7 +61,7 @@ namespace Slipline
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = maxParticles;
             main.startLifetime = new ParticleSystem.MinMaxCurve(1.3f, 2.2f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.9f, 1.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.7f, 1.2f);
             main.startSpeed = 0f;
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.gravityModifier = -0.03f;
@@ -76,7 +76,8 @@ namespace Slipline
             col.color = grad;
 
             var size = smoke.sizeOverLifetime; size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.35f, 1.4f), new Keyframe(1f, 3.2f)));
+            // small while it passes close to the camera, billowing once it has drifted off to the side
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.4f), new Keyframe(0.2f, 0.8f), new Keyframe(0.5f, 1.9f), new Keyframe(1f, 3.4f)));
 
             var rot = smoke.rotationOverLifetime; rot.enabled = true;
             rot.z = new ParticleSystem.MinMaxCurve(-0.7f, 0.7f);
@@ -138,9 +139,8 @@ namespace Slipline
             var sim = car.Sim;
             float dt = Time.deltaTime;
             bool grass = car.Session.onGrass;
-            // slide intensity from the rear slip angle and the speed
-            float slipDeg = Mathf.Abs(sim.slipAngle) * Mathf.Rad2Deg;
-            float slide = Mathf.Clamp01((slipDeg - 7f) / 22f) * Mathf.Max(sim.rearSliding, 0.25f);
+            // slide intensity from the drift angle (Drifto's smoke starts at 5–6°) and the speed
+            float slide = Mathf.Clamp01((sim.DriftDeg - 5f) / 25f);
             float speedK = Mathf.Clamp01((sim.speed - 4f) / 10f);
             float intensity = slide * speedK;
             var vel = new Vector3(sim.vx, 0f, sim.vy);

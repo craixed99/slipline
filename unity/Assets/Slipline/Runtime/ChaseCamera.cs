@@ -4,69 +4,68 @@ using UnityEngine;
 namespace Slipline
 {
     /// <summary>
-    /// Portrait chase camera, matched to Drifto recordings (docs/drifto-reference.md): low behind the car,
-    /// the car a little below the middle of the screen. In a drift it does what Drifto's does: the view turns
-    /// with the car's direction of travel (not its nose, not the road ahead), about a quarter of a second
-    /// behind, so the car is seen sideways at its drift angle and the smoke trails run straight down the
-    /// screen. No roll. Three presets (Close / Regular / Far) change only the distance.
+    /// Portrait chase camera with the behaviour measured in Drifto recordings (docs/drifto-reference.md,
+    /// "Camera"): rigidly behind the car at a fixed height, distance and tilt. The view turns with the car's
+    /// nose almost at once (0.085 s behind) and the camera swings round behind it a moment later (0.13 s), so
+    /// in a drift the road slides across the screen while the car itself hardly turns on it. The view widens
+    /// with speed. No roll. The presets (Close / Regular / Far) scale the distance; Regular is Drifto's.
+    ///
+    /// Menus use their own framing: higher up, turning gently with the direction of travel.
     /// </summary>
     public class ChaseCamera : MonoBehaviour
     {
         public enum Preset { Close, Regular, Far }
 
+        public Preset preset = Preset.Regular;
+
+        [Header("Driving (Regular = as measured)")]
+        [Tooltip("Camera height above the car (m).")]
+        public float height = 3.84f;
+        [Tooltip("Horizontal distance behind the car (m).")]
+        public float distance = 8.34f;
+        [Tooltip("Tilt below the horizon (degrees).")]
+        public float pitch = 20.15f;
+        [Tooltip("Vertical field of view at a standstill (degrees). Portrait screens use the vertical one.")]
+        public float fov = 63.2f;
+        [Tooltip("Extra field of view per km/h (degrees).")]
+        public float fovPerKmh = 0.173f;
+        public float maxFov = 86f;
+        [Tooltip("How far the view turns behind the car's nose (s).")]
+        public float viewLag = 0.085f;
+        [Tooltip("How far the camera's place behind the car trails the nose (s).")]
+        public float orbitLag = 0.13f;
+        [Tooltip("Distance of the Close and Far presets, relative to Regular.")]
+        public float closeScale = 0.8f, farScale = 1.3f;
+        [Tooltip("Slight shake in very deep slides (m).")]
+        public float shakeAmount = 0.04f;
+
+        /// <summary>Menu framing: the car at a chosen height on the screen.</summary>
         [System.Serializable]
         public struct Framing
         {
-            [Tooltip("Camera height above the car (m).")] public float height;
-            [Tooltip("Horizontal distance behind the car (m).")] public float distance;
-            [Tooltip("Vertical field of view (degrees). Portrait screens use the vertical FOV.")] public float fov;
+            public float height, distance, fov;
             [Tooltip("Where the car sits on screen: -1 bottom edge, 0 centre, 1 top edge.")]
-            [Range(-0.9f, 0.2f)] public float carScreenY;
+            [Range(-0.9f, 0.9f)] public float carScreenY;
         }
-
-        public Preset preset = Preset.Regular;
-        // Matched to two Drifto recordings (docs/drifto-reference.md): a low chase camera about 21 degrees
-        // down to the car, horizon about 28% from the top, the car about 25% of the screen width and
-        // 57% down the screen.
-        public Framing close = new Framing { height = 4f, distance = 10f, fov = 65f, carScreenY = -0.15f };
-        public Framing regular = new Framing { height = 4.7f, distance = 12.1f, fov = 65f, carScreenY = -0.15f };
-        public Framing far = new Framing { height = 6.2f, distance = 15f, fov = 65f, carScreenY = -0.18f };
-
-        [Header("Behaviour")]
-        [Tooltip("0 = follow the car's travel direction, 1 = follow the road ahead.")]
-        [Range(0f, 1f)] public float roadBias = 0f; // Drifto follows the car's travel, not the road ahead
-        [Tooltip("How far ahead along the road the camera looks for its heading (seconds of travel).")]
-        public float roadLookTime = 1.1f;
-        [Tooltip("How quickly the view turns to the direction of travel (1/s). Drifto: about a quarter-second lag.")]
-        public float yawSmoothing = 4f;
-        public float positionSmoothing = 9f;
-        [Tooltip("Degrees of roll into a drift.")]
-        public float driftRoll = 0f; // Drifto's camera doesn't roll
-        [Tooltip("Extra field of view at top speed.")]
-        public float speedFov = 3f;
-        public bool shake = true;
-        public float shakeAmount = 0.06f;
+        [Header("Menus")]
+        public bool menuFraming;
+        public Framing menu = new Framing { height = 8f, distance = 12f, fov = 52f, carScreenY = 0.05f };
+        [Tooltip("How quickly the menu view turns to the direction of travel (1/s).")]
+        public float menuYawRate = 3f;
 
         public VehicleController target;
         Camera cam;
-        float yaw;     // Unity yaw (degrees)
-        float roll;
-        Vector3 pos;
+        float viewYaw, orbitYaw; // Unity yaw (degrees)
+        float shownFov;
         bool init;
 
         void Awake() { cam = GetComponent<Camera>(); }
 
-        [Tooltip("Menus: frame the car with this instead of the preset (car higher on screen).")]
-        public bool useCustom;
-        public Framing custom = new Framing { height = 8f, distance = 12f, fov = 52f, carScreenY = 0.05f };
-
-        Framing Current => useCustom ? custom : preset == Preset.Close ? close : preset == Preset.Far ? far : regular;
-
-        /// <summary>Show the car higher up the screen, for menus (null: back to the gameplay preset).</summary>
+        /// <summary>Show the car higher up the screen, for menus (null: back to the driving camera).</summary>
         public void SetMenuFraming(float? carScreenY, float height = 8f, float distance = 12f)
         {
-            useCustom = carScreenY.HasValue;
-            if (useCustom) custom = new Framing { height = height, distance = distance, fov = 52f, carScreenY = carScreenY.Value };
+            menuFraming = carScreenY.HasValue;
+            if (menuFraming) menu = new Framing { height = height, distance = distance, fov = 52f, carScreenY = carScreenY.Value };
         }
 
         /// <summary>Jump to the target next frame instead of easing (after a respawn or a new run).</summary>
@@ -74,59 +73,49 @@ namespace Slipline
 
         public void Cycle() => preset = (Preset)(((int)preset + 1) % 3);
 
-        /// <summary>
-        /// Pitch (degrees below horizontal) that puts the car at carScreenY: the angle down to the car
-        /// minus the angle that screen height is below the view centre. Everything above the car on
-        /// screen is road ahead.
-        /// </summary>
-        public static float PitchFor(Framing f, float verticalFov)
+        /// <summary>Tilt (degrees below horizontal) that puts the car at carScreenY.</summary>
+        static float PitchFor(Framing f, float verticalFov)
         {
             float toCar = Mathf.Atan2(f.height, f.distance);
             float offset = Mathf.Atan(-f.carScreenY * Mathf.Tan(verticalFov * 0.5f * Mathf.Deg2Rad));
             return (toCar - offset) * Mathf.Rad2Deg;
         }
 
+        /// <summary>Share of the way a first-order lag of <paramref name="seconds"/> covers in one frame.</summary>
+        static float Ease(float dt, float seconds) => 1f - Mathf.Exp(-dt / Mathf.Max(1e-3f, seconds));
+
         void LateUpdate()
         {
             if (target == null || target.Session == null) return;
             var sim = target.Sim;
-            var ses = target.Session;
-            var f = Current;
             float dt = Time.deltaTime;
 
-            // heading to look along: travel direction blended with the road ahead
-            float travel = sim.speed > 2f ? Mathf.Atan2(sim.vy, sim.vx) : target.RenderTheta;
-            var ahead = ses.track.PointAt(ses.q.s + 6f + sim.speed * roadLookTime);
-            float road = ahead.heading;
-            float blendRad = travel + Mathf.DeltaAngle(travel * Mathf.Rad2Deg, road * Mathf.Rad2Deg) * Mathf.Deg2Rad * roadBias;
-            float targetYaw = 90f - blendRad * Mathf.Rad2Deg;
-            if (!init) { yaw = targetYaw; }
-            yaw = Mathf.LerpAngle(yaw, targetYaw, 1f - Mathf.Exp(-yawSmoothing * dt));
-
-            var fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-            var carPos = target.RenderPosition;
-            // behind and above the car; the pitch below puts the car at carScreenY on screen
-            var want = carPos - fwd * f.distance + Vector3.up * f.height;
-            pos = init ? Vector3.Lerp(pos, want, 1f - Mathf.Exp(-positionSmoothing * dt)) : want;
+            float nose = 90f - target.RenderTheta * Mathf.Rad2Deg;
+            float h, d, wantFov;
+            if (menuFraming)
+            {
+                float travel = sim.speed > 2f ? 90f - Mathf.Atan2(sim.vy, sim.vx) * Mathf.Rad2Deg : nose;
+                viewYaw = init ? Mathf.LerpAngle(viewYaw, travel, Ease(dt, 1f / menuYawRate)) : travel;
+                orbitYaw = viewYaw;
+                h = menu.height; d = menu.distance; wantFov = menu.fov;
+            }
+            else
+            {
+                viewYaw = init ? Mathf.LerpAngle(viewYaw, nose, Ease(dt, viewLag)) : nose;
+                orbitYaw = init ? Mathf.LerpAngle(orbitYaw, nose, Ease(dt, orbitLag)) : nose;
+                float scale = preset == Preset.Close ? closeScale : preset == Preset.Far ? farScale : 1f;
+                h = height * scale; d = distance * scale;
+                wantFov = Mathf.Min(maxFov, fov + fovPerKmh * sim.speed * 3.6f);
+            }
+            shownFov = init ? Mathf.Lerp(shownFov, wantFov, Ease(dt, 0.25f)) : wantFov;
             init = true;
+            if (cam != null) cam.fieldOfView = shownFov;
 
-            float rollTarget = Mathf.Clamp(-sim.slipAngle * Mathf.Rad2Deg / 40f, -1f, 1f) * driftRoll;
-            roll = Mathf.Lerp(roll, rollTarget, 1f - Mathf.Exp(-3f * dt));
-
-            var p = pos;
-            if (shake && sim.rearSliding > 0.3f)
-            {
-                float a = shakeAmount * (sim.rearSliding - 0.3f) * Mathf.Clamp01(sim.speed / 25f);
-                p += new Vector3(Mathf.PerlinNoise(Time.time * 23f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 21f) - 0.5f, 0f) * a;
-            }
-            float fov = f.fov;
-            if (cam != null)
-            {
-                float speedK = Mathf.Clamp01(sim.speed / Mathf.Max(1f, sim.p.topSpeed));
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, f.fov + speedFov * speedK * speedK, 1f - Mathf.Exp(-2f * dt));
-                fov = cam.fieldOfView;
-            }
-            transform.SetPositionAndRotation(p, Quaternion.Euler(PitchFor(f, fov), yaw, roll));
+            var p = target.RenderPosition - Quaternion.Euler(0f, orbitYaw, 0f) * Vector3.forward * d + Vector3.up * h;
+            float deep = menuFraming ? 0f : Mathf.Clamp01((sim.DriftDeg - 38f) / 20f) * Mathf.Clamp01(sim.speed / 20f);
+            if (deep > 0f)
+                p += new Vector3(Mathf.PerlinNoise(Time.time * 23f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 21f) - 0.5f, 0f) * (shakeAmount * deep);
+            transform.SetPositionAndRotation(p, Quaternion.Euler(menuFraming ? PitchFor(menu, shownFov) : pitch, viewYaw, 0f));
         }
     }
 }

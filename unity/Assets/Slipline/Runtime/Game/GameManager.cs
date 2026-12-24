@@ -48,14 +48,12 @@ namespace Slipline
         public VehicleController Car => car;
         public ChaseCamera Chase => chase;
         public SliderSteering Steering => steering;
-        public HandbrakeInput Handbrake => handbrake;
         public int CarIndex { get; private set; }
         public int PaintIndex => car != null && car.visual != null ? car.visual.PaintIndex : 0;
         public event Action<State> StateChanged;
 
         VehicleController car;
         SliderSteering steering;
-        HandbrakeInput handbrake;
         CarAudio audio;
         GameSfx sfx;
         MusicPlayer music;
@@ -98,9 +96,7 @@ namespace Slipline
             car = carGo.AddComponent<VehicleController>();
             car.tuning = tuning;
             steering = carGo.AddComponent<SliderSteering>();
-            handbrake = carGo.AddComponent<HandbrakeInput>();
             car.steering = steering;
-            car.handbrake = handbrake;
             audio = carGo.AddComponent<CarAudio>();
             audio.car = car;
             sfx = gameObject.AddComponent<GameSfx>();
@@ -194,7 +190,6 @@ namespace Slipline
             car.respawnWhenOffRoad = true;
             steering.inputEnabled = false;
             steering.Release();
-            handbrake.inputEnabled = false;
             SetState(State.Menu);
         }
 
@@ -243,7 +238,6 @@ namespace Slipline
             car.respawnWhenOffRoad = false;
             steering.inputEnabled = true;
             steering.Release();
-            handbrake.inputEnabled = true;
             SetState(State.Playing);
         }
 
@@ -278,7 +272,6 @@ namespace Slipline
                 {
                     steering.Release();
                     steering.inputEnabled = false;
-                    handbrake.inputEnabled = false;
                     if (Run.phase == RunPhase.Finished)
                     {
                         // cruise past the line on autopilot

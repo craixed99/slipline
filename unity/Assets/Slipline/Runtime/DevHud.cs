@@ -32,28 +32,20 @@ namespace Slipline
 
         static readonly (string field, string label, float min, float max)[] Params =
         {
-            ("grip", "Grip (µ)", 0.8f, 2.6f),
-            ("rearGripBias", "Rear grip bias", 0.6f, 1.15f),
-            ("powerOversteer", "Power oversteer", 0f, 1.6f),
-            ("peakSlipRear", "Rear peak slip", 0.04f, 0.22f),
-            ("slideRatioRear", "Rear slide ratio", 0.35f, 1f),
-            ("maxDriftAngle", "Max drift angle", 0.4f, 1.4f),
-            ("analogAngle", "Slider sets angle", 0f, 1f),
-            ("minDriftFraction", "Min drift fraction", 0f, 0.8f),
-            ("analogCurve", "Slider angle curve", 0.5f, 3f),
-            ("analogPull", "Slide exit pull", 0.2f, 2.5f),
-            ("driftDamping", "Drift damping", 0f, 8f),
-            ("counterAssist", "Counter-steer assist", 0f, 1.5f),
-            ("antiSpin", "Anti-spin", 0f, 30f),
-            ("driftCarve", "Drift carve (tighter line)", 0f, 2f),
-            ("slideScrub", "Slide scrub", 0f, 12f),
-            ("scrubCurve", "Scrub curve", 0f, 4f),
-            ("maxSteer", "Max steer (rad)", 0.3f, 0.9f),
-            ("rackSpeed", "Steering rack speed", 1.5f, 10f),
-            ("steerSpeedRef", "Speed-sensitive steer", 8f, 40f),
+            ("turnRate", "Turn rate at full slider (rad/s)", 1.2f, 4f),
+            ("turnFullSpeed", "Full steering from (m/s)", 2f, 20f),
+            ("thrust", "Engine pull (m/s²)", 4f, 15f),
             ("topSpeed", "Top speed (m/s)", 18f, 48f),
-            ("engineForce", "Engine force (N)", 4000f, 20000f),
-            ("inertia", "Yaw inertia", 900f, 4500f),
+            ("thrustCurve", "Pull held up to top speed", 1f, 6f),
+            ("baseGrip", "Grip before it slides", 0f, 12f),
+            ("slideGrip", "Grip in the slide: how tight a drift turns", 8f, 32f),
+            ("slideGripCurve", "Slide grip curve (high = only deep drifts)", 0.5f, 3f),
+            ("scrub", "Speed lost in deep drifts", 0f, 40f),
+            ("scrubCurve", "Loss curve (high = only deep drifts)", 1f, 6f),
+            ("spinStart", "Spin guard from (rad)", 0.7f, 1.4f),
+            ("spinLimit", "Deepest drift (rad)", 1f, 1.55f),
+            ("gripSpeedGain", "Speed build-up without drifting", 0f, 0.06f),
+            ("maxSpeedBoost", "Most speed build-up", 0f, 0.8f),
         };
 
         void Start()
@@ -142,11 +134,10 @@ namespace Slipline
             var sb = new StringBuilder();
             sb.AppendLine($"FPS {fps:F0}  worst {worstMs:F0} ms");
             sb.AppendLine($"speed {sim.speed:F1} m/s   long {sim.vLong:F1}  lat {sim.vLat:F1}");
-            sb.AppendLine($"drift {sim.slipAngle * Mathf.Rad2Deg:F1}°  limit {sim.driftLimit * Mathf.Rad2Deg:F0}°");
+            sb.AppendLine($"drift {sim.slipAngle * Mathf.Rad2Deg:F1}°  boost {(sim.speedBoost - 1f) * 100f:F0}%");
             sb.AppendLine($"yaw rate {sim.r * Mathf.Rad2Deg:F0}°/s");
             sb.AppendLine($"steer in {car.LastSteer:F2}  smooth {sim.steerInput:F2}  wheel {sim.steerAngle * Mathf.Rad2Deg:F1}°");
-            sb.AppendLine($"slip F {sim.frontSlip * Mathf.Rad2Deg:F1}°  R {sim.rearSlip * Mathf.Rad2Deg:F1}°");
-            sb.AppendLine($"sliding F {sim.frontSliding:F2}  R {sim.rearSliding:F2}");
+            sb.AppendLine($"sliding {sim.rearSliding:F2}");
             sb.AppendLine($"accel lat {sim.ay / 9.81f:F2} g  long {sim.ax / 9.81f:F2} g");
             sb.AppendLine($"road {(RoadFeature)q.feature}  R {(Mathf.Abs(q.k) > 1e-4f ? (1f / Mathf.Abs(q.k)).ToString("F0") + " m" : "—")}");
             sb.AppendLine($"lateral {q.lateral:F1} / {q.half:F1} m{(car.Session.onGrass ? "  GRASS" : "")}");

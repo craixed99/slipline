@@ -7,8 +7,8 @@ namespace Slipline
 {
     /// <summary>
     /// In-run HUD: score and best, the drift in progress with its multiplier, speed, the course
-    /// progress and clock (start to finish), the countdown, score popups, the steering slider under the
-    /// thumb, the handbrake button and the pause button. Kept to the top third and the corners, so the
+    /// progress and clock (start to finish), the countdown, score popups, the steering slider and the
+    /// pause button. Kept to the top third and the corners, so the
     /// car and the road ahead stay clear.
     /// </summary>
     public class HudView : MonoBehaviour
@@ -19,8 +19,6 @@ namespace Slipline
         Text best, pending, mult, countdown, hint, fps, progressLabel, clock;
         RectTransform multBar, multFill, progress, progressFill;
         UIKit.Btn pause;
-        Image hbButton, hbFill;
-        Text hbLabel;
         RectTransform sliderLine, sliderKnob, sliderCentre;
         float pendingShown, multPulse, fpsT;
         int fpsFrames;
@@ -109,26 +107,13 @@ namespace Slipline
             fps = UIKit.Label(root, "", 11, UIKit.Muted, TextAnchor.LowerLeft, FontStyle.Bold, true);
             UIKit.Place(fps.rectTransform, Vector2.zero, Vector2.zero, new Vector2(12f, 6f), new Vector2(120f, 16f));
 
-            // handbrake
-            // outer image: the touch area and a thin ring; inner disc: the fill that lights up
-            hbButton = UIKit.Image(root, "Handbrake", new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.75f), UIKit.Circle, true);
-            hbFill = UIKit.Image(hbButton.transform, "Fill", new Color(0.1f, 0.06f, 0.18f, 0.78f), UIKit.Circle);
-            UIKit.Stretch(hbFill.rectTransform, 2.5f, 2.5f, 2.5f, 2.5f);
-            hbLabel = UIKit.Fill(UIKit.Label(hbButton.transform, "HAND\nBRAKE", 12, UIKit.Text));
-            hbLabel.lineSpacing = 0.9f;
-            TouchZones.Block(hbButton.rectTransform);
-            gm.Handbrake.button = hbButton.rectTransform;
             ApplySettings();
         }
 
         public void ApplySettings()
         {
-            if (hbButton == null) return;
-            var s = SaveSystem.Data.settings;
-            hbButton.gameObject.SetActive(false); // no handbrake: steering alone drifts the car, as in Drifto
-            bool left = s.handbrakeButton == 2;
-            UIKit.Place(hbButton.rectTransform, new Vector2(left ? 0f : 1f, 0f), new Vector2(left ? 0f : 1f, 0f), new Vector2(left ? 20f : -20f, 34f), new Vector2(88f, 88f));
-            fps.gameObject.SetActive(s.showFps);
+            if (fps == null) return;
+            fps.gameObject.SetActive(SaveSystem.Data.settings.showFps);
         }
 
         public void Show(bool on)
@@ -223,7 +208,7 @@ namespace Slipline
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
                 hint.text = SaveSystem.Records(run.mode, gm.level).runs < 3
-                    ? "Slide a thumb on the lower screen to steer.\nSteer hard to kick the back out."
+                    ? "Slide a thumb sideways to steer: further = faster.\nNo brakes: a deep drift slows the car."
                     : "";
             }
             else if (run.phase == RunPhase.Driving && run.time < 0.8f)
@@ -247,23 +232,22 @@ namespace Slipline
             }
             else { countdown.text = ""; hint.text = ""; }
 
-            // handbrake button feedback
-            bool hb = gm.Handbrake.ButtonHeld;
-            hbFill.color = hb ? UIKit.Accent : new Color(0.1f, 0.06f, 0.18f, 0.78f);
-            hbButton.color = hb ? UIKit.Accent : new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.75f);
-            hbLabel.color = hb ? UIKit.DarkText : UIKit.Text;
-
-            // steering slider under the thumb
+            // steering slider: under the thumb, or (fixed centre) always in its place
             var st = gm.Steering;
-            SetSlider(st.Touching && gm.state == GameManager.State.Playing);
-            if (st.Touching)
+            bool fixedBar = st.mode == SliderSteering.SliderMode.Fixed;
+            bool showSlider = (st.Touching || fixedBar) && gm.state == GameManager.State.Playing;
+            SetSlider(showSlider);
+            if (showSlider)
             {
                 float k = canvas.scaleFactor > 0f ? 1f / canvas.scaleFactor : 1f;
                 float half = Screen.width * st.halfWidth * k;
-                var o = st.Origin * k;
-                sliderLine.anchoredPosition = o; sliderLine.sizeDelta = new Vector2(half * 2f, 6f);
+                var o = (st.Touching ? st.Origin : SliderSteering.FixedCentre) * k;
+                float thumb = st.Touching ? st.Thumb.x * k : o.x;
+                // the bar never runs off the screen, however wide the range
+                float left = Mathf.Max(8f, o.x - half), right = Mathf.Min(Screen.width * k - 8f, o.x + half);
+                sliderLine.anchoredPosition = new Vector2((left + right) * 0.5f, o.y); sliderLine.sizeDelta = new Vector2(right - left, 6f);
                 sliderCentre.anchoredPosition = o; sliderCentre.sizeDelta = new Vector2(2f, 18f);
-                sliderKnob.anchoredPosition = new Vector2(Mathf.Clamp(st.Thumb.x * k, o.x - half, o.x + half), o.y);
+                sliderKnob.anchoredPosition = new Vector2(Mathf.Clamp(thumb, left, right), o.y);
                 sliderKnob.sizeDelta = new Vector2(30f, 30f);
             }
 

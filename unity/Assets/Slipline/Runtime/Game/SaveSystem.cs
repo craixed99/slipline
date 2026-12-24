@@ -11,7 +11,6 @@ namespace Slipline
         public int steerMode;            // SliderSteering.SliderMode
         public int sensitivity = 1;      // 0 low, 1 medium, 2 high
         public bool invertSteering;
-        public int handbrakeButton = 1;  // 0 off, 1 right, 2 left
         public int camera = 1;           // ChaseCamera.Preset
         public int quality = 2;          // 0 low, 1 balanced, 2 high
         public bool showFps;
@@ -19,7 +18,8 @@ namespace Slipline
         public int sound = 2;            // 0 off, 1 quiet, 2 full
         public int music = 2;            // 0 off, 1 quiet, 2 full
 
-        public static readonly float[] SliderHalfWidths = { 0.30f, 0.22f, 0.16f };
+        /// <summary>Thumb travel to full steering, as a fraction of the screen width. Medium is Drifto's.</summary>
+        public static readonly float[] SliderHalfWidths = { 0.6f, 0.447f, 0.33f };
     }
 
     [Serializable]

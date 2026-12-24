@@ -11,12 +11,16 @@ rebuild can aim for the same *kind* of driving experience with original code, ar
   If you meant a different game, tell me and this document will be redone.
 - **What I could read:** the App Store listing and its reviews and version notes, the Google Play listing with
   reviews **and the developer's own replies**, and the Steam store data.
-- **What I could NOT do:** play the game, or watch gameplay video. This cloud environment cannot run iOS apps,
-  and I cannot view video. **Nothing below comes from hands-on play.** TouchArcade blocked automated access.
+- **What I could NOT do:** play the game. This cloud environment cannot run iOS apps, and TouchArcade blocked
+  automated access. **Nothing below comes from hands-on play.**
+- **Added 22–24 December:** four screen recordings of Drifto supplied by the project owner, measured frame by
+  frame. Those results are in "Measured from recordings" at the end and take precedence over the tables. The
+  game's code and files were not looked at, only what is visible on screen.
 - **Labels used below:**
   - **[S] Stated:** said by the developer or the store listing.
   - **[R] Reported:** said by players in reviews; reliable when several agree, but may describe an older version.
   - **[I] Inferred:** my estimate from the above plus genre knowledge. Must be checked by playing.
+  - **[M] Measured:** from the recordings.
   - **[?] Unknown:** not found anywhere; needs hands-on observation (see the checklist at the end).
 
 The game has changed a lot over time (reviews complain about handling and scoring changes after updates), so
@@ -28,14 +32,14 @@ reported behaviour may describe old versions.
 |---|---|---|
 | Available controls | One finger: "Throw a huge range of cars down … infinitely long roads with the tip of a single finger." | [S] App Store |
 | Steering input type | A horizontal **slider**. Players describe "just having to swipe". | [R] several reviews |
-| Analog or digital | Analog: the slider position sets the steering amount. Not tap or hold-left/hold-right. | [I] from "slider"; the exact mapping is [?] |
+| Analog or digital | Analog: the slider position sets how fast the car turns, in exact proportion (143°/s at full slider). | [M] |
 | Slider placement | Setting "dynamic slider": the slider appears wherever the thumb touches, instead of a fixed centred slider. One player asked for a "(partially) fixed control slider" instead of it appearing under the finger, and the developer agreed to add one. So both modes have existed. | [R] + developer reply |
 | Other control settings | Steering sensitivity, control scheme and invert options. | [R] Softonic summary, unverified |
 | Acceleration | Automatic. There is no throttle control. | [I] strong: single-finger control plus the brake findings below |
 | Brake / handbrake | **None.** Players ask for a handbrake because "you can never slow down or anticipate an upcoming turn"; another says "No brakes make it so that the faster cars feel worse to handle", and the developer agreed. | [R] + developer reply |
-| How a drift starts | Steering at speed: the rear steps out from steering alone, with no handbrake or brake. | [I] follows from no brake or handbrake |
-| Counter-steer | Moving the slider the other way during a slide. Whether the game adds any automatic counter-steer help is unknown. | [I] / [?] |
-| Releasing the finger | Unknown: does steering return to centre, or hold its last value? The request for a fixed slider "whenever I accidentally take my finger off" suggests lifting the finger changes steering. | [?] |
+| How a drift starts | From steering alone: once a turn needs more than about 4 m/s² of grip, the tail comes round smoothly. | [M] |
+| Counter-steer | Moving the slider the other way during a slide. No automatic help: with the slider centred the car only straightens as fast as its tyres pull it round. | [M] |
+| Releasing the finger | Unknown (the recordings never show it): does steering return to centre, or hold its last value? The request for a fixed slider "whenever I accidentally take my finger off" suggests lifting the finger changes steering. | [?] |
 | Gamepad (Steam) | "Full controller support", "Gamepad Recommended". | [S] Steam |
 
 ## Driving behaviour
@@ -66,8 +70,8 @@ reported behaviour may describe old versions.
 |---|---|---|
 | Orientation | Portrait only. A reviewer asked for landscape as an option. | [R] |
 | Presets | Close, Regular and Far. A player found Close best on the highway stage and Regular on the mountain stage. The App Store text has also mentioned other modes, including first person. | [R] / [S] |
-| Framing complaint | "it's almost impossible to see the upcoming turn if your car is already turning and you can never get the camera to correctly follow the car". **Our camera should look ahead along the road, not just follow the car's nose.** | [R] |
-| Height, angle, FOV, smoothing | Unknown. | [?] |
+| Framing complaint | "it's almost impossible to see the upcoming turn if your car is already turning and you can never get the camera to correctly follow the car". The recordings show why: the view follows the car's nose. | [R] / [M] |
+| Height, angle, FOV, smoothing | See "Camera" under "Measured from recordings". | [M] |
 
 ## Scoring and failure
 
@@ -86,34 +90,23 @@ reported behaviour may describe old versions.
 1. **Steering control:** our current game steers with **left/right screen halves**. That was an assumption, and it
    is not how Drifto works. The Unity version uses an **analog horizontal slider**: one thumb, dynamic by default
    (it centres where you touch), with a fixed option. Keyboard and gamepad map to the same analog value.
-2. **No brake or handbrake in the main mode:** our drift button becomes an optional assist that is off by default.
-   Throttle stays automatic.
+2. **No brake and no handbrake.** Throttle stays automatic.
 3. **Difficulty comes from speed and grip, not narrowing roads:** each car's top speed and grip set its
    difficulty. A gentle grip drop-off over a run is the documented approach, and the developer disliked it, so it
    will be a tunable curve that can be switched off.
-4. **Camera:** close, regular and far presets, plus **road look-ahead**, which fixes the camera complaint above.
+4. **Camera:** close, regular and far presets. Regular follows the car's nose exactly as measured.
 5. **Scoring:** angle and speed, a multiplier that builds while drifting, and a minimum angle and duration so
    fishtailing doesn't pay. Reverse entries and similar bonuses can come later.
 6. **Physics:** fixed timestep, independent of frame rate. Quick grip recovery when the car straightens, but
    speed should not jump back unrealistically.
 
-## Hands-on checklist (please play Drifto for 10 minutes and answer)
+## Still unknown (needs someone playing Drifto)
 
-Drifto is free on the App Store, so you can play it on your iPhone. These answers replace the [?] entries above.
-
-1. Put your thumb down and slide it slowly sideways. Does steering scale with distance (analog), or snap fully to
-   one side? Roughly how far (in thumb widths) is full lock?
-2. Lift your finger mid-corner. Does the car straighten, or keep its last steering?
-3. In Settings, list every control and camera option exactly as named.
-4. On a straight, does the car speed up forever, or reach a fixed top speed? Roughly how many seconds to full
-   speed?
-5. Hold a small steering input at speed. Does the rear slide out on its own, or does it need a big, sudden input?
-6. Mid-drift, move your thumb the other way. Does the car snap straight, or swing gently into the other
-   direction?
-7. Which kills the run: touching the road edge, leaving the road onto grass, or only hitting walls/objects?
-8. What triggers the multiplier, what resets it, and what is the highest you've seen?
-9. Screenshot gameplay on two stages (Touge and Wangan, if you have them). They help me match camera height,
-   angle and how much road is visible. I'll only use them for proportions, never to copy art.
+1. Lift your finger mid-corner: does the slider jump back to the middle, or stay where it was?
+2. Hold the slider all the way to one side at speed: does the car spin round, or stop at some angle?
+3. On a very long straight, does the car keep getting faster past 105 km/h? The project owner says it does; the
+   recordings never drive straight for more than two seconds.
+4. Is the reversed steering direction seen in the recordings Drifto's default, or the owner's setting?
 
 ## Sources
 
@@ -122,82 +115,79 @@ Drifto is free on the App Store, so you can play it on your iPhone. These answer
 - Steam store data, "Drifto: Infinite Touge": <https://store.steampowered.com/app/2949020/>
 - Softonic summary (secondary): <https://drifto.en.softonic.com/iphone>
 
-## Measured from a gameplay recording (22 Dec 2026)
+## Measured from recordings
 
-Source: a 22-second iPhone screen recording of Drifto supplied by the project owner (588×1280, 60 fps),
-read frame by frame at 2–4 frames per second using the speedometer Drifto shows next to the car. These
-are **observed** values from one run of one car; angles are estimated by eye from the frames, ±5°.
+Four iPhone screen recordings supplied by the project owner (588×1280, 60 fps): a road (22 s), a car park (28 s),
+a car park with a spiral ramp (43 s) and a car park with Drifto's drift-angle gauge switched on (20 s). The
+speedometer, the slider, the angle gauge and the car's surroundings were read in every frame. The handling numbers
+come from the third and fourth recording, which show the same car.
 
-| | Drifto (recording) | Slipline (Kestrel S, same test in CoreTests `--drifto-compare`) |
-|---|---|---|
-| Speed from 40 km/h, straight | 50 / 60 / 68 / 76 km/h at 0.5 / 1 / 1.5 / 2 s | 50 / 58 / 66 / 72 km/h |
-| Top speed | ~100 km/h (plateau 99–101) | 106 km/h, still creeping up (112 parameter) |
-| Drift entry | rear visibly out ~0.25–0.5 s after the steer | 8° at 0.5 s, 20° at 0.75 s |
-| Held drift angle | ~25–35° | 25° (half steer), 33° (¾), 42° (full) |
-| Speed in a long drift | rises ~4 km/h in the first second (80→85), then falls ~3.5 km/h per s (85→76.5 over 2.5 s) | ¾ steer: 82→69 over 3 s (−4.3 km/h/s); half steer: −0.7 km/h/s |
-| Control | a horizontal slider near the bottom (about 80% down): a white dot follows the finger, a dark dot marks the centre | same idea (Slipline's slider) |
-| Camera | low chase camera, about 20° down to the car, horizon about 28% from the top; follows the direction of travel, so the car's body is seen turned 25–35° in a drift; no roll (corrected after the second recording) | was high and steep, with a small roll in drifts |
-| Car on screen | about 25% of the screen width (35–40% in the tightest frames), centred, about 57% down | about 15% of the screen width |
-| Road | two lanes with a yellow centre line and white edge lines, guardrails, grass verge; **about 2.5–3.5 car widths wide (≈ 6–7 m)** | 13 m wide (about 7 car widths) |
-| Scoring | points count up live during a drift (small numbers: 235 in a 22 s run); multiplier ×1 → ×2 at ~5.5 s → ×3 at ~17 s | drift "pot" banks when the drift ends |
-| Run end | at 20 s, after the car ran wide at the edge; offers "Continue run?" (ad) | run ends when leaving the road |
+### Measured handling
 
-Conclusions: Slipline's drift physics is already in Drifto's range (entry time, angle, speed loss). The large
-differences are presentation and difficulty: Drifto's camera is about twice as close (car twice as big on
-screen) and its road is about half as wide. Small physics differences: Drifto accelerates slightly harder
-from 40–76 km/h and tops out at ~100 km/h.
+Drifto's car keeps two directions apart: where the nose points and where the car travels. The drift angle is what
+lies between them. Four rules describe everything seen in the recordings:
 
-### Applied to Slipline (22 Dec 2026)
+1. **The slider turns the nose.** Turn rate = slider position × 143°/s. Exactly in proportion, with no delay, and the
+   same at every speed above about 36 km/h and at every drift angle. Full slider is 0.447 of the screen width from
+   the centre; the owner uses up to about 60% of that.
+2. **The engine pushes along the nose:** 9.0 m/s² × (1 − (speed / 107.6 km/h)^3.1).
+3. **The tyres pull the direction of travel towards the nose:** 4.3 + 17.3 × sin(drift angle)^1.5 m/s². A turn that
+   needs less than 4.3 m/s² therefore doesn't slide at all, and a deeper drift turns tighter.
+4. **Sliding costs speed:** 22.5 × sin(drift angle)^3.15 m/s². Next to nothing at 20°, 2.5 m/s² at 30°, 7.6 m/s² at
+   45°, 11 m/s² at 53°. A deep drift is the only brake.
 
-- Camera: Regular preset 7.6 m up, 6.2 m back, car centred ~60% down the screen; no roll; follows the
-  direction of travel more (road bias 0.55 → 0.3).
-- Road: 13 m → 7.4 m wide on every level.
-- Handling: every car's drive force ×1.18 and top speed ×0.92 (`VehicleParams.WithGameTune`):
-  40→75 km/h in 2 s, top ~100 km/h.
-- Scoring: points count into the total live while drifting; losing control keeps the points and resets
-  the multiplier; the multiplier rises slowly (x2 after 4 s of drift, x3 after 12 s, x4 after 24 s).
+**How well it fits.** Started once at the beginning and given nothing but the recorded slider, these rules follow the
+fourth recording for 17 s to within 0.5° of drift angle and 0.6 km/h (rms; 1.6° at worst), and the third for 41 s to
+within 1.6 km/h. `CoreTests` repeats both comparisons with the game's own code on every run (data in
+`unity/CoreTests/recordings`).
 
-### Second recording (22 Dec 2026, 28 s, a multi-storey car park level)
+| Slider held for 2.5 s from 85 km/h | 5% | 10% | 15% | 20% | 25% | 30% | 35% | 40% |
+|---|---|---|---|---|---|---|---|---|
+| Drift angle | grips | 10° | 20° | 29° | 36° | 42° | 46° | 48° |
 
-- Same car, same HUD. Speed and score are drawn next to the car (speed on its left, score and multiplier on
-  its right) and move with it.
-- Camera measured on straight frames of both recordings: horizon about 28% from the top, car about 25% of
-  the screen width, 57% down. That is a low camera (about 20° down to the car), not the steep one first
-  estimated; Slipline's camera was changed to match (Regular: 4.7 m up, 12.1 m back, 65° FOV).
-- Multiplier: x2 at about 5.5 s, x3 at about 12 s of mostly continuous drifting; it fell back one step
-  (x3 → x2) during a stretch of grip driving and climbed again, rather than resetting to x1.
-- Speeds while drifting stay between 70 and 100 km/h; the run ended at 26 s on hitting a pillar (score 525).
-- The level is an open car park with pillars and painted arrows instead of a road with edges.
+**Limits.** The recordings reach 53° of drift and 60% slider. Beyond that the rules are extrapolated. The spiral ramp's
+slope (1.5 m/s²) was fitted, not seen. Other Drifto cars will differ; the first recording's car accelerated less.
 
-### Momentum (owner's observation, 22 Dec 2026)
+**Corners in the recordings:** entered at about 100 km/h, slowing the car to 65–80 km/h; mean radius of the car's
+path 27–45 m, turns of 60–170°.
 
-The project owner reports that in Drifto the car keeps accelerating the longer you don't drift. Slipline now
-builds a top-speed bonus while the car grips (+2% of top speed per second, up to +50%: about 100 km/h
-normally, up to ~150 km/h after a long run without drifting); drifting or the handbrake takes it away
-(−25% per second). Parameters: `gripSpeedGain`, `maxSpeedBoost`, `driftSpeedLoss` in VehicleParams.
-The rate and the cap are estimates; Drifto's own values are unknown.
+### Controls
 
-### Drift line (owner feedback, 23 Dec 2026)
+- A bar about 80% of the way down the screen with a fixed centre; a dot follows the finger.
+- **Moving the dot left turns the car right**, in all four recordings, as if pushing the car's tail.
+- The dot is drawn about 55 ms later than the car reacts.
 
-"Sliding off the track" in drifts: a held drift ran too wide for the narrow roads (radius 40 m at ¾ steer,
-75 km/h). Added `driftCarve` (0.7/s): while sliding (from about 9° of drift angle), the whole car turns
-further into the corner in proportion to the drift angle, keeping drift angle and speed. A held ¾-steer
-drift now holds a 23 m line at 75 km/h (half steer 28 m, full steer 16 m). Tunable live in the Tune panel.
+### Camera
 
-### Camera in drifts (both recordings, frame by frame, 23 Dec 2026)
+- **The view follows the car's nose**, about 0.085 s behind. In a drift the car is still seen almost from behind while
+  the road and the smoke swing out to the side. (An earlier version of this document said that the camera follows the
+  direction of travel. That was wrong.)
+- The camera itself swings round behind the car slightly later, about 0.13 s.
+- 8.3 m behind the car and 3.8 m up at every speed (a ratio of 2.17, sized from the car), tilted 20° down, no roll.
+- The view widens with speed: vertical field of view 63° + 0.17° per km/h, about 81° at 103 km/h.
+- The car's body leans outward about 1.7° per g, about 3° at most.
 
-- During a held drift the smoke and skid trails run straight down the screen and the car's body is seen
-  turned 20–35°: the camera faces the direction of travel, not the nose and not the road ahead.
-- On drift entry the trails lean 25–30° for a moment, then straighten: the camera turns after the car with
-  a short lag (estimate 0.2–0.4 s).
-- No roll; the horizon stays level. The car stays roughly centred left-right, drifting a little toward the
-  inside of the turn.
-- Slipline: road bias 0 (was 0.3), yaw smoothing 4/s (time constant 0.25 s), speed FOV +3° (was +6°), no
-  roll. The lag is estimated from 5–10 fps frames.
+### Scoring and the rest
 
-### Drift start and depth (owner feedback, 24 Dec 2026)
+- Points count up live during a drift (small numbers: 235 in a 22 s run). Multiplier ×2 at about 5.5 s and ×3 at
+  12–17 s of mostly continuous drifting; it drops back one step at a time.
+- Speed is shown on the car's left, score and multiplier on its right.
+- Smoke starts at 5–6° of drift.
+- The road is about 2.5–3.5 car widths wide. The car park has no road edges; the runs ended at a pillar.
 
-"Leans way too much into the drift, initiates the drift way too early." Changes (`VehicleParams.WithGameTune`):
-rear grip +0.1 (drift now starts at 50% steering instead of 40%, after ~0.85 s instead of ~0.6 s at
-80 km/h), drift angle cap ×0.8 (now about 22–36°, Drifto 25–35°), drift carve 1.0 to keep the tight line
-(¾ steer: 22 m at 78 km/h). Body lean (visual roll) cut from 3.2° to 1.2° per g, max 3°.
+## What Slipline does with this
+
+**Same as measured:** the four rules (`DriftVehicleSim`; Kestrel S has exactly these numbers, the other cars differ by
+up to about 15% according to their data sheets), the Regular camera, the slider's range at Medium sensitivity, smoke
+onset, body lean.
+
+**Our own, because Drifto's behaviour isn't known:**
+
+- *Spin guard:* past 57° of drift, steering further into the slide fades out, so the car can't pass 83°.
+- *Speed build-up:* after 2 s without drifting the top speed grows by 2% per second, up to +35%; drifting takes it
+  away. The owner reports that Drifto's car keeps getting faster; the rate and the limit are guesses.
+- *Lifting the thumb* centres the steering.
+- *Steering direction and slider style* are settings. Drifto as recorded = Steering slider "Fixed centre" and Invert
+  steering "On"; Slipline's defaults are the other way round.
+- *Grass* has 62% of the grip. *Slopes* pull with 85% of gravity.
+- *Corner sizes* (21 m and up in the car park, 26 m and up elsewhere) were widened to suit this handling.

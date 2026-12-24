@@ -20,16 +20,16 @@ That happens on the first cloud build, which waits for the `UNITY_EMAIL` and `UN
 unity/
   Assets/Slipline/
     Core/          engine-free C# (asmdef: noEngineReferences)    ← unit-tested with dotnet
-      Physics/     VehicleParams, DriftVehicleSim (tyre model, stabiliser, analog drift angle)
+      Physics/     VehicleParams, DriftVehicleSim (handling law measured from Drifto recordings)
       Track/       TrackPath (clothoid centreline, projection queries), TestCourse
-      Driving/     DriveSession (fixed 120 Hz stepping, surface, off-road), SteerBot (test/attract driver)
+      Driving/     DriveSession (fixed 120 Hz stepping, surface, off-road), SteerBot (planning driver for tests and the menu)
     Runtime/       Unity MonoBehaviours (asmdef refs Core + Input System)
       VehicleTuning      ScriptableObject: inspector tuning, live during play
       SliderSteering     one-thumb analog slider (dynamic/fixed), keyboard, gamepad
       VehicleController  runs DriveSession, interpolates, animates suspension and wheels
       CarRig             PLACEHOLDER car body (Stage 6 replaces it)
       RoadBuilder        streamed road chunks, kerbs, ground
-      ChaseCamera        portrait framing presets + road look-ahead
+      ChaseCamera        portrait framing presets, follows the car's nose
       DevHud             telemetry, slider visual, toggles, live tuning sliders (safe-area aware)
       PhysicsTestBootstrap  builds the test scene at runtime
       MaterialLibrary    runtime materials from a Resources template
@@ -66,16 +66,20 @@ Rules the design follows:
 
 | Reused | How |
 |---|---|
-| Vehicle model and the play-tested tuning | Ported line by line to C# (`DriftVehicleSim`), then extended for analog control. |
-| Per-kg car baseline | `VehicleParams.FromBaseline` (same formulas as `src/cars/cars.ts`). |
+| Vehicle model and the play-tested tuning | Ported line by line to C# at first; replaced on 24 Dec 2026 by the law measured from Drifto recordings. |
+| Car data sheets | Exported from `src/cars/cars.ts` by `npm run export-cars`; `VehicleParams.WithGameTune` turns them into handling. |
 | Clothoid road and projection queries | `TrackPath` (same approach as `src/world/Track.ts`). |
-| Bot drivers used as physics tests | `SteerBot` + `CoreTests` (port of `tests/physics.test.ts`, plus new analog checks). |
+| Bot drivers used as physics tests | The idea: `SteerBot` + `CoreTests` drive every level. |
 | Game rules (grass grip and drag, off-road distance) | `DriveSession`. |
 | Camera presets, HUD ideas, car designs | Reference only; reimplemented. |
 
 The Three.js game stays untouched and keeps deploying at the site root until the Unity version reaches parity.
 
 ## Physics findings from this stage (measured by CoreTests)
+
+**Superseded on 24 December 2026.** These numbers belong to the first Unity handling (a tyre model with a
+stabiliser). The game now uses the law measured from Drifto recordings: see "Measured handling" in
+[drifto-reference.md](drifto-reference.md).
 
 | Check | Result |
 |---|---|
