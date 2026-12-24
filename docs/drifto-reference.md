@@ -194,3 +194,10 @@ drift now holds a 23 m line at 75 km/h (half steer 28 m, full steer 16 m). Tunab
   inside of the turn.
 - Slipline: road bias 0 (was 0.3), yaw smoothing 4/s (time constant 0.25 s), speed FOV +3° (was +6°), no
   roll. The lag is estimated from 5–10 fps frames.
+
+### Drift start and depth (owner feedback, 24 Dec 2026)
+
+"Leans way too much into the drift, initiates the drift way too early." Changes (`VehicleParams.WithGameTune`):
+rear grip +0.1 (drift now starts at 50% steering instead of 40%, after ~0.85 s instead of ~0.6 s at
+80 km/h), drift angle cap ×0.8 (now about 22–36°, Drifto 25–35°), drift carve 1.0 to keep the tight line
+(¾ steer: 22 m at 78 km/h). Body lean (visual roll) cut from 3.2° to 1.2° per g, max 3°.

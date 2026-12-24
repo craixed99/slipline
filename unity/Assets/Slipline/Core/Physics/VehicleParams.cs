@@ -115,7 +115,7 @@ namespace Slipline.Core
         /// drift angle, so a held drift tightens its line instead of washing wide. Drift angle and speed are
         /// kept. 0 = pure tyre physics.
         /// </summary>
-        public float driftCarve = 0.7f;
+        public float driftCarve = 1.0f;
         /// <summary>Yaw damping (1/s).</summary>
         public float yawDamping = 0.35f;
         /// <summary>Damping of the drift-angle rate. Stops held slides from see-sawing.</summary>
@@ -147,12 +147,20 @@ namespace Slipline.Core
         /// from 40–80 km/h and a top speed around 100 km/h.
         /// </summary>
         public const float GamePowerScale = 1.18f, GameTopSpeedScale = 0.92f;
+        /// <summary>
+        /// Owner feedback (Dec 2026): drifts started too easily and went too deep. More rear grip (+0.1) moves
+        /// the start of a drift from 40% to 50% of steering and makes it build more gradually; the drift angle
+        /// is capped lower (×0.8: about 22–36°, Drifto 25–35°).
+        /// </summary>
+        public const float GameRearGripAdd = 0.1f, GameDriftAngleScale = 0.8f;
 
         public VehicleParams WithGameTune()
         {
             var c = Clone();
             c.engineForce *= GamePowerScale;
             c.topSpeed *= GameTopSpeedScale;
+            c.rearGripBias += GameRearGripAdd;
+            c.maxDriftAngle *= GameDriftAngleScale;
             return c;
         }
 

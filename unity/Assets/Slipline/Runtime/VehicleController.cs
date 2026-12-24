@@ -27,7 +27,7 @@ namespace Slipline
 
         [Header("Suspension feel")]
         [Tooltip("Body roll per g of lateral acceleration (degrees).")]
-        public float rollPerG = 3.2f;
+        public float rollPerG = 1.2f; // body lean: subtle (owner feedback: it leaned far too much)
         [Tooltip("Body pitch per g of longitudinal acceleration (degrees).")]
         public float pitchPerG = 2.0f;
         public float suspensionFrequency = 2.2f;
@@ -155,7 +155,7 @@ namespace Slipline
             if (visual == null) CarRig.Build(this, entry.paints.Length > 0 ? entry.paints[paint % entry.paints.Length].color : Color.grey);
         }
 
-        const float MaxRoll = 7f, MaxPitch = 4f; // degrees, at the most extreme
+        const float MaxRoll = 3f, MaxPitch = 2.5f; // degrees, at the most extreme
 
         void AnimateVisuals(float dt)
         {
