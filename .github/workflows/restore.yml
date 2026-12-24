@@ -1,0 +1,49 @@
+name: Put an earlier build back online
+
+# Publishes the finished build of an earlier "Test, build and deploy" run again, in about a minute and without
+# rebuilding. Start it in the Actions tab, or: gh workflow run restore.yml -f run_id=<digits in the run's URL>
+# GitHub keeps finished builds for 90 days.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Which run to put back online (the digits in its URL)
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: site
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-webgl
+          path: unity-build
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Place the Unity build at /unity/
+        run: |
+          index=$(find unity-build -name index.html | head -n 1)
+          test -n "$index"
+          mkdir -p site/unity
+          cp -R "$(dirname "$index")"/. site/unity/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -109,8 +109,13 @@ jobs:
           path: build/WebGL
 
   pages:
-    needs: [web, unity-webgl]
-    if: always() && needs.web.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [web, licence-check, unity-webgl]
+    # Only a complete site goes online. When the Unity build fails, or a newer push cancels it, the live game
+    # stays as it is (publishing without it would take /unity/ offline).
+    if: >-
+      !cancelled() && needs.web.result == 'success'
+      && (needs.unity-webgl.result == 'success' || needs.licence-check.outputs.unity == 'false')
+      && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
