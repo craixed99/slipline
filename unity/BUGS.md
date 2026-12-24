@@ -62,7 +62,7 @@ Updated with every milestone. Newest first within each section.
 
 ## Nothing glowed in builds (24 Dec 2026)
 
-- Ceiling lamps, headlights, tail lights and the start banner use the emissive material templates, but Unity 6.7
+- Ceiling lamps, headlights, tail lights and the banner over the finish line use the emissive material templates, but Unity 6.7
   removed the `_EMISSION` keyword from them: URP now keeps it only with `RealtimeDirectEmission` set, and
   `ProjectSetup` set no flag. Found by reading the materials in the published `WebGL.data`.
 - Fixed in `ProjectSetup`; the build now stops if the templates lose the keyword.

@@ -245,6 +245,21 @@ namespace Slipline
             return hill ? z - Drop(beyondEdge - kerbWidth - shoulderWidth) : z;
         }
 
+        // The road begins this far behind the course (m): the car starts near the first sample, and the camera
+        // sees the ground behind it.
+        const float LeadIn = 20f;
+
+        /// <summary>Distance along the course of road row i; the first row is the start of the lead-in.</summary>
+        static float Along(int i) => i == 0 ? -LeadIn : i * TrackPath.Spacing;
+
+        /// <summary>Track sample of road row i, with the first row moved straight back by the lead-in.</summary>
+        TrackSample Row(int i)
+        {
+            var sm = track.Get(i);
+            if (i == 0) { sm.x -= Mathf.Cos(sm.heading) * LeadIn; sm.y -= Mathf.Sin(sm.heading) * LeadIn; }
+            return sm;
+        }
+
         void BuildRoad(Mesh mesh, int i0, int i1)
         {
             rv.Clear(); rn.Clear(); ruv.Clear();
@@ -254,11 +269,11 @@ namespace Slipline
             const int Cols = 8; // shoulder L, kerb outer L, kerb inner L, road L, road R, kerb inner R, kerb outer R, shoulder R
             for (int k = 0; k < n; k++)
             {
-                var sm = track.Get(i0 + k);
+                var sm = Row(i0 + k);
                 float nx = -Mathf.Sin(sm.heading), ny = Mathf.Cos(sm.heading); // left normal
                 float h = sm.half, kw = kerbWidth, sw = shoulderWidth;
-                float along = (i0 + k) * TrackPath.Spacing;
-                float z = track.Z(along);
+                float along = Along(i0 + k);
+                float z = track.Z(Mathf.Max(0f, along));
                 Vector3 P(float lat, float y) => new Vector3(sm.x + nx * lat, y + z, sm.y + ny * lat);
                 float su = city ? sw / 3f : 1f; // pavement slabs keep their size
                 float sv = park ? along / 5f : along / 6f;
@@ -285,10 +300,10 @@ namespace Slipline
             int baseR = rv.Count;
             for (int k = 0; k < n; k++)
             {
-                var sm = track.Get(i0 + k);
+                var sm = Row(i0 + k);
                 float nx = -Mathf.Sin(sm.heading), ny = Mathf.Cos(sm.heading);
-                float along = (i0 + k) * TrackPath.Spacing;
-                float z = track.Z(along);
+                float along = Along(i0 + k);
+                float z = track.Z(Mathf.Max(0f, along));
                 Vector3 P(float lat, float y) => new Vector3(sm.x + nx * lat, y + z, sm.y + ny * lat);
                 float sv = park ? along / 5f : along / 6f;
                 AddV(P(-sm.half - kerbWidth, kerbTop), new Vector2(0f, sv));
@@ -326,7 +341,7 @@ namespace Slipline
                 int b = rv.Count;
                 for (int k = 0; k < n; k++)
                 {
-                    var sm = track.Get(i0 + k);
+                    var sm = Row(i0 + k);
                     float nx = -Mathf.Sin(sm.heading) * side, ny = Mathf.Cos(sm.heading) * side; // outward
                     float z = track.Z((i0 + k) * TrackPath.Spacing);
                     float l0 = sm.half + kerbWidth + shoulderWidth;
@@ -388,7 +403,7 @@ namespace Slipline
             // side = +1 left, -1 right (lateral positive = left)
             for (int i = a; i < b; i++)
             {
-                var s0 = track.Get(i); var s1 = track.Get(i + 1);
+                var s0 = Row(i); var s1 = Row(i + 1);
                 float z0 = track.Z(i * TrackPath.Spacing), z1 = track.Z((i + 1) * TrackPath.Spacing);
                 float lat0 = side * (s0.half + kerbWidth + railOffset), lat1 = side * (s1.half + kerbWidth + railOffset);
                 Vector3 P0(float lat, float y) => new Vector3(s0.x - Mathf.Sin(s0.heading) * lat, y + z0, s0.y + Mathf.Cos(s0.heading) * lat);
