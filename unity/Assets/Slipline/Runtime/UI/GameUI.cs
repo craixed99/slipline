@@ -106,7 +106,7 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // Main menu
 
-        Text menuCar, modeBest;
+        Text modeBest;
         UIKit.Btn endlessCard, sprintCard;
 
         void BuildMenu()
@@ -139,12 +139,6 @@ namespace Slipline
             UIKit.Place(sprintCard.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2((w + 30f) / 2f - 4f, 34f));
             modeBest = UIKit.Label(menu, "", 12, UIKit.Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
             UIKit.Place(modeBest.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 350f), new Vector2(340f, 18f));
-
-            // chosen car, tap for the garage
-            var carChip = UIKit.Button(menu, "", Color.clear, UIKit.Text, 13, ShowGarage);
-            UIKit.Place(carChip.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 372f), new Vector2(280f, 28f));
-            menuCar = carChip.label;
-            menuCar.font = UIKit.Light;
         }
 
         void SelectMode(GameMode m)
@@ -172,9 +166,6 @@ namespace Slipline
                 card.bg.color = on ? UIKit.Accent : Color.clear;
                 card.label.color = on ? UIKit.Text : UIKit.Muted;
             }
-            var entry = CarCatalog.Get(gm.CarIndex);
-            string paint = entry.paints.Length > 0 ? entry.paints[gm.PaintIndex % entry.paints.Length].name : "";
-            menuCar.text = entry.displayName.ToUpperInvariant() + "   \u00b7   " + paint + "   \u203a";
         }
 
         // ------------------------------------------------------------------------------------
