@@ -22,7 +22,7 @@ unity/
     Core/          engine-free C# (asmdef: noEngineReferences)    ← unit-tested with dotnet
       Physics/     VehicleParams, DriftVehicleSim (handling law measured from Drifto recordings)
       Track/       TrackPath (clothoid centreline, projection queries), TestCourse
-      Driving/     DriveSession (fixed 120 Hz stepping, surface, off-road), SteerBot (planning driver for tests and the menu)
+      Driving/     DriveSession (fixed 120 Hz stepping, surface, off-road), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu, on ShowRoad)
     Runtime/       Unity MonoBehaviours (asmdef refs Core + Input System)
       VehicleTuning      ScriptableObject: inspector tuning, live during play
       SliderSteering     one-thumb analog slider (dynamic/fixed), keyboard, gamepad

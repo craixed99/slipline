@@ -135,7 +135,7 @@ namespace Slipline
 
         public PillarField Pillars { get; private set; }
 
-        void BuildWorld(TrackPath track, float startS, float startSpeed, LevelId lvl)
+        void BuildWorld(TrackPath track, float startS, float startSpeed, LevelId lvl, float runAhead = 0f)
         {
             if (road != null) Destroy(road.gameObject);
             if (fx != null) Destroy(fx.gameObject);
@@ -152,6 +152,7 @@ namespace Slipline
             }
             road = new GameObject("Road").AddComponent<RoadBuilder>();
             road.Init(track, car.transform, lvl, Pillars);
+            if (runAhead > 0f) car.RunAhead(runAhead);
             look.SetLevel(lvl);
             road.BuildAll(car.Session.q.s);
             fx = TyreEffects.Create(car);
@@ -184,10 +185,11 @@ namespace Slipline
         {
             Time.timeScale = 1f;
             menuSeed = UnityEngine.Random.Range(1, int.MaxValue);
-            BuildWorld(ProceduralCourse.Endless(menuSeed), StartS, 18f, LevelId.Countryside);
-            car.botDriving = true;
+            car.showDriving = true;
+            car.botDriving = false;
             car.controlsEnabled = true;
             car.respawnWhenOffRoad = true;
+            BuildWorld(ShowRoad.Create(menuSeed), StartS, ShowRoad.StartSpeed, LevelId.Countryside, 2.5f); // opens mid-drift
             steering.inputEnabled = false;
             steering.Release();
             SetState(State.Menu);
@@ -233,7 +235,7 @@ namespace Slipline
             var entry = CarCatalog.Get(CarIndex);
             Run.SetBody(entry.length, entry.width);
             car.Session.AfterStep = () => Run.Step(DriveSession.Dt);
-            car.botDriving = false;
+            car.botDriving = car.showDriving = false;
             car.controlsEnabled = false;
             car.respawnWhenOffRoad = false;
             steering.inputEnabled = true;

@@ -141,6 +141,15 @@ namespace Slipline.Core
             return (px, py, h);
         }
 
+        /// <summary>Curvature at distance s (1/m, positive = turning left).</summary>
+        public float CurvatureAt(float s)
+        {
+            float f = s / Spacing;
+            int i = Math.Max(BaseIndex, Math.Min(EndIndex - 2, (int)MathF.Floor(f)));
+            float t = MathF.Max(0f, MathF.Min(1f, f - i));
+            return Get(i).k + (Get(i + 1).k - Get(i).k) * t;
+        }
+
         /// <summary>
         /// Project a position onto the road, searching near <paramref name="hint"/> (the previous
         /// result's index). Cheap enough to call every physics step.

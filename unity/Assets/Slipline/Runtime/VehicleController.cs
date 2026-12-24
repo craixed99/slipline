@@ -37,6 +37,8 @@ namespace Slipline
         [Tooltip("Respawn on the road when the car leaves it (physics test scene).")]
         public bool respawnWhenOffRoad = true;
         public bool botDriving;
+        [Tooltip("Long, clean drifts on the menu road (ShowRoad).")]
+        public bool showDriving;
 
         [Header("Game")]
         [Tooltip("False: no steering or throttle (countdown, crash).")]
@@ -50,7 +52,8 @@ namespace Slipline
         /// <summary>The car from the catalogue now fitted (null for the default rig).</summary>
         public CarEntry Entry { get; private set; }
 
-        readonly SteerBot bot = new SteerBot { style = 0.35f }; // the menu car shows off a little
+        readonly SteerBot bot = new SteerBot { style = 0.35f }; // any road: run-out after the finish, developer overlay
+        readonly ShowDriver show = new ShowDriver();            // the menu
         bool ownsTuning;
         float wheelSpin, rearSpin;
         Vector2 rollPitch, rollPitchVel;
@@ -61,13 +64,22 @@ namespace Slipline
             Sim = new DriftVehicleSim(tuning.parameters);
             Session = new DriveSession(Sim, track);
             Session.Respawn(startS, startSpeed);
+            show.Reset();
             rollPitch = rollPitchVel = Vector2.zero;
+            ApplyPose(1f);
+        }
+
+        /// <summary>Drives on for a moment unseen, so that a scene can open in the middle of a drift.</summary>
+        public void RunAhead(float seconds)
+        {
+            for (int i = 0; i < seconds / DriveSession.Dt; i++) Session.StepOnce(ReadInput(Session));
             ApplyPose(1f);
         }
 
         VehicleInput ReadInput(DriveSession s)
         {
-            float steer = botDriving ? bot.Update(s.car, s.track, s.q.s, DriveSession.Dt)
+            float steer = showDriving ? show.Update(s.car, s.track, s.q, DriveSession.Dt)
+                                     : botDriving ? bot.Update(s.car, s.track, s.q.s, DriveSession.Dt)
                                      : steering != null ? steering.Steer : 0f;
             if (!controlsEnabled) { LastSteer = 0f; LastThrottle = 0f; return default; }
             LastSteer = steer;
@@ -85,6 +97,7 @@ namespace Slipline
             {
                 OffRoadCount++;
                 Session.Respawn(Session.q.s, 12f);
+                show.Reset();
             }
             ApplyPose(Session.Alpha);
             AnimateVisuals(Time.deltaTime);

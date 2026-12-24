@@ -45,6 +45,7 @@ static class Program
         ProceduralGeometry();
         ScorerRules();
         Runs(p);
+        MenuDrive(p);
         Sound(p, args.SkipWhile(a => a != "--wav").Skip(1).FirstOrDefault());
 
         Console.WriteLine();
@@ -441,6 +442,63 @@ static class Program
         var run = Drive(p, ProceduralCourse.Sprint(SprintSeed(style), 3005f, style), style, GameMode.Sprint, 3005f, 300f, 0.1f, out float top, out float drifting);
         bool ok = run.phase == RunPhase.Finished && run.resets <= 1;
         return new[] { $"{style} start to finish", ok ? "ok" : "", $"3 km in {run.time:F0} s, {run.resets} resets, top {top:F0} km/h, {run.scorer.total} points" };
+    }
+
+    /// <summary>
+    /// The car behind the menu must look effortless: one steady drift per bend, one swing into the next, always near
+    /// the middle of the road. Tried with cars that grip less and more than the one the road was drawn for.
+    /// </summary>
+    static void MenuDrive(VehicleParams p)
+    {
+        var light = new VehicleParams { mass = 1250f, inertia = 1164f, engineForce = 7837.5f, topSpeed = 30f, rearGripBias = 0.8f, maxSteer = 0.6f }.WithGameTune();
+        var quick = new VehicleParams { mass = 1750f, inertia = 2184f, engineForce = 13860f, topSpeed = 34f, frontDrive = 0.35f, grip = 1.7f }.WithGameTune();
+        foreach (var (name, pars) in new[] { ("reference car", p), ("light coupe", light), ("quick all-wheel drive", quick) })
+        {
+            int off = 0, reversals = 0, bends = 0; float side = 0f, uneven = 0f, seconds = 0f;
+            foreach (int seed in new[] { 3, 8 })
+            {
+                var car = new DriftVehicleSim(pars);
+                var ses = new DriveSession(car, ShowRoad.Create(seed));
+                ses.Respawn(5f, ShowRoad.StartSpeed);
+                var driver = new ShowDriver();
+                float turnPoint = 0f, dir = 0f;
+                var bend = new List<float>(); // drift angles since the car went past 28°
+                for (float t = 0f; t < 60f; t += Dt)
+                {
+                    float steer = driver.Update(car, ses.track, ses.q, Dt);
+                    ses.StepOnce(VehicleInput.Auto(steer));
+                    if (ses.offRoad) { off++; break; }
+                    side = MathF.Max(side, MathF.Abs(ses.q.lateral));
+                    // steering reversals of more than 5% of the slider
+                    if (dir >= 0f && steer < turnPoint - 0.05f) { if (dir > 0f) reversals++; dir = -1f; turnPoint = steer; }
+                    else if (dir <= 0f && steer > turnPoint + 0.05f) { if (dir < 0f) reversals++; dir = 1f; turnPoint = steer; }
+                    turnPoint = dir > 0f ? MathF.Max(turnPoint, steer) : dir < 0f ? MathF.Min(turnPoint, steer) : turnPoint;
+                    // how much the angle changes while it is held: the bend without the swings into and out of it
+                    if (car.DriftDeg > 28f) bend.Add(car.DriftDeg);
+                    else
+                    {
+                        const int Swing = 60; // half a second
+                        if (bend.Count > 4 * Swing)
+                        {
+                            var hold = bend.GetRange(Swing, bend.Count - 2 * Swing);
+                            uneven = MathF.Max(uneven, hold.Max() - hold.Min()); bends++;
+                        }
+                        bend.Clear();
+                    }
+                    seconds += Dt;
+                }
+            }
+            float perTen = reversals * 10f / seconds;
+            Check($"menu drive, {name}", off == 0 && bends > 15 && side < 1.2f && uneven < 3f && perTen < 5f,
+                $"{bends} bends, at most {side:F1} m from the middle, the held angle varies by up to {uneven:F1}°, {perTen:F1} steering reversals per 10 s");
+        }
+        // the road winds, but never comes near itself
+        var road = ShowRoad.Create(5); road.Ensure(4000f);
+        var pts = road.All().ToArray(); float near = float.MaxValue;
+        for (int i = 0; i < pts.Length; i += 2)
+            for (int j = i + 80; j < Math.Min(pts.Length, i + 900); j += 2)
+                near = MathF.Min(near, MathF.Sqrt((pts[i].x - pts[j].x) * (pts[i].x - pts[j].x) + (pts[i].y - pts[j].y) * (pts[i].y - pts[j].y)));
+        Check("menu road keeps clear of itself", near > 40f, $"at least {near:F0} m apart");
     }
 
     // ---------------------------------------------------------------------------------------
