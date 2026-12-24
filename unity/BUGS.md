@@ -151,7 +151,7 @@ Updated with every milestone. Newest first within each section.
 - Bot check (CoreTests): every start-to-finish course is finished without a reset.
 - Road materials are now cached per level and chunk meshes are freed (each run used to make new
   textures and leak its meshes).
-- Menu background stays on the countryside.
+- Menu background stays on the countryside, on its own road (see "Menu car").
 
 ## Car Park level and car-side HUD (Drifto recordings)
 
@@ -164,3 +164,13 @@ Updated with every milestone. Newest first within each section.
   no pillars (open row ends).
 - HUD: speed (left) and score with multiplier (right) are drawn beside the car and move with it; the top
   shows only the best score; the current drift's points stay under it.
+
+## Menu car (24 Dec 2026)
+
+- The car behind the menu and in the garage used to be driven by the planning bot on a random course. It
+  corrected its steering all the time: about 100 reversals and 30 ups and downs of the drift angle per 10 s.
+- Now `Core/Driving/ShowDriver.cs` works out the drift angle each bend needs and holds it, on
+  `Core/Track/ShowRoad.cs`: an endless road of linked bends, drawn from an ideal drift of the reference car.
+  Same handling and controls as in the game (steering only, full throttle). About 2 reversals per 10 s; the
+  held angle varies by about 2 degrees. `CoreTests` ("menu drive") check this with three kinds of car.
+- `ShowDriver` only suits flowing roads. The run-out after a finish and the overlay's Bot still use `SteerBot`.

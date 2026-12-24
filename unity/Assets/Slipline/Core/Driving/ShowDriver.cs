@@ -9,7 +9,7 @@ namespace Slipline.Core
     /// This driver works the drift out instead. The handling law says how deep a drift must be to turn the car as
     /// fast as the road turns; it aims for that angle, moves to it without jerks (looking far enough ahead to be
     /// there in time), and drifts back to the middle of the road slowly. It suits flowing roads
-    /// (<see cref="CourseStyle.Show"/>), not tight ones, and costs next to nothing to run.
+    /// (<see cref="ShowRoad"/>), not tight ones, and costs next to nothing to run.
     /// </summary>
     public sealed class ShowDriver
     {
