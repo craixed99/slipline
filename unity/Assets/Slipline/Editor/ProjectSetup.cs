@@ -46,6 +46,7 @@ namespace Slipline.EditorTools
             var tuning = EnsureTuning();
             EnsureScene(tuning);
             AssetDatabase.SaveAssets();
+            CheckGlow();
             Debug.Log("Slipline: project set up (portrait, URP mobile, physics test scene).");
         }
 
@@ -146,10 +147,26 @@ namespace Slipline.EditorTools
             if (emissive)
             {
                 mat.EnableKeyword("_EMISSION");
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                // URP switches _EMISSION off again when it loads a material without one of these flags (the first
+                // is new in Unity 6.7, the second is what URP looked at before that)
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission
+                                            | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
                 mat.SetColor("_EmissionColor", Color.white);
             }
             EditorUtility.SetDirty(mat);
+        }
+
+        /// <summary>Stops the build if the glowing templates lost their glow: lamps and lights would just be dark.</summary>
+        static void CheckGlow()
+        {
+            foreach (var name in new[] { "LitEmissiveTemplate", "LitEmissiveTransparentTemplate" })
+            {
+                string path = ResourcesDir + "/" + name + ".mat";
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate); // load it afresh, as the build will
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null || !mat.IsKeywordEnabled("_EMISSION"))
+                    throw new System.InvalidOperationException($"Slipline: {name} has no _EMISSION keyword, so nothing would glow.");
+            }
         }
 
         /// <summary>Procedural sky (built-in shader, works in URP). Saved under Resources so it ships.</summary>

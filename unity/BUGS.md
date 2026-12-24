@@ -60,6 +60,13 @@ Updated with every milestone. Newest first within each section.
 - A cancelled or failed Unity build used to publish the site without the game (offline 15:05-15:15 UTC that day).
   Now only complete sites are published. `.github/workflows/restore.yml` puts an earlier build back online.
 
+## Nothing glowed in builds (24 Dec 2026)
+
+- Ceiling lamps, headlights, tail lights and the start banner use the emissive material templates, but Unity 6.7
+  removed the `_EMISSION` keyword from them: URP now keeps it only with `RealtimeDirectEmission` set, and
+  `ProjectSetup` set no flag. Found by reading the materials in the published `WebGL.data`.
+- Fixed in `ProjectSetup`; the build now stops if the templates lose the keyword.
+
 ## Handling, camera and steering rebuilt from Drifto recordings (24 Dec 2026)
 
 - The tyre-model car is gone. `DriftVehicleSim` now runs the handling law measured in the owner's recordings

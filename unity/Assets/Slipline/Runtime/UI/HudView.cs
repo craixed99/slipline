@@ -209,7 +209,7 @@ namespace Slipline
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
                 hint.text = SaveSystem.Records(run.mode, gm.level).runs < 3
-                    ? (gm.Steering.mode == SliderSteering.SliderMode.Fixed ? "Slide a thumb along the bar to steer: further = faster."
+                    ? (gm.Steering.mode == SliderSteering.SliderMode.Fixed ? "Slide on the bar to steer: further = faster."
                                                                            : "Slide a thumb sideways to steer: further = faster.")
                       + "\nNo brakes: a deep drift slows the car."
                     : "";
