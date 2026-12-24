@@ -110,6 +110,12 @@ namespace Slipline.Core
         /// instead of along the car's nose. Throttle then carries the car through a held drift.
         /// </summary>
         public float slideDriveAssist = 0.6f;
+        /// <summary>
+        /// Drift carve (1/s): while sliding, the whole car turns further into the corner in proportion to the
+        /// drift angle, so a held drift tightens its line instead of washing wide. Drift angle and speed are
+        /// kept. 0 = pure tyre physics.
+        /// </summary>
+        public float driftCarve = 0.7f;
         /// <summary>Yaw damping (1/s).</summary>
         public float yawDamping = 0.35f;
         /// <summary>Damping of the drift-angle rate. Stops held slides from see-sawing.</summary>

@@ -45,6 +45,7 @@ namespace Slipline
             ("driftDamping", "Drift damping", 0f, 8f),
             ("counterAssist", "Counter-steer assist", 0f, 1.5f),
             ("antiSpin", "Anti-spin", 0f, 30f),
+            ("driftCarve", "Drift carve (tighter line)", 0f, 2f),
             ("slideScrub", "Slide scrub", 0f, 12f),
             ("scrubCurve", "Scrub curve", 0f, 4f),
             ("maxSteer", "Max steer (rad)", 0.3f, 0.9f),

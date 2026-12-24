@@ -253,6 +253,16 @@ namespace Slipline.Core
             ay += (accT - ay) * k;
             vx += (accL * c - accT * sn) * dt;
             vy += (accL * sn + accT * c) * dt;
+            if (s.driftCarve > 0f && spd > 5f)
+            {
+                // carve: while sliding, turn the whole car (direction of travel and nose together) further into
+                // the corner. The line tightens, the drift angle and the speed stay as they are.
+                float carve = -s.driftCarve * Clamp01((MathF.Abs(beta) - 0.15f) / 0.2f) * beta * dt;
+                float cr = MathF.Cos(carve), sr = MathF.Sin(carve);
+                float nvx = vx * cr - vy * sr, nvy = vx * sr + vy * cr;
+                vx = nvx; vy = nvy;
+                theta += carve;
+            }
             r += torque / s.inertia * dt;
             if (spd < 1.5f) r *= 1f - MathF.Min(1f, dt * 6f);
             theta += r * dt;

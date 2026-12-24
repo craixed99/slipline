@@ -176,3 +176,10 @@ builds a top-speed bonus while the car grips (+2% of top speed per second, up to
 normally, up to ~150 km/h after a long run without drifting); drifting or the handbrake takes it away
 (−25% per second). Parameters: `gripSpeedGain`, `maxSpeedBoost`, `driftSpeedLoss` in VehicleParams.
 The rate and the cap are estimates; Drifto's own values are unknown.
+
+### Drift line (owner feedback, 23 Dec 2026)
+
+"Sliding off the track" in drifts: a held drift ran too wide for the narrow roads (radius 40 m at ¾ steer,
+75 km/h). Added `driftCarve` (0.7/s): while sliding (from about 9° of drift angle), the whole car turns
+further into the corner in proportion to the drift angle, keeping drift angle and speed. A held ¾-steer
+drift now holds a 23 m line at 75 km/h (half steer 28 m, full steer 16 m). Tunable live in the Tune panel.
