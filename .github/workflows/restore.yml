@@ -24,6 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: web
@@ -37,11 +38,7 @@ jobs:
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
       - name: Place the Unity build at /unity/
-        run: |
-          index=$(find unity-build -name index.html | head -n 1)
-          test -n "$index"
-          mkdir -p site/unity
-          cp -R "$(dirname "$index")"/. site/unity/
+        run: bash tools/place-unity-build.sh unity-build site "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

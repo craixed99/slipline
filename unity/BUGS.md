@@ -50,6 +50,16 @@ Updated with every milestone. Newest first within each section.
 - **Touch in the browser (WebGL):** the slider reads `Touchscreen.primaryTouch`. Behaviour in iOS Safari is
   unverified until the first WebGL build.
 
+## Crash at start right after an update (24 Dec 2026, iPhone)
+
+- Seen as a screen full of `2362@wasm-function[2362]` lines. The function numbers belong to the previous build: the
+  phone ran its code with the new build's data file. Every build used the same file names, GitHub Pages lets browsers
+  keep files for 10 minutes, and Unity re-checks only the data file.
+- Fixed when publishing (`tools/place-unity-build.sh`): each build gets a folder of its own, and the previous build
+  stays online beside it. The page also reloads itself once if starting fails, and shows errors as one line.
+- A cancelled or failed Unity build used to publish the site without the game (offline 15:05-15:15 UTC that day).
+  Now only complete sites are published. `.github/workflows/restore.yml` puts an earlier build back online.
+
 ## Handling, camera and steering rebuilt from Drifto recordings (24 Dec 2026)
 
 - The tyre-model car is gone. `DriftVehicleSim` now runs the handling law measured in the owner's recordings

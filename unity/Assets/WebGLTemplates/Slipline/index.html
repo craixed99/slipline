@@ -69,7 +69,7 @@
   </script>
   <script>
     var canvas = document.querySelector("#unity-canvas");
-    var buildUrl = "Build";
+    var buildUrl = "Build"; // renamed per build when published (tools/place-unity-build.sh)
     var config = {
       arguments: [],
       dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
@@ -92,17 +92,32 @@
       productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
       showBanner: function (msg, type) { if (type === "error") showError(msg); else console.warn(msg); },
     };
+    // If starting fails, the phone may hold an old page that asks for files which are gone by now: load the
+    // page afresh, once. If that doesn't help either, say so in a line (never a whole stack trace).
+    var started = false;
     function showError(msg) {
+      console.error(msg);
+      if (started) return;
+      if (!/[?&]again=/.test(location.search)) {
+        location.replace(location.pathname + "?again=" + Date.now() + location.hash);
+        return;
+      }
       var e = document.querySelector("#error");
-      e.textContent = msg; e.style.display = "block";
+      e.textContent = "Slipline couldn't start. Please close it and open it again. ("
+        + String((msg && msg.message) || msg).split("\n")[0].slice(0, 160) + ")";
+      e.style.display = "block";
       document.querySelector("#bar").style.display = "none";
+      document.querySelector("#note").style.display = "none";
     }
     var script = document.createElement("script");
     script.src = buildUrl + "/{{{ LOADER_FILENAME }}}";
+    script.onerror = function () { showError("the game files did not load"); };
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
         document.querySelector("#fill").style.width = Math.round(100 * progress) + "%";
       }).then(function () {
+        started = true;
+        if (/[?&]again=/.test(location.search)) history.replaceState(null, "", location.pathname + location.hash);
         document.querySelector("#loading").style.display = "none";
         canvas.focus();
       }).catch(showError);

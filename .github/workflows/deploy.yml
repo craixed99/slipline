@@ -121,6 +121,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: web
@@ -132,10 +133,7 @@ jobs:
           path: unity-build
       - name: Place the Unity build at /unity/
         if: needs.unity-webgl.result == 'success'
-        run: |
-          index=$(find unity-build -name index.html | head -n 1)
-          mkdir -p site/unity
-          cp -R "$(dirname "$index")"/. site/unity/
+        run: bash tools/place-unity-build.sh unity-build site "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
