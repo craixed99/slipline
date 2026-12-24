@@ -183,3 +183,14 @@ The rate and the cap are estimates; Drifto's own values are unknown.
 75 km/h). Added `driftCarve` (0.7/s): while sliding (from about 9° of drift angle), the whole car turns
 further into the corner in proportion to the drift angle, keeping drift angle and speed. A held ¾-steer
 drift now holds a 23 m line at 75 km/h (half steer 28 m, full steer 16 m). Tunable live in the Tune panel.
+
+### Camera in drifts (both recordings, frame by frame, 23 Dec 2026)
+
+- During a held drift the smoke and skid trails run straight down the screen and the car's body is seen
+  turned 20–35°: the camera faces the direction of travel, not the nose and not the road ahead.
+- On drift entry the trails lean 25–30° for a moment, then straighten: the camera turns after the car with
+  a short lag (estimate 0.2–0.4 s).
+- No roll; the horizon stays level. The car stays roughly centred left-right, drifting a little toward the
+  inside of the turn.
+- Slipline: road bias 0 (was 0.3), yaw smoothing 4/s (time constant 0.25 s), speed FOV +3° (was +6°), no
+  roll. The lag is estimated from 5–10 fps frames.

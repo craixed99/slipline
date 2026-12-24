@@ -4,13 +4,11 @@ using UnityEngine;
 namespace Slipline
 {
     /// <summary>
-    /// Portrait chase camera. High and behind, looking down the road, with the car in the lower
-    /// middle of the screen.
-    ///
-    /// Three presets (Close / Regular / Far) match the reference's camera options. Unlike a plain
-    /// follow camera, the view direction blends the car's direction of travel with the road
-    /// heading ahead, so the next corner stays in view while the car is sideways. That fixes the
-    /// main camera complaint recorded in docs/drifto-reference.md.
+    /// Portrait chase camera, matched to Drifto recordings (docs/drifto-reference.md): low behind the car,
+    /// the car a little below the middle of the screen. In a drift it does what Drifto's does: the view turns
+    /// with the car's direction of travel (not its nose, not the road ahead), about a quarter of a second
+    /// behind, so the car is seen sideways at its drift angle and the smoke trails run straight down the
+    /// screen. No roll. Three presets (Close / Regular / Far) change only the distance.
     /// </summary>
     public class ChaseCamera : MonoBehaviour
     {
@@ -36,15 +34,16 @@ namespace Slipline
 
         [Header("Behaviour")]
         [Tooltip("0 = follow the car's travel direction, 1 = follow the road ahead.")]
-        [Range(0f, 1f)] public float roadBias = 0.3f;
+        [Range(0f, 1f)] public float roadBias = 0f; // Drifto follows the car's travel, not the road ahead
         [Tooltip("How far ahead along the road the camera looks for its heading (seconds of travel).")]
         public float roadLookTime = 1.1f;
-        public float yawSmoothing = 3.2f;
+        [Tooltip("How quickly the view turns to the direction of travel (1/s). Drifto: about a quarter-second lag.")]
+        public float yawSmoothing = 4f;
         public float positionSmoothing = 9f;
         [Tooltip("Degrees of roll into a drift.")]
         public float driftRoll = 0f; // Drifto's camera doesn't roll
         [Tooltip("Extra field of view at top speed.")]
-        public float speedFov = 6f;
+        public float speedFov = 3f;
         public bool shake = true;
         public float shakeAmount = 0.06f;
 
