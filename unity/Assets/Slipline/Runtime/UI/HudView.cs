@@ -101,6 +101,7 @@ namespace Slipline
 
             countdown = UIKit.Label(root, "", 96, UIKit.Text, TextAnchor.MiddleCenter, FontStyle.Bold, true);
             UIKit.Place(countdown.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 120f));
+            countdown.horizontalOverflow = HorizontalWrapMode.Overflow; // "OFF ROAD" stays on one line
             hint = UIKit.Label(root, "", 15, UIKit.Text, TextAnchor.MiddleCenter, FontStyle.Bold, true);
             UIKit.Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(330f, 60f));
 
@@ -228,7 +229,7 @@ namespace Slipline
             {
                 countdown.text = run.endReason;
                 countdown.color = UIKit.Danger;
-                countdown.rectTransform.localScale = Vector3.one * 0.45f;
+                countdown.rectTransform.localScale = Vector3.one * 0.42f;
             }
             else { countdown.text = ""; hint.text = ""; }
 
