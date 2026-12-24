@@ -177,14 +177,18 @@ path 27–45 m, turns of 60–170°.
 
 ## What Slipline does with this
 
-**Same as measured:** the four rules (`DriftVehicleSim`; Kestrel S has exactly these numbers, the other cars differ by
-up to about 15% according to their data sheets), the Regular camera, the slider's range at Medium sensitivity, smoke
+**Same as measured:** the four rules (`DriftVehicleSim`; Kestrel S has exactly these numbers except for the acceleration
+below, the other cars differ by up to about 15% according to their data sheets), the Regular camera, the slider's range at Medium sensitivity, smoke
 onset, body lean.
+
+**Different on purpose:** *acceleration.* Every car gains speed 25% slower than measured: 0–100 km/h takes 5.5 s
+instead of 4.2 s, and the speed build-up below is slower by the same share. The owner asked for this on 24 December. Top
+speed, drift angles and the speed lost in deep drifts are as measured (`VehicleParams.acceleration`, 1 = Drifto).
 
 **Our own, because Drifto's behaviour isn't known:**
 
 - *Spin guard:* past 57° of drift, steering further into the slide fades out, so the car can't pass 83°.
-- *Speed build-up:* after 2 s without drifting the top speed grows by 2% per second, up to +35%; drifting takes it
+- *Speed build-up:* after 2 s without drifting the top speed grows by 1.5% per second, up to +35%; drifting takes it
   away. The owner reports that Drifto's car keeps getting faster; the rate and the limit are guesses.
 - *Lifting the thumb* centres the steering.
 - *Steering direction* is a setting. Drifto as recorded = Invert steering "On"; Slipline's default is "Off" (dot left

@@ -34,6 +34,7 @@ namespace Slipline
         {
             ("turnRate", "Turn rate at full slider (rad/s)", 1.2f, 4f),
             ("turnFullSpeed", "Full steering from (m/s)", 2f, 20f),
+            ("acceleration", "Acceleration (1 = Drifto's)", 0.4f, 1.2f),
             ("thrust", "Engine pull (m/s²)", 4f, 15f),
             ("topSpeed", "Top speed (m/s)", 18f, 48f),
             ("thrustCurve", "Pull held up to top speed", 1f, 6f),

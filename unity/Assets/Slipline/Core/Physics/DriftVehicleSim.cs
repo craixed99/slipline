@@ -98,7 +98,10 @@ namespace Slipline.Core
         public float TurningForce(float driftAngle, float spd) => Across(MathF.Abs(MathF.Sin(driftAngle)), Pull(spd, 1f));
 
         /// <summary>How fast the speed changes (m/s²) at a drift angle (rad) and speed, on full throttle.</summary>
-        public float SpeedChange(float driftAngle, float spd) => Along(driftAngle, Pull(spd, 1f));
+        public float SpeedChange(float driftAngle, float spd) => Gain(Along(driftAngle, Pull(spd, 1f)));
+
+        /// <summary>Gaining speed is toned down by <see cref="VehicleParams.acceleration"/>, losing it is not.</summary>
+        float Gain(float along) => along > 0f ? along * p.acceleration : along;
 
         float Across(float depth, float pull) => MathF.Max(0f, pull) * depth
             + (p.baseGrip + p.slideGrip * MathF.Pow(depth, p.slideGripCurve)) * surfaceGrip;
@@ -144,9 +147,9 @@ namespace Slipline.Core
             // ---- 2–4. engine along the nose, tyres pulling the travel round to it, sliding scrubs speed ----
             float pull = Pull(spd, inp.throttle);
             float across = Across(depth, pull);
-            float along = Along(slip, pull)
+            float along = Gain(Along(slip, pull)
                 - surfaceDrag * spd * spd / s.mass
-                - (1f - Clamp01(inp.throttle)) * CoastDrag * Clamp01(spd);
+                - (1f - Clamp01(inp.throttle)) * CoastDrag * Clamp01(spd));
 
             // ---- integrate; the direction of travel never turns past the nose (that is gripping) ----
             float turn = MathF.Min(MathF.Abs(slip), across / MathF.Max(spd, 3f) * dt);

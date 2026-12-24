@@ -32,8 +32,9 @@ static class Program
             var parts = kv.Substring(6).Split('=');
             typeof(VehicleParams).GetField(parts[0]).SetValue(p, float.Parse(parts[1]));
         }
-        Replays(p, args.Contains("--trace"));
-        Accel(p);
+        var drifto = p.Clone(); drifto.acceleration = 1f; // the game's cars gain speed slower than Drifto's, on purpose
+        Replays(drifto, args.Contains("--trace"));
+        Accel(p, drifto);
         Steering(p);
         HeldSlider(p);
         Release(p);
@@ -108,14 +109,29 @@ static class Program
         Check("replay of a 41 s Drifto run: speed", va < 2.5, $"off by {va:F1} km/h (rms)");
     }
 
-    static void Accel(VehicleParams p)
+    static void Accel(VehicleParams p, VehicleParams drifto)
     {
+        float t100 = -1, v6 = 0, measured = -1;
+        var d = new DriftVehicleSim(drifto); d.Reset(0, 0, MathF.PI / 2, 0);
+        for (float s = 0; measured < 0 && s < 20; s += Dt) { d.Step(VehicleInput.Auto(0), Dt); if (d.speed > 100f / 3.6f) measured = s; }
         var c = new DriftVehicleSim(p);
         c.Reset(0, 0, MathF.PI / 2, 0);
-        float t = 0, t100 = -1, v6 = 0;
+        float t = 0;
         while (t < 40) { c.Step(VehicleInput.Auto(0), Dt); t += Dt; if (t100 < 0 && c.speed > 100f / 3.6f) t100 = t; if (v6 == 0 && t >= 6f) v6 = c.speed * 3.6f; }
-        Check("acceleration", t100 > 3.5f && t100 < 5f, $"0-100 km/h in {t100:F1} s (Drifto: 4 s from 20 km/h)");
-        Check("speed keeps building without drifting", v6 < 116f && c.speed * 3.6f > 135f && c.speed * 3.6f < 155f, $"{v6:F0} km/h after 6 s, {c.speed * 3.6f:F0} km/h after 40 s");
+        float v40 = c.speed * 3.6f;
+        Check("speed keeps building without drifting", v6 < 116f && v40 > 135f && v40 < 155f, $"{v6:F0} km/h after 6 s, {v40:F0} km/h after 40 s");
+        Check("Drifto's acceleration", measured > 3.5f && measured < 5f, $"0-100 km/h in {measured:F1} s (recorded: 4 s from 20 km/h)");
+        Check("our cars gain speed a quarter slower", MathF.Abs(measured / t100 - 0.75f) < 0.02f, $"0-100 km/h in {t100:F1} s");
+        // ... and drift the same: hold the slider from 85 km/h with both
+        string same = ""; bool ok = true;
+        foreach (float slider in new[] { 0.15f, 0.25f, 0.35f })
+        {
+            d.Reset(0, 0, MathF.PI / 2, 85f / 3.6f); c.Reset(0, 0, MathF.PI / 2, 85f / 3.6f);
+            for (float s = 0; s < 2.5f; s += Dt) { d.Step(VehicleInput.Auto(slider), Dt); c.Step(VehicleInput.Auto(slider), Dt); }
+            same += $"  {slider * 100:F0}%: {c.DriftDeg:F1}° at {c.speed * 3.6f:F0} km/h ({d.DriftDeg:F1}° at {d.speed * 3.6f:F0})";
+            ok &= MathF.Abs(c.DriftDeg - d.DriftDeg) < 1.5f && d.speed - c.speed < 3f / 3.6f;
+        }
+        Check("... but drift the same", ok, same.Trim() + " (Drifto in brackets)");
     }
 
     /// <summary>The slider sets the turn rate: in proportion, whatever the speed and the drift angle.</summary>

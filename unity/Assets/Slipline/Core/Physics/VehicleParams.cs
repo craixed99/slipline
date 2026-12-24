@@ -11,7 +11,8 @@ namespace Slipline.Core
     ///  - the handling law, which is what <see cref="DriftVehicleSim"/> runs on. Its defaults were measured
     ///    frame by frame in screen recordings of Drifto (docs/drifto-reference.md, "Measured handling").
     /// <see cref="WithGameTune"/> turns the first group into the second: the reference car (Kestrel S) gets
-    /// exactly the measured numbers and the others differ from it by what their data sheet says.
+    /// exactly the measured numbers and the others differ from it by what their data sheet says. One thing is
+    /// different on purpose: every car gains speed a quarter slower than in Drifto (<see cref="acceleration"/>).
     /// </summary>
     [Serializable]
     public class VehicleParams
@@ -54,6 +55,11 @@ namespace Slipline.Core
         public float thrust = 9.0f;
         /// <summary>How the pull fades towards the top speed: pull × (1 − (speed / top speed)^this).</summary>
         public float thrustCurve = 3.1f;
+        /// <summary>
+        /// Share of the measured acceleration the car has when it gains speed (1 = as in Drifto). The top speed, the
+        /// drift angles and the speed lost in deep drifts do not depend on it.
+        /// </summary>
+        public float acceleration = 1f;
 
         // ---- sliding -----------------------------------------------------------------------------------
         /// <summary>
@@ -102,6 +108,8 @@ namespace Slipline.Core
         const float RefGrip = 1.6f, RefRearGripBias = 0.84f, RefMaxSteer = 0.55f;
         /// <summary>Measured top speed: 29.9 m/s (108 km/h).</summary>
         const float MeasuredTopSpeed = 29.9f;
+        /// <summary>The game's cars gain speed 25% slower than Drifto's (the owner's choice, 24 Dec 2026).</summary>
+        const float GameAcceleration = 0.75f;
 
         /// <summary>
         /// The handling for a catalogue car: the measured law, scaled by how the car's data sheet compares
@@ -112,6 +120,8 @@ namespace Slipline.Core
             var c = Clone();
             c.thrust *= engineForce / mass / (RefEngineForce / RefMass);
             c.topSpeed *= MeasuredTopSpeed / RefTopSpeed;
+            c.acceleration *= GameAcceleration;
+            c.gripSpeedGain *= GameAcceleration;
             float tyres = grip * rearGripBias / (RefGrip * RefRearGripBias);
             c.baseGrip *= tyres;
             c.slideGrip *= tyres;
