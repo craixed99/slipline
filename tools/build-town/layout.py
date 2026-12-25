@@ -6,10 +6,11 @@ from shapely import STRtree
 
 from regions import area, polygons
 
-LAWN = (0.45, 0.56, 0.25)
-SOIL, CROP, STRAW, MEADOW = (0.45, 0.35, 0.25), (0.42, 0.56, 0.25), (0.72, 0.62, 0.38), (0.50, 0.58, 0.28)
-FIELD = {"meadow": MEADOW, "grass": MEADOW, "wood": (0.30, 0.36, 0.18), "scrub": (0.36, 0.44, 0.20), "orchard": MEADOW, "allotments": (0.46, 0.50, 0.26),
-         "playground": (0.72, 0.64, 0.48), "pitch": (0.40, 0.56, 0.24), "plant_nursery": (0.45, 0.42, 0.28), "cemetery": (0.43, 0.54, 0.26)}
+ASPHALT = (0.475, 0.478, 0.485)  # the texture is light, so that markings can be painted with it
+LAWN = (0.62, 0.70, 0.45)
+SOIL, CROP, STRAW, MEADOW = (0.86, 0.70, 0.55), (0.60, 0.70, 0.44), (0.98, 0.88, 0.62), (0.68, 0.73, 0.48)
+FIELD = {"meadow": MEADOW, "grass": MEADOW, "wood": (0.46, 0.48, 0.34), "forest": (0.46, 0.48, 0.34), "scrub": (0.54, 0.60, 0.38), "orchard": MEADOW, "allotments": (0.62, 0.65, 0.44),
+         "playground": (0.86, 0.78, 0.64), "pitch": (0.58, 0.70, 0.42), "plant_nursery": (0.62, 0.58, 0.46), "cemetery": (0.60, 0.68, 0.44)}
 PAVED = {"pedestrian", "school", "fire_station", "retail"}
 
 
@@ -43,7 +44,7 @@ class Layout:
         self.house = Picker([s.outline for s, d in zip(solids, far) if d < 75])
         self.front = Picker([s.outline.buffer(4.5) for s, d in zip(solids, far) if s.kind in ("office", "hall", "block") and d < 60])
         self.village = Picker([s.outline.buffer(5.0) for s, d in zip(solids, far) if d < 30 and old_town.intersects(s.outline)])
-        self.paths, self.openings = [], []  # driveways; where hedges and fences are interrupted
+        self.paths, self.openings, self.ways = [], [], []  # driveways; where hedges and fences are interrupted; (start, direction, kind, length)
         street = town["areas"]["asphalt"].union(town["areas"]["walk"])
         shapely.prepare(street)
         steps = np.arange(0, 24.3, 0.2)
@@ -58,6 +59,7 @@ class Layout:
                 continue
             half = {"door": 0.75, "garage": 1.55, "shop": 2.2}[kind]
             self.paths.append(way.buffer(half, cap_style="flat"))
+            self.ways.append((p, n, kind, steps[hit[0]]))
             self.openings.append(way.buffer(half + 0.15, cap_style="flat"))
         self.path = Picker(self.paths)
         self.square = Picker(flat(g for g, p in town["land_use"] if p.get("class") in PAVED))
@@ -120,17 +122,17 @@ class Layout:
     @staticmethod
     def lay(bag, g, k, t):
         """Turn the areas of tile k into meshes."""
-        g.cover(bag, k, t["asphalt"], "asphalt", (0.97, 0.97, 0.97), 8.0, 0.0, 0.05, 14, soft=False)
+        g.cover(bag, k, t["asphalt"], "asphalt", ASPHALT, 8.0, 0.0, 0.05, 14, soft=False)
         if "gutter" in t:
             g.cover(bag, k, t["gutter"], "paving", (0.60, 0.59, 0.57), 2.4, 0.0, 0.05, soft=False)
-            g.cover(bag, k, t["kerb"], "asphalt", (1.0, 1.0, 1.0), 3.0, vary=0.03)
+            g.cover(bag, k, t["kerb"], "asphalt", (0.86, 0.85, 0.83), 3.0, vary=0.03)
         g.cover(bag, k, t["walk"], "paving", (0.84, 0.82, 0.79), 3.0, vary=0.07)
         for part, soft in ((t["paved_wall"], True), (t["paved"], False)):
             g.cover(bag, k, part, "paving", (0.80, 0.72, 0.65), 2.4, vary=0.16, vary_size=17, angle=0.6, soft=soft)
-        g.cover(bag, k, t["lot"], "asphalt", (1.0, 0.98, 0.95), 7.0, vary=0.08)
-        g.cover(bag, k, t["bed"], "asphalt", (0.95, 0.84, 0.72), 2.6, vary=0.1, soft=False)
+        g.cover(bag, k, t["lot"], "asphalt", (0.52, 0.51, 0.50), 7.0, vary=0.08)
+        g.cover(bag, k, t["bed"], "asphalt", (0.62, 0.55, 0.48), 2.6, vary=0.1, soft=False)
         for part, tint, _ in t["fields"]:
             g.cover(bag, k, part, "grass", tint, 5.0, vary=0.10, vary_size=26, soft=False)
-        g.cover(bag, k, t["water"], "asphalt", (0.42, 0.62, 0.70), 9.0, 0.02, 0.03, soft=False)
+        g.cover(bag, k, t["water"], "asphalt", (0.22, 0.32, 0.36), 9.0, 0.02, 0.03, soft=False)
         for part, soft in ((t["lawn_wall"], True), (t["lawn"], False)):
             g.cover(bag, k, part, "grass", LAWN, 5.0, vary=0.12, vary_size=15, soft=soft)

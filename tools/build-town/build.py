@@ -9,12 +9,16 @@ import shapely.geometry as sg
 
 import base
 import export
+import room
 import solids_free
+import trees
 from common import PLACE, WORK, local
 from ground import Ground
 from houses import Builder
 from layout import Layout
 from mesh import Bag
+from street import Street
+from yards import Yards
 
 
 def lay(shared, item):
@@ -64,9 +68,30 @@ def main():
         bag.join(parts)
     ground.kerbs(bag, town["areas"]["asphalt"], None)
     log("ground")
+    solid = [s.outline for s in solids if town["line"].distance(s.outline) < 20]
+    street = Street(bag, town, plan, solids, old_town, solid)
+    street.markings()
+    log("markings")
+    street.furniture()
+    street.close()
+    log(len(street.mouths), "side streets closed,", len(street.gates), "barriers that change")
+    log(street.parked(), "parked cars")
+    street.tracks()
+    yards = Yards(bag, town, plan, solids, old_town, street.mouths, solid)
+    yards.borders()
+    log("hedges and fences")
+    yards.plant()
+    log(len(yards.trees), "trees and bushes")
+    n = len(loop["p"])
+    models = [trees.model(k) for k in trees.KINDS] + [trees.model(k, 0.3) for k in trees.KINDS] + street.gate_models
+    gates = [(2 * len(trees.KINDS) + i, *g["at"], 0.0, g["start"] % n, g["end"] % n) for i, g in enumerate(street.gates)]
     p = loop["p"]
     lp = dict(x=p[:, 0], y=p[:, 1], heading=loop["heading"], k=loop["k"], half=loop["half"], z=terrain.ground(p[:, 0], p[:, 1]))
-    export.write(os.path.join(WORK, "town.bytes"), bag, lp)
+    lp["roomL"], lp["roomR"] = room.room(loop, solid, street.gates)
+    for name in ("roomL", "roomR"):
+        v = lp[name]
+        log(name, "min %.2f m, median %.2f m, tight places:" % (v.min(), np.median(v)), [(int(i), round(float(v[i]), 1)) for i in np.flatnonzero((v < 1.6) & (np.roll(v, 1) >= 1.6))])
+    export.write(os.path.join(WORK, "town.bytes"), bag, lp, yards.trees, models, gates, room.profile(loop, terrain, town["areas"]["asphalt"]))
     log("written")
 
 

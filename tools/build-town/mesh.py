@@ -28,6 +28,8 @@ class Bag:
 
         def per_corner(v, k):
             v = np.asarray(v, float)
+            if v.ndim == 3 and v.shape[0] == 1:
+                v = np.broadcast_to(v, (len(ok), 3, v.shape[2]))
             if v.ndim == 3 or (k == 1 and v.ndim == 2 and v.shape[1] == 3 and v.shape[0] == len(ok)):
                 v = v.reshape(len(ok), 3, k)[ok]
             elif v.ndim == 2 and v.shape == (len(ok), k):
@@ -72,6 +74,34 @@ class Bag:
         t = [[(uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3])]] * len(f) if uv is not None else None
         a = np.array(f)
         self.quads(mat, a[:, 0], a[:, 1], a[:, 2], a[:, 3], t, col, shade)
+
+    def extrude(self, mat, pts, z, profile, per=1.0, col=(1, 1, 1), uv=None, ends=True, jitter=None):
+        """A cross-section pulled along a line. pts: (n, 2); z: ground heights; profile: (offset to the left, height, v, shade)
+        from the bottom right over the top to the bottom left; per: metres per texture along the line; uv: one fixed point."""
+        pts = np.asarray(pts, float)
+        d = np.diff(pts, axis=0)
+        n = np.stack([-d[:, 1], d[:, 0]], 1) / (np.linalg.norm(d, axis=1)[:, None] + 1e-12)
+        m = np.vstack([n[:1], n[:-1] + n[1:], n[-1:]])
+        m[1:-1] /= np.maximum((m[1:-1] ** 2).sum(1), 1.0)[:, None] / 2  # mitred corners
+        u = np.r_[0, np.cumsum(np.linalg.norm(d, axis=1))] / per
+        q = np.array([np.c_[pts + m * o, z + h] for o, h, _, _ in profile])  # profile point x line point x 3
+        a, b = u[:-1] - np.floor(u[:-1]), u[1:] - np.floor(u[:-1])  # start near zero in every piece
+        if jitter is not None:
+            q = q + jitter
+        for i in range(len(profile) - 1):
+            v0, v1, s0, s1 = profile[i][2], profile[i + 1][2], profile[i][3], profile[i + 1][3]
+            A, B, C, D = q[i, :-1], q[i, 1:], q[i + 1, 1:], q[i + 1, :-1]
+            t = [[uv] * 4] if uv is not None else np.stack([np.c_[a, 0 * a + v0], np.c_[b, 0 * a + v0], np.c_[b, 0 * a + v1], np.c_[a, 0 * a + v1]], 1)
+            c = col if np.ndim(col) == 1 else np.asarray(col)[:-1]
+            self.quads(mat, A, B, C, D, t, c, [[s0, s0, s1, s1]])
+        for k, turn in ((0, -1), (-1, 1)) if ends else ():
+            c = q[:, k].mean(0)
+            fan = np.stack([np.broadcast_to(c, q[1:, k].shape), q[:-1, k], q[1:, k]], 1)[:, ::turn]
+            w = np.array([[o, h] for o, h, _, _ in profile])
+            tw = np.stack([(w[:, 0] + 1.0) / per, np.array([p[2] for p in profile])], -1)
+            mid = tw.mean(0)
+            tt = [[uv] * 3] if uv is not None else np.stack([np.broadcast_to(mid, tw[1:].shape), tw[:-1], tw[1:]], 1)[:, ::turn]
+            self.add(mat, fan, tt, col if np.ndim(col) == 1 else np.asarray(col)[k], 0.8)
 
     def triangles(self, mat):
         return np.concatenate(self.parts[mat]) if self.parts[mat] else np.zeros((0, 3, 12))

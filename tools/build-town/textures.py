@@ -67,7 +67,7 @@ def asphalt(path, n=1024):  # 8 m
                     d.line((x + ox, y + oy, x2 + ox, y2 + oy), fill=120, width=2)
             x, y = x2, y2
     v -= 0.07 * wrap_blur(np.asarray(im) / 255.0, 0.8)
-    save(path, v, (0.985, 0.995, 1.03))
+    save(path, v * 2.12, (0.96, 0.97, 1.0))  # light enough for white paint; the meshes make it dark
 
 
 def paving(path, n=1024):  # 3 m: concrete blocks 10 x 20 cm
@@ -124,18 +124,24 @@ def roof(path, n=1024):  # 4 m: 16 columns, 12 rows of clay tiles; v runs up the
     save(path, v)
 
 
-def leaf(path, n=512):
-    """Upper half: two leafy twigs with see-through gaps; lower half: a closed hedge that repeats sideways."""
+# see-through pictures in the upper half of the leaf texture: 4 x 2 cells; the lower half is a closed hedge
+CELLS = ["broad", "loose", "needles", "blossom", "pickets", "bars", "lattice", "railing"]
+
+
+def cell(name):
+    """Texture rectangle (u0, v0, u1, v1) of a cell of the leaf texture."""
+    k, e = CELLS.index(name), 1.5 / 1024
+    u, v = k % 4 * 0.25, 0.75 - k // 4 * 0.25
+    return u + e, v + e, u + 0.25 - e, v + 0.25 - e
+
+
+def leaf(path, n=1024):
     s = 2
-    N = n * s
-    im = Image.new("RGBA", (N, N), (88, 100, 62, 0))
-    d = ImageDraw.Draw(im)
+    C = 256 * s
 
     def leaflet(d, x, y, a, l, w, col):
         ca, sa = math.cos(a), math.sin(a)
-        pts = []
-        for t in np.linspace(0, 1, 7):
-            pts.append((t * l, w * math.sin(math.pi * t**0.8)))
+        pts = [(t * l, w * math.sin(math.pi * t**0.8)) for t in np.linspace(0, 1, 7)]
         pts += [(p, -q) for p, q in pts[::-1]]
         d.polygon([(x + ca * p - sa * q, y + sa * p + ca * q) for p, q in pts], fill=col)
         d.line((x, y, x + ca * l * 0.9, y + sa * l * 0.9), fill=tuple(int(v * 0.82) for v in col[:3]) + (255,), width=s)
@@ -145,34 +151,113 @@ def leaf(path, n=512):
         h = rnd.uniform(-0.06, 0.06)
         return (int(max(0, min(255, 214 * g * (1 + h)))), int(max(0, min(255, 226 * g))), int(max(0, min(255, 170 * g * (1 - h)))), 255)
 
-    for cx in (0.25, 0.75):
-        layer = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-        dl = ImageDraw.Draw(layer)
-        items = []
-        for _ in range(330):
-            r, a = 0.205 * math.sqrt(rnd.random()), rnd.random() * 6.283
-            r *= 0.80 + 0.2 * math.sin(3 * a + cx * 9) + 0.1 * math.sin(7 * a)
-            items.append((r, a))
-        for i, (r, a) in enumerate(items):
-            x, y = (cx + r * math.cos(a)) * N, (0.25 + r * math.sin(a)) * N
-            leaflet(dl, x, y, a + rnd.gauss(0, 0.9), rnd.uniform(0.028, 0.045) * N, rnd.uniform(0.008, 0.013) * N, colour(i / len(items)))
-        im.alpha_composite(layer)
-    d = ImageDraw.Draw(im)
-    d.rectangle((0, N // 2, N, N), fill=(70, 82, 48, 255))
-    hedge = Image.new("RGBA", (N, N), (58, 70, 40, 255))
+    def twig(count, size, seed, blossom=0.0):
+        im = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for i in range(count):
+            r, a = 0.41 * math.sqrt(rnd.random()), rnd.random() * 6.283
+            r *= 0.80 + 0.2 * math.sin(3 * a + seed) + 0.1 * math.sin(7 * a)
+            x, y = (0.5 + r * math.cos(a)) * C, (0.5 + r * math.sin(a)) * C
+            if rnd.random() < blossom * i / count:
+                g = int(rnd.uniform(215, 255))
+                for q in range(5):
+                    w = q * 1.257 + a
+                    d.ellipse((x + 7 * s * math.cos(w) - 5 * s, y + 7 * s * math.sin(w) - 5 * s, x + 7 * s * math.cos(w) + 5 * s, y + 7 * s * math.sin(w) + 5 * s), fill=(g, g, g, 255))
+            else:
+                leaflet(d, x, y, a + rnd.gauss(0, 0.9), rnd.uniform(0.056, 0.09) * size * C, rnd.uniform(0.016, 0.026) * size * C, colour(i / count))
+        return im
+
+    def needles():
+        """A spray of a conifer, hanging outwards from the middle."""
+        im = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for i in range(46):
+            a = rnd.random() * 6.283
+            L = rnd.uniform(0.30, 0.46) * C
+            x, y = C / 2, C / 2
+            for q in range(16):
+                a += rnd.gauss(0, 0.07)
+                x1, y1 = x + math.cos(a) * L / 16, y + math.sin(a) * L / 16
+                col = colour(min(1, 0.2 + 0.8 * i / 46))
+                w = 0.040 * C * (1 - 0.6 * q / 16)
+                for side in (-1, 1):
+                    b = a + side * 0.75
+                    d.line((x, y, x + math.cos(b) * w, y + math.sin(b) * w), fill=col, width=int(3.2 * s))
+                d.line((x, y, x1, y1), fill=col, width=int(4 * s))
+                x, y = x1, y1
+        return im
+
+    def pickets():
+        """Vertical boards on two rails, 2 m wide; repeats sideways."""
+        im = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for y in (0.24, 0.74):
+            d.rectangle((0, y * C, C, (y + 0.075) * C), fill=(148, 146, 142, 255))
+        for k in range(14):
+            x, g = (k + 0.5) / 14 * C, int(rnd.uniform(196, 236))
+            w, top = 0.0235 * C, 0.035 * C
+            d.polygon([(x - w, C), (x - w, top + w), (x, top), (x + w, top + w), (x + w, C)], fill=(g, g, g, 255))
+            d.line((x + w, C, x + w, top + w), fill=(int(g * 0.72),) * 3 + (255,), width=2 * s)
+        return im
+
+    def bars():
+        """Welded steel mesh fence."""
+        im = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for k in range(20):
+            x = (k + 0.5) / 20 * C
+            d.rectangle((x - 2.6 * s, 0.015 * C, x + 2.6 * s, C), fill=(205, 205, 205, 255))
+        for y in (0.05, 0.28, 0.51, 0.74, 0.96):
+            d.rectangle((0, y * C - 3.4 * s, C, y * C + 3.4 * s), fill=(228, 228, 228, 255))
+        return im
+
+    def lattice():
+        """Crossed half-round poles, the classic garden fence."""
+        im = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for y in (0.22, 0.80):
+            d.rectangle((0, y * C, C, (y + 0.07) * C), fill=(150, 146, 138, 255))
+        for sgn in (1, -1):
+            for k in range(-9, 10):
+                g = int(rnd.uniform(186, 232)) if sgn > 0 else int(rnd.uniform(160, 200))
+                x = k / 8 * C
+                d.line((x, C, x + sgn * 0.62 * C, 0.05 * C), fill=(g, g, g, 255), width=int(9 * s))
+        return im
+
+    def railing():
+        im = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for k in range(16):
+            x = (k + 0.5) / 16 * C
+            d.rectangle((x - 2.4 * s, 0.05 * C, x + 2.4 * s, 0.93 * C), fill=(196, 196, 196, 255))
+        for y, w in ((0.035, 7), (0.92, 4)):
+            d.rectangle((0, (y * C) - w * s, C, (y * C) + w * s), fill=(232, 232, 232, 255))
+        for x in (0.0, 1.0):
+            d.rectangle((x * C - 7 * s, 0, x * C + 7 * s, C), fill=(214, 214, 214, 255))
+        return im
+
+    cells = [twig(330, 1.0, 2.2), twig(210, 1.05, 6.7), needles(), twig(330, 0.9, 4.1, 0.75), pickets(), bars(), lattice(), railing()]
+    N, H = n * s, n * s // 2
+    im = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    for k, c in enumerate(cells):
+        im.paste(c, (k % 4 * C, k // 4 * C))
+    hedge = Image.new("RGBA", (N, H + 200), (58, 70, 40, 255))
     dh = ImageDraw.Draw(hedge)
-    for i in range(5200):
-        x, y, a, l, w, c = rnd.random() * N, rnd.uniform(0.5, 1.0) * N, rnd.random() * 6.283, rnd.uniform(0.022, 0.036) * N, rnd.uniform(0.006, 0.010) * N, colour((i / 5200) * 0.95)
+    count = 11000
+    for i in range(count):
+        x, y, a, l, w, c = rnd.random() * N, rnd.uniform(0, H + 200), rnd.random() * 6.283, rnd.uniform(24, 40) * s, rnd.uniform(6.5, 11) * s, colour(i / count * 0.95)
         for ox in ((0,) if 0.05 * N < x < 0.95 * N else (-N, 0, N)):
             leaflet(dh, x + ox, y, a, l, w, c)
-    im.paste(hedge.crop((0, N // 2, N, N)), (0, N // 2))
-    small = Image.merge("RGBA", [b.resize((n, n), Image.BOX) for b in im.split()])
-    a = np.asarray(small).astype(float)
-    solid = a[..., 3] > 200  # see-through pixels take a leaf colour, so that no dark rims appear
-    fill = np.array([a[: n // 2][solid[: n // 2]][:, k].mean() for k in range(3)])
-    a[..., :3] = np.where((a[..., 3] > 0)[..., None], a[..., :3], fill)
-    w = a[..., 3:4] / 255
-    a[..., :3] = a[..., :3] * w + fill * (1 - w) * 0.9 + a[..., :3] * (1 - w) * 0.1
+    im.paste(hedge.crop((0, 100, N, H + 100)), (0, H))
+    a = np.stack([np.asarray(b.resize((n, n), Image.BOX)) for b in im.split()], -1).astype(float)
+    q = n // 4
+    for r in range(2):  # see-through pixels take the colour of what is around them, so that no dark rims appear
+        for c in range(4):
+            part = a[r * q : (r + 1) * q, c * q : (c + 1) * q]
+            solid = part[..., 3] > 200
+            fill = np.array([part[solid][:, k].mean() for k in range(3)])
+            w = part[..., 3:4] / 255
+            part[..., :3] = np.where(w > 0.99, part[..., :3], np.where(w > 0.02, part[..., :3] / np.maximum(w, 0.05) * w + fill * (1 - w), fill))
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(path, optimize=True)
 
 
