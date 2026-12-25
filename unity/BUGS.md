@@ -23,18 +23,27 @@ Updated with every milestone. Newest first within each section.
 
 ## Graphics upgrade (22 Dec 2026)
 
-- **Car models are the web game's six parametric cars, exported as glTF** (`npm run export-cars`, about
+- **Six car models are the web game's parametric cars, exported as glTF** (`npm run export-cars`, about
   35k triangles each) and imported by glTFast. They are original designs, not licensed manufacturer models.
   At load time every glTF material is converted to URP Lit (`MaterialLibrary.FromGltf`): glTFast's own
   shaders drew nothing in the first web build. Not converted: clear-coat (URP Lit has none), so paint
   reflections are a single smooth layer.
 - **Rim styles and rim finishes from the web garage are not in Unity yet.** Each model carries its default
   rim. Paint colours work (dev HUD: Paint).
-- **No custom shaders:** the car glass is opaque dark glass; no interior is modelled.
+- **No custom shaders:** the parametric cars have opaque dark glass and no interior; only the Osprey 95 has tinted
+  see-through windows and a cabin.
 - **Smoke and skid marks use URP Particles/Unlit** (transparent, vertex-coloured) from Resources materials.
   Unverified on a phone.
 - **Post-processing and HDR on WebGL** are capped to ~1700 px render height for phones. Real-device FPS is
   unmeasured.
+
+## Osprey 95 (25 Dec 2026)
+
+- **Own model, built by scripts** (`tools/build-car`, about 118k triangles): a nineties sports sedan with the proportions
+  and lines of a real German sedan of that time, measured from photographs and published dimensions. No badge, logo or model name of its
+  manufacturer. The photographs are not in the repository.
+- Heavier than the other models (35k triangles) but with fewer draw calls. Unmeasured on a phone.
+- The rim, exhaust and lowered ride height are this car's own; the cabin is simplified (no instruments).
 
 ## Fixed (first Unity build, 22 Dec 2026)
 

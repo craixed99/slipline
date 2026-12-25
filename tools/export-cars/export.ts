@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { CARS } from '../../src/cars/cars';
+import { CARS, HANDMADE } from '../../src/cars/cars';
 import { CarModel } from '../../src/render/car/CarModel';
 
 async function exportCar(i: number): Promise<{ id: string; b64: string; tris: number }> {
@@ -39,8 +39,11 @@ async function exportCar(i: number): Promise<{ id: string; b64: string; tris: nu
   for (let i = 0; i < CARS.length; i++) out.push(await exportCar(i));
   return out;
 };
-/** Per-car data the Unity catalogue needs (names, paints, the car-dependent physics values). */
-(window as any).carCatalog = () => CARS.map(c => ({
+/**
+ * Per-car data the Unity catalogue needs (names, paints, the car-dependent physics values). Includes the cars
+ * whose model has its own build scripts (tools/build-car); the first car stays first, it is the default.
+ */
+(window as any).carCatalog = () => [CARS[0], ...HANDMADE, ...CARS.slice(1)].map(c => ({
   id: c.id, name: c.name, category: c.category, tagline: c.tagline, unlockScore: c.unlockScore,
   drivetrain: c.drivetrain, wheelR: c.design.wheelR, length: c.design.length, width: c.design.width,
   height: c.design.height, caliper: c.design.caliper,

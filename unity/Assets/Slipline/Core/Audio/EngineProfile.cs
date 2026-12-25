@@ -41,6 +41,8 @@ namespace Slipline.Core
                 case "osprey-t": return new EngineProfile { name = "Twin-turbo V8", cylinders = 8, idleRpm = 700, redlineRpm = 6800, res1 = 250, res2 = 560, rasp = 0.14f, burble = 0.9f, turbo = 0.3f, turboHz = 2400, seed = 13 };
                 // fastback: twin-turbo V6
                 case "osprey-f": return new EngineProfile { name = "Twin-turbo V6", cylinders = 6, idleRpm = 800, redlineRpm = 7000, res1 = 320, res2 = 740, rasp = 0.16f, burble = 0.65f, turbo = 0.45f, turboHz = 3100, seed = 14 };
+                // nineties sedan: small twin-turbo V6, softer and deeper than the fastback's
+                case "osprey-95": return new EngineProfile { name = "Twin-turbo V6, nineties", cylinders = 6, idleRpm = 780, redlineRpm = 6800, res1 = 285, res2 = 630, rasp = 0.13f, burble = 0.55f, turbo = 0.55f, turboHz = 2550, seed = 17 };
                 // drift coupe: high-revving turbo four, big whistle and blow-off
                 case "kaze-s": return new EngineProfile { name = "Turbo four", cylinders = 4, idleRpm = 950, redlineRpm = 8000, res1 = 540, res2 = 1350, rasp = 0.24f, burble = 0.12f, turbo = 0.9f, turboHz = 3300, seed = 15 };
                 // supercar: twin-turbo V6, hard and metallic

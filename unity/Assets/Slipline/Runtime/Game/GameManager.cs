@@ -37,7 +37,7 @@ namespace Slipline
         const float StartS = 5f;
 
         public VehicleTuning tuning;
-        [Tooltip("Default car from CarCatalog (kestrel-s, kestrel-c, osprey-t, osprey-f, kaze-s, raijin-gt).")]
+        [Tooltip("Default car from CarCatalog (kestrel-s, osprey-95, kestrel-c, osprey-t, osprey-f, kaze-s, raijin-gt).")]
         public string carId = "kestrel-s";
 
         public State state { get; private set; } = State.Menu;

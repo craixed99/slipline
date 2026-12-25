@@ -504,7 +504,7 @@ static class Program
     // ---------------------------------------------------------------------------------------
     // Sound: generated loops and the car sound model. With --wav <file>, renders a drive.
 
-    static readonly string[] CarIds = { "kestrel-s", "kestrel-c", "osprey-t", "osprey-f", "kaze-s", "raijin-gt" };
+    static readonly string[] CarIds = { "kestrel-s", "osprey-95", "kestrel-c", "osprey-t", "osprey-f", "kaze-s", "raijin-gt" };
 
     static void Sound(VehicleParams p, string wavPath)
     {

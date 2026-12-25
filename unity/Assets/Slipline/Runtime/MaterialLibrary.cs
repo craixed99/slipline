@@ -110,7 +110,14 @@ namespace Slipline
 
         static Texture GetTexture(Material m, params string[] props)
         {
-            foreach (var p in props) if (m.HasProperty(p)) { var t = m.GetTexture(p); if (t != null) return t; }
+            foreach (var p in props)
+            {
+                var t = m.HasProperty(p) ? m.GetTexture(p) : null;
+                if (t == null) continue;
+                t.filterMode = FilterMode.Trilinear; // stays sharp and calm on surfaces seen at a shallow angle
+                t.anisoLevel = 4;
+                return t;
+            }
             return null;
         }
     }

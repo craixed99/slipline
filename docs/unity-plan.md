@@ -67,7 +67,7 @@ Rules the design follows:
 | Reused | How |
 |---|---|
 | Vehicle model and the play-tested tuning | Ported line by line to C# at first; replaced on 24 Dec 2026 by the law measured from Drifto recordings. |
-| Car data sheets | Exported from `src/cars/cars.ts` by `npm run export-cars`; `VehicleParams.WithGameTune` turns them into handling. |
+| Car data sheets | Exported from `src/cars/cars.ts` by `npm run export-cars`; `VehicleParams.WithGameTune` turns them into handling. The Osprey 95 is Unity-only: its data sheet is in the same file (`HANDMADE`), its model comes from `tools/build-car`. |
 | Clothoid road and projection queries | `TrackPath` (same approach as `src/world/Track.ts`). |
 | Bot drivers used as physics tests | The idea: `SteerBot` + `CoreTests` drive every level. |
 | Game rules (grass grip and drag, off-road distance) | `DriveSession`. |

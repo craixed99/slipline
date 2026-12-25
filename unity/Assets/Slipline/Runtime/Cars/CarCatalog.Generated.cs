@@ -30,6 +30,23 @@ namespace Slipline
             },
             new CarEntry
             {
+                id = "osprey-95", displayName = "OSPREY 95", category = "German Classic Sedan",
+                tagline = "Born in the nineties. Still sideways.", unlockScore = 0, drivetrain = "AWD",
+                wheelRadius = 0.317f, length = 4.479f, width = 1.733f, height = 1.38f,
+                caliper = new Color32(189, 35, 32, 255),
+                physics = new VehicleParams { mass = 1450f, inertia = 1527.19709f, cgToFront = 1.20382f, cgToRear = 1.41318f, engineForce = 9378.6f, topSpeed = 31f, frontDrive = 0.3f, grip = 1.6f, rearGripBias = 0.84f, maxSteer = 0.55f },
+                paints = new[]
+                {
+                    new CarPaint("Racing Blue", new Color32(27, 74, 156, 255), 0.6f, 0.75f),
+                    new CarPaint("Lagoon Green", new Color32(44, 140, 130, 255), 0.6f, 0.72f),
+                    new CarPaint("Polished Silver", new Color32(185, 189, 195, 255), 0.85f, 0.72f),
+                    new CarPaint("Signal Yellow", new Color32(230, 187, 26, 255), 0.15f, 0.75f),
+                    new CarPaint("Laser Red", new Color32(168, 20, 28, 255), 0.3f, 0.75f),
+                    new CarPaint("Midnight Black", new Color32(17, 18, 22, 255), 0.7f, 0.8f),
+                },
+            },
+            new CarEntry
+            {
                 id = "kestrel-c", displayName = "KESTREL C", category = "German Performance Coupe",
                 tagline = "Long hood, short temper.", unlockScore = 12000, drivetrain = "RWD",
                 wheelRadius = 0.345f, length = 4.8f, width = 1.89f, height = 1.39f,

@@ -20,7 +20,7 @@ namespace Slipline
 
     /// <summary>
     /// A car in the garage: its name, handling and paints, plus the model to load
-    /// (Resources/Slipline/Cars/&lt;id&gt;.glb, exported from the web game's parametric models).
+    /// (Resources/Slipline/Cars/&lt;id&gt;.glb, from the web game's parametric models or tools/build-car).
     /// </summary>
     [System.Serializable]
     public class CarEntry

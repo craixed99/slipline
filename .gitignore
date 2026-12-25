@@ -20,3 +20,7 @@ unity/*.csproj
 unity/*.sln
 unity/CoreTests/bin/
 unity/CoreTests/obj/
+
+# Car model scripts
+__pycache__/
+tools/build-car/work/

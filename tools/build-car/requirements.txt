@@ -1,0 +1,8 @@
+numba==0.68.1
+numpy==2.3.5
+pillow==13.0.0
+scikit-image==0.26.0
+scipy==1.18.1
+shapely==2.2.0
+triangle==20250106
+xatlas==0.0.11

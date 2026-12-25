@@ -47,6 +47,7 @@ namespace Slipline.EditorTools
             EnsureScene(tuning);
             AssetDatabase.SaveAssets();
             CheckGlow();
+            CheckCars();
             Debug.Log("Slipline: project set up (portrait, URP mobile, physics test scene).");
         }
 
@@ -135,12 +136,15 @@ namespace Slipline.EditorTools
             {
                 mat.SetFloat("_Surface", 1f);
                 mat.SetFloat("_Blend", 0f);
-                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                // glass: only the tint fades with alpha, reflections keep their full strength
+                mat.SetFloat("_BlendModePreserveSpecular", 1f);
+                mat.SetFloat("_SrcBlend", (float)BlendMode.One);
                 mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
                 mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
                 mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
                 mat.SetFloat("_ZWrite", 0f);
                 mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
                 mat.SetOverrideTag("RenderType", "Transparent");
                 mat.renderQueue = (int)RenderQueue.Transparent;
             }
@@ -167,6 +171,48 @@ namespace Slipline.EditorTools
                 if (mat == null || !mat.IsKeywordEnabled("_EMISSION"))
                     throw new System.InvalidOperationException($"Slipline: {name} has no _EMISSION keyword, so nothing would glow.");
             }
+        }
+
+        /// <summary>
+        /// Stops the build if a car of the garage lacks its model or a part the game moves or paints. Large textures get
+        /// smaller copies (mipmaps): without them thin panel gaps would flicker while the car is small on screen.
+        /// </summary>
+        static void CheckCars()
+        {
+            foreach (var car in CarCatalog.All)
+            {
+                string path = ResourcesDir + "/Cars/" + car.id + ".glb";
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (model == null) throw new System.InvalidOperationException($"Slipline: no car model at {path}.");
+                var parts = new System.Collections.Generic.HashSet<string>();
+                foreach (var t in model.GetComponentsInChildren<Transform>(true)) parts.Add(t.name);
+                foreach (var part in new[] { "Body", "WheelFL", "WheelFR", "WheelRL", "WheelRR" })
+                    if (!parts.Contains(part)) throw new System.InvalidOperationException($"Slipline: {car.id} has no part named {part}.");
+
+                if (LacksMipmaps(path))
+                {
+                    var importer = AssetImporter.GetAtPath(path);
+                    var settings = new SerializedObject(importer);
+                    var mipmaps = settings.FindProperty("importSettings.generateMipMaps");
+                    if (mipmaps == null) { Debug.LogWarning($"Slipline: cannot switch on mipmaps for {car.id}."); continue; }
+                    mipmaps.boolValue = true;
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                    importer.SaveAndReimport();
+                    Debug.Log($"Slipline: mipmaps for {car.id}: {(LacksMipmaps(path) ? "still missing" : "switched on")}.");
+                }
+            }
+        }
+
+        static bool LacksMipmaps(string modelPath)
+        {
+            bool lacks = false;
+            foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(modelPath))
+                if (asset is Texture2D t)
+                {
+                    Debug.Log($"Slipline: {Path.GetFileName(modelPath)} texture {t.width}x{t.height} {t.format}, {t.mipmapCount} mip level(s)");
+                    if (t.width >= 512 && t.mipmapCount == 1) lacks = true;
+                }
+            return lacks;
         }
 
         /// <summary>Procedural sky (built-in shader, works in URP). Saved under Resources so it ships.</summary>

@@ -194,6 +194,28 @@ export const CARS: CarSpec[] = [
   ),
 ];
 
+/**
+ * Cars whose Unity model is built by its own scripts (tools/build-car) instead of the parametric builder.
+ * The exporter puts them into Unity's catalogue but leaves their .glb alone; the web game does not list
+ * them. Of `design`, only the size, wheelbase, wheel radius and caliper colour are read.
+ */
+export const HANDMADE: CarSpec[] = [
+  makeCar(
+    { id: 'osprey-95', name: 'OSPREY 95', category: 'German Classic Sedan', tagline: 'Born in the nineties. Still sideways.',
+      unlockScore: 0,
+      paints: [P('Racing Blue', '#1b4a9c', 0.6, 0.25), P('Lagoon Green', '#2c8c82', 0.6, 0.28), P('Polished Silver', '#b9bdc3', 0.85, 0.28), P('Signal Yellow', '#e6bb1a', 0.15, 0.25), P('Laser Red', '#a8141c', 0.3, 0.25), P('Midnight Black', '#111216', 0.7, 0.2)],
+      stats: { power: 0.68, grip: 0.74, drift: 0.76, weight: 0.48 } },
+    { kind: 'sedan', length: 4.479, width: 1.733, height: 1.38, wheelbase: 2.617, frontOverhang: 0.92,
+      wheelR: 0.317, rimR: 0.235, tireW: 0.225, groundClear: 0.12,
+      noseTop: 0.72, beltH: 0.93, deckH: 1.0, tailTop: 1.0, bumperBotF: 0.2, bumperBotR: 0.27,
+      cowl: 0.42, windshield: 0.7, roofRear: 0.25, cabinEnd: -0.42, sideGlassEnd: 0.0, doors: 4,
+      noseLen: 0.75, tailLen: 0.5, nosePow: 4.0, tailPow: 3.8, flare: 0.01, tumble: 0.76,
+      head: 'angular', tail: 'lshape', grille: 'wide', spoiler: 'lip', exhaust: 'quadround', defaultRim: 0, caliper: '#bd2320' },
+    // all-wheel drive with the engine ahead of the front axle: the most weight on the nose of all cars
+    { mass: 1450, topSpeed: 31, power: 0.98, frontDrive: 0.3, frontWeight: 0.54 },
+  ),
+];
+
 export function carById(id: string): CarSpec {
   return CARS.find(c => c.id === id) ?? CARS[0];
 }
