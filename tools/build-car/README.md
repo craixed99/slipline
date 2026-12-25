@@ -1,4 +1,4 @@
-# Osprey 95 model
+# Audi A4 B5 model (id `osprey-95`)
 
 Scripts that build the car model `osprey-95.glb`. The other six cars come from the web game's parametric
 builder (`npm run export-cars`); this one has its own shape, interior, lamps and wheels.
@@ -9,7 +9,8 @@ tools/build-car/build.sh          # writes unity/Assets/Slipline/Resources/Slipl
 
 **The shape** is in `shape.json`: smooth surfaces and the outlines of windows, lamps and panel gaps, in metres.
 They were fitted to published dimensions and to points measured in photographs of a mid-nineties German sedan.
-No photograph, manufacturer logo, badge or model name is in this folder or in the model.
+No photograph, manufacturer logo or badge is in this folder or in the model. The garage shows the real model name
+because the owner wants it (private project); give the car its own name in `src/cars/cars.ts` before a public release.
 
 | Script | Builds |
 |---|---|

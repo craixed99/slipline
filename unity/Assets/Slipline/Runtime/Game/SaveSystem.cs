@@ -54,7 +54,7 @@ namespace Slipline
     [Serializable]
     public class SaveData
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public int version = CurrentVersion;
         public GameSettings settings = new GameSettings();
         public ModeRecords endless = new ModeRecords();
@@ -90,9 +90,21 @@ namespace Slipline
                 if (data.levels == null) data.levels = new List<LevelRecords>();
                 // version 2: the fixed slider became the default; switch it on once for existing players too
                 if (data.version < 2) data.settings.steerMode = 1;
+                // version 3: the Osprey 95 became the Audi A4 B5; past runs show the new name
+                if (data.version < 3) RenameCar("OSPREY 95", "AUDI A4 B5");
                 data.version = SaveData.CurrentVersion;
                 return data;
             }
+        }
+
+        static void RenameCar(string from, string to)
+        {
+            var all = new List<ModeRecords> { data.endless, data.sprint };
+            foreach (var l in data.levels) { all.Add(l.endless); all.Add(l.sprint); }
+            foreach (var r in all)
+                if (r != null)
+                    foreach (var e in r.entries)
+                        if (e.car == from) e.car = to;
         }
 
         public static void Save()

@@ -30,7 +30,7 @@ namespace Slipline
             },
             new CarEntry
             {
-                id = "osprey-95", displayName = "OSPREY 95", category = "German Classic Sedan",
+                id = "osprey-95", displayName = "AUDI A4 B5", category = "German Classic Sedan",
                 tagline = "Born in the nineties. Still sideways.", unlockScore = 0, drivetrain = "AWD",
                 wheelRadius = 0.317f, length = 4.479f, width = 1.733f, height = 1.38f,
                 caliper = new Color32(189, 35, 32, 255),

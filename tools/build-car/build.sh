@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Osprey 95 from shape.json and writes the game model (about 40 s on four cores).
+# Builds the Audi A4 B5 from shape.json and writes the game model (about 40 s on four cores).
 # Tested with Python 3.13. The libraries go into work/, which git ignores; set PYTHON to use your own environment.
 set -euo pipefail
 cd "$(dirname "$0")"

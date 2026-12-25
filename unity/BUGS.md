@@ -30,18 +30,19 @@ Updated with every milestone. Newest first within each section.
   reflections are a single smooth layer.
 - **Rim styles and rim finishes from the web garage are not in Unity yet.** Each model carries its default
   rim. Paint colours work (dev HUD: Paint).
-- **No custom shaders:** the parametric cars have opaque dark glass and no interior; only the Osprey 95 has tinted
+- **No custom shaders:** the parametric cars have opaque dark glass and no interior; only the Audi A4 B5 has tinted
   see-through windows and a cabin.
 - **Smoke and skid marks use URP Particles/Unlit** (transparent, vertex-coloured) from Resources materials.
   Unverified on a phone.
 - **Post-processing and HDR on WebGL** are capped to ~1700 px render height for phones. Real-device FPS is
   unmeasured.
 
-## Osprey 95 (25 Dec 2026)
+## Audi A4 B5, id `osprey-95` (25 Dec 2026)
 
 - **Own model, built by scripts** (`tools/build-car`, about 118k triangles): a nineties sports sedan with the proportions
-  and lines of a real German sedan of that time, measured from photographs and published dimensions. No badge, logo or model name of its
-  manufacturer. The photographs are not in the repository.
+  and lines of a real German sedan of that time, measured from photographs and published dimensions. No badge or logo of its
+  maker is on the car. The garage calls it by its real name at the owner's request (private project): rename it in `src/cars/cars.ts`
+  before a public release. The photographs are not in the repository.
 - Heavier than the other models (35k triangles) but with fewer draw calls. Unmeasured on a phone.
 - The rim, exhaust and lowered ride height are this car's own; the cabin is simplified (no instruments).
 
