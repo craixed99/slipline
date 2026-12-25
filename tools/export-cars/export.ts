@@ -1,6 +1,9 @@
 /**
- * Exports every car model as a binary glTF (.glb) for the Unity project.
- * Run with `npm run export-cars` (Vite + headless Chromium, writes unity/Assets/Slipline/Resources/Slipline/Cars).
+ * Exports the garage of the Unity game: its catalogue (names, paints, handling) and, for cars from the web game,
+ * their models as binary glTF (.glb). Run with `npm run export-cars` (Vite + headless Chromium).
+ *
+ * The garage holds the hand-made car only (its model comes from tools/build-car). To bring a car of the web
+ * game back, add it to GARAGE, e.g. `...CARS.filter(c => c.id === 'kaze-s')`.
  *
  * The web model is built in its own frame (x forward, y up, z right). glTF faces +Z with +Y up, so the
  * car is wrapped in a group turned -90° about Y. Unity's glTF importer then gives z forward, x right.
@@ -9,11 +12,12 @@
  */
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { CARS, HANDMADE } from '../../src/cars/cars';
+import { CARS, HANDMADE, type CarSpec } from '../../src/cars/cars';
 import { CarModel } from '../../src/render/car/CarModel';
 
-async function exportCar(i: number): Promise<{ id: string; b64: string; tris: number }> {
-  const spec = CARS[i];
+const GARAGE: CarSpec[] = [...HANDMADE];
+
+async function exportCar(spec: CarSpec): Promise<{ id: string; b64: string; tris: number }> {
   const model = new CarModel(spec, { paint: 0, rim: 0, finish: 0 });
   const wrap = new THREE.Group();
   wrap.name = spec.id;
@@ -36,17 +40,16 @@ async function exportCar(i: number): Promise<{ id: string; b64: string; tris: nu
 
 (window as any).exportCars = async () => {
   const out = [];
-  for (let i = 0; i < CARS.length; i++) out.push(await exportCar(i));
+  for (const c of GARAGE) if (CARS.includes(c)) out.push(await exportCar(c));
   return out;
 };
-/**
- * Per-car data the Unity catalogue needs (names, paints, the car-dependent physics values). Includes the cars
- * whose model has its own build scripts (tools/build-car); the first car stays first, it is the default.
- */
-(window as any).carCatalog = () => [CARS[0], ...HANDMADE, ...CARS.slice(1)].map(c => ({
+/** Per-car data the Unity catalogue needs (names, paints, the car-dependent physics values). The first car is the default. */
+(window as any).carCatalog = () => GARAGE.map(c => ({
   id: c.id, name: c.name, category: c.category, tagline: c.tagline, unlockScore: c.unlockScore,
   drivetrain: c.drivetrain, wheelR: c.design.wheelR, length: c.design.length, width: c.design.width,
   height: c.design.height, caliper: c.design.caliper,
+  // in Unity's car frame: right, up, forward from the centre of mass
+  exhaust: c.design.tailpipe ? [c.design.tailpipe[0], c.design.tailpipe[1], -c.cgToRear - c.design.tailpipe[2]] : [0, 0, 0],
   paints: c.paints,
   // the data sheet Unity's VehicleParams.WithGameTune turns into the handling
   phys: {

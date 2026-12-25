@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Shows town.bytes as the game does: same camera, sun, sky light, fog and tone curve. window.view(...) is called by shot.js.
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const MATS = ['asphalt', 'paving', 'grass', 'atlas', 'roof', 'leaf'], UV = { atlas: 1 / 65535 };
+const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+const MOOD = { sun: [38, 128], sunColor: lin(1, 0.95, 0.86), intensity: 2.2, horizon: lin(0.78, 0.84, 0.9), sky: lin(0.55, 0.66, 0.82), equator: lin(0.52, 0.54, 0.53), ground: lin(0.27, 0.26, 0.23), fog: [150, 620] };
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setPixelRatio(devicePixelRatio); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.6; document.body.appendChild(R.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.5, 1600), sun = new THREE.DirectionalLight(MOOD.sunColor, MOOD.intensity * Math.PI);
+const el = MOOD.sun[0] * Math.PI / 180, az = MOOD.sun[1] * Math.PI / 180, L = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)); // azimuth from north, clockwise
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; scene.add(sun, sun.target);
+const amb = `vec3 amb(vec3 n){ return n.y > 0. ? mix(uEq, uSky, n.y) : mix(uEq, uGnd, -n.y); }`;
+const skyCol = `vec3 skyAt(vec3 d){ float t = clamp(d.y, 0., 1.); return mix(uHor, vec3(.16,.33,.66), pow(t, .55)); }`;
+const U = { uSun: { value: L }, uSunC: { value: MOOD.sunColor.clone().multiplyScalar(MOOD.intensity) }, uSky: { value: MOOD.sky }, uEq: { value: MOOD.equator }, uGnd: { value: MOOD.ground }, uHor: { value: MOOD.horizon }, uFog: { value: new THREE.Vector2(...MOOD.fog) } };
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `uniform vec3 uHor, uSun; varying vec3 d; ${skyCol} void main(){ vec3 n = normalize(d); vec3 c = skyAt(n) + vec3(1.,.9,.7) * pow(max(dot(n, uSun), 0.), 400.) * 2.; gl_FragColor = vec4(c, 1.); #include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` })); scene.add(dome);
+const tl = new THREE.TextureLoader(), tex = {}; for (const m of MATS) { const t = tex[m] = await tl.loadAsync(`/tex/${m}.png`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+const mat = m => new THREE.ShaderMaterial({ lights: true, side: m === 'leaf' ? THREE.DoubleSide : THREE.FrontSide, defines: { ['M_' + m.toUpperCase()]: 1 }, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...U, map: { value: tex[m] } },
+  vertexShader: `attribute vec4 tint; varying vec4 vT; varying vec2 vU; varying vec3 vN, vW;
+#include <common>
+#include <shadowmap_pars_vertex>
+void main(){ vec3 objectNormal = normal; vec3 transformedNormal = normalMatrix * normal; vec3 transformed = position; vec4 worldPosition = modelMatrix * vec4(position, 1.); vec4 mvPosition = viewMatrix * worldPosition; gl_Position = projectionMatrix * mvPosition; vN = normal; vW = worldPosition.xyz; vT = tint; vU = uv;
+#include <shadowmap_vertex>
+}`, fragmentShader: `uniform sampler2D map; uniform vec3 uSun, uSunC, uSky, uEq, uGnd, uHor; uniform vec2 uFog; varying vec4 vT; varying vec2 vU; varying vec3 vN, vW;
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${amb} ${skyCol}
+void main(){ vec4 t = texture2D(map, vU); vec3 tint = pow(vT.rgb, vec3(2.2)); vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW); float glass = 0.;
+#ifdef M_LEAF
+ if (t.a < .5) discard;
+#endif
+#ifdef M_ATLAS
+ float wall = smoothstep(.55, .95, t.a); glass = 1. - smoothstep(.12, .42, t.a); tint = mix(vec3(1.), tint, wall);
+#endif
+ vec3 a = t.rgb * tint; float nl = max(dot(n, uSun), 0.); vec3 c = a * (uSunC * nl * getShadowMask() + amb(n) * vT.a);
+#ifdef M_LEAF
+ c += a * uSunC * getShadowMask() * .25 * max(dot(-n, uSun), 0.);
+#endif
+ if (glass > 0.) { vec3 r = reflect(-v, n); float f = .08 + .92 * pow(1. - max(dot(n, v), 0.), 5.); vec3 env = r.y > 0. ? mix(vec3(.16,.17,.17), skyAt(r), smoothstep(.02, .3, r.y)) : vec3(.12); c = mix(c, c * .6 + env * (f + .16) * vT.a, glass); }
+ float d = length(cameraPosition - vW); c = mix(c, uHor, clamp((d - uFog.x) / (uFog.y - uFog.x), 0., 1.)); gl_FragColor = vec4(c, 1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}` });
+const M = {}; for (const m of MATS) M[m] = mat(m);
+const depthLeaf = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.leaf, alphaTest: 0.5, side: THREE.DoubleSide });
+// ---- the file
+const buf = await (await fetch('/town.bytes')).arrayBuffer(), dv = new DataView(buf); let o = 4; const i32 = () => (o += 4, dv.getInt32(o - 4, true)), f32 = () => (o += 4, dv.getFloat32(o - 4, true));
+i32(); const N = i32(), names = i32(), nTiles = i32(), loop = {}; for (let k = 0; k < names; k++) { const nm = new TextDecoder().decode(new Uint8Array(buf, o, 16)).replace(/\0+$/, ''); o += 16; loop[nm] = new Float32Array(buf.slice(o, o + 4 * N)); o += 4 * N; }
+o += i32(); const table = []; for (let k = 0; k < nTiles; k++) table.push([f32(), f32(), f32(), f32(), f32(), i32(), i32()]);
+let tris = 0; const trees = [];
+for (const [ox, oy, oz, , , size] of table) {
+  const raw = new Uint8Array(await new Response(new Blob([new Uint8Array(buf, o, size)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); o += size; let p = 0;
+  const d16 = n => { const r = new Uint16Array(n); let v = 0; for (let i = 0; i < n; i++) { const z = raw[p + i] | raw[p + n + i] << 8; v = (v + ((z >>> 1) ^ -(z & 1))) & 65535; r[i] = v; } p += 2 * n; return r; };
+  const d8 = n => { const r = new Int8Array(n); let v = 0; for (let i = 0; i < n; i++) { v = (v + raw[p + i]) & 255; r[i] = v; } p += n; return r; }; const rv = new DataView(raw.buffer); const parts = raw[p++];
+  for (let q = 0; q < parts; q++) { const m = MATS[raw[p++]], nv = rv.getInt32(p, true), ni = rv.getInt32(p + 4, true); p += 8; const x = d16(nv), y = d16(nv), z = d16(nv), a = d8(nv), b = d8(nv), c = d8(nv), u = d16(nv), w = d16(nv), t = [d8(nv), d8(nv), d8(nv), d8(nv)], ix = d16(ni);
+    const P = new Float32Array(nv * 3), Q = new Float32Array(nv * 3), T = new Float32Array(nv * 4), W = new Float32Array(nv * 2), s = UV[m] || 1 / 640; for (let i = 0; i < nv; i++) { P[3 * i] = ox + x[i] / 200; P[3 * i + 1] = oz + z[i] / 200; P[3 * i + 2] = -(oy + y[i] / 200); Q[3 * i] = a[i] / 127; Q[3 * i + 1] = c[i] / 127; Q[3 * i + 2] = -b[i] / 127; W[2 * i] = u[i] * s; W[2 * i + 1] = w[i] * s; for (let j = 0; j < 4; j++) T[4 * i + j] = (t[j][i] & 255) / 255; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setAttribute('uv', new THREE.BufferAttribute(W, 2)); g.setAttribute('tint', new THREE.BufferAttribute(T, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+    const h = new THREE.Mesh(g, M[m]); h.receiveShadow = true; h.castShadow = m === 'atlas' || m === 'roof' || m === 'leaf'; if (m === 'leaf') h.customDepthMaterial = depthLeaf; scene.add(h); tris += ni / 3; }
+  const nt = rv.getInt32(p, true); p += 4; for (let k = 0; k < nt; k++) { trees.push([rv.getFloat32(p, true), rv.getFloat32(p + 4, true), rv.getFloat32(p + 8, true), rv.getFloat32(p + 12, true), rv.getFloat32(p + 16, true), raw[p + 20], raw[p + 21], raw[p + 22], raw[p + 23]]); p += 24; } }
+if (trees.length) { const TM = await (await fetch('/trees.json')).json(), J = new THREE.Object3D(); TM.forEach((t, kind) => { const own = trees.filter(q => q[5] === kind); if (!own.length) return; for (const part of t) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(part.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(part.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(part.u, 2)); g.setAttribute('tint', new THREE.Float32BufferAttribute(part.c, 4)); const mm = M[part.m].clone(); mm.uniforms = { ...M[part.m].uniforms }; mm.vertexShader = mm.vertexShader.replace('worldPosition = modelMatrix * vec4(position, 1.)', 'worldPosition = modelMatrix * instanceMatrix * vec4(position, 1.)').replace('vN = normal;', 'vN = normalize(mat3(instanceMatrix) * normal);').replace('vT = tint;', 'vT = tint * vec4(instanceColor, 1.);').replace('attribute vec4 tint;', 'attribute vec4 tint;'); const I = new THREE.InstancedMesh(g, mm, own.length); own.forEach((q, i) => { J.position.set(q[0], q[2], -q[1]); J.scale.setScalar(q[3]); J.rotation.y = q[4]; J.updateMatrix(); I.setMatrixAt(i, J.matrix); I.setColorAt(i, part.m === 'leaf' ? new THREE.Color(q[6] / 255, q[7] / 255, q[8] / 255) : new THREE.Color(1, 1, 1)); }); I.castShadow = I.receiveShadow = true; I.frustumCulled = false; if (part.m === 'leaf') I.customDepthMaterial = depthLeaf; scene.add(I); } }); }
+const car = (await new GLTFLoader().loadAsync('/car.glb')).scene; car.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (m.material.name.startsWith('Paint')) { m.material.color.set('#1b4a9c'); m.material.metalness = 0.55; m.material.roughness = 0.28; } } }); scene.add(car);
+{ const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene(); es.add(dome.clone()); const gr = new THREE.Mesh(new THREE.CircleGeometry(900, 32), new THREE.MeshBasicMaterial({ color: 0x3c3d3e })); gr.rotation.x = -Math.PI / 2; gr.position.y = -3; es.add(gr); scene.environment = pm.fromScene(es, 0, 0.1, 3000).texture; scene.environmentIntensity = 0.8; }
+const at = s => { const i = ((Math.round(s) % N) + N) % N; return { p: new THREE.Vector3(loop.x[i], loop.z[i], -loop.y[i]), h: loop.heading[i], k: loop.k[i], half: loop.half[i] }; };
+const dir = h => new THREE.Vector3(Math.cos(h), 0, -Math.sin(h));
+window.view = v => { // s: metres along the loop; slide: drift angle in degrees; off: metres to the left; or air: [height, distance, turn], or eye/to
+  const c = at(v.s || 0), f = dir(c.h), left = new THREE.Vector3(-Math.sin(c.h), 0, -Math.cos(c.h)), pos = c.p.clone().addScaledVector(left, v.off || 0), sl = (v.slide || 0) * Math.PI / 180; car.position.copy(pos); const n = dir(c.h + sl); car.rotation.y = Math.atan2(n.x, n.z); car.visible = !v.nocar;
+  const box = v.air ? 260 : 75; Object.assign(sun.shadow.camera, { left: -box, right: box, top: box, bottom: -box, near: 1, far: 900 });
+  if (v.eye) { cam.fov = v.fov || 60; cam.position.set(v.eye[0], v.eye[2], -v.eye[1]); cam.lookAt(v.to[0], v.to[2], -v.to[1]); sun.target.position.set(v.to[0], v.to[2], -v.to[1]); }
+  else if (v.air) { const a = v.air[2] * Math.PI / 180; cam.fov = 45; cam.position.set(pos.x + Math.sin(a) * v.air[1], pos.y + v.air[0], pos.z + Math.cos(a) * v.air[1]); cam.lookAt(pos); sun.target.position.copy(pos); }
+  else { const b = dir(c.h + sl * 0.35), pitch = 20.15 * Math.PI / 180; cam.fov = 63.2 + 0.173 * (v.kmh ?? 85); cam.position.copy(pos).addScaledVector(b, -8.34); cam.position.y += 3.84; const t = cam.position.clone().addScaledVector(b, 10); t.y -= 10 * Math.tan(pitch); cam.lookAt(t); sun.target.position.copy(pos).addScaledVector(f, 48); }
+  dome.position.copy(cam.position); sun.position.copy(sun.target.position).addScaledVector(L, 400); sun.shadow.camera.updateProjectionMatrix(); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } cam.updateProjectionMatrix(); R.render(scene, cam); return `${R.info.render.calls} calls, ${(R.info.render.triangles / 1000) | 0}k triangles of ${(tris / 1000) | 0}k`; };
+window.ready = true;
+</script>

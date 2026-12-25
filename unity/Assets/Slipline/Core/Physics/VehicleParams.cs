@@ -10,7 +10,7 @@ namespace Slipline.Core
     ///  - the car's data sheet, from the catalogue (mass, engine force, grip...);
     ///  - the handling law, which is what <see cref="DriftVehicleSim"/> runs on. Its defaults were measured
     ///    frame by frame in screen recordings of Drifto (docs/drifto-reference.md, "Measured handling").
-    /// <see cref="WithGameTune"/> turns the first group into the second: the reference car (Kestrel S) gets
+    /// <see cref="WithGameTune"/> turns the first group into the second: the reference car (the web game's Kestrel S) gets
     /// exactly the measured numbers and the others differ from it by what their data sheet says. One thing is
     /// different on purpose: every car gains speed a quarter slower than in Drifto (<see cref="acceleration"/>).
     /// </summary>
@@ -103,7 +103,7 @@ namespace Slipline.Core
 
         public VehicleParams Clone() => (VehicleParams)MemberwiseClone();
 
-        // The reference car's data sheet (Kestrel S). A car with these values handles exactly as measured.
+        // The reference car's data sheet. A car with these values handles exactly as measured.
         const float RefMass = 1730f, RefInertia = 2172f, RefEngineForce = 11418f, RefTopSpeed = 31f;
         const float RefGrip = 1.6f, RefRearGripBias = 0.84f, RefMaxSteer = 0.55f;
         /// <summary>Measured top speed: 29.9 m/s (108 km/h).</summary>

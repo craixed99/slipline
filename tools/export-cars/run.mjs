@@ -1,4 +1,4 @@
-// Starts Vite, opens the export page in headless Chromium and writes one .glb per car.
+// Starts Vite, opens the export page in headless Chromium and writes Unity's car catalogue and the models of web-game cars.
 import { createServer } from 'vite';
 import { createRequire } from 'node:module';
 // Playwright is not a project dependency: use the copy installed on the machine (cloud sessions have one).
@@ -45,7 +45,7 @@ function csharp(cars) {
                 id = ${str(c.id)}, displayName = ${str(c.name)}, category = ${str(c.category)},
                 tagline = ${str(c.tagline)}, unlockScore = ${c.unlockScore}, drivetrain = ${str(c.drivetrain)},
                 wheelRadius = ${f(c.wheelR)}, length = ${f(c.length)}, width = ${f(c.width)}, height = ${f(c.height)},
-                caliper = ${hexColor(c.caliper)},
+                caliper = ${hexColor(c.caliper)}, exhaust = new Vector3(${c.exhaust.map(f).join(', ')}),
                 physics = new VehicleParams { ${phys} },
                 paints = new[]
                 {

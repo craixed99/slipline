@@ -504,7 +504,7 @@ static class Program
     // ---------------------------------------------------------------------------------------
     // Sound: generated loops and the car sound model. With --wav <file>, renders a drive.
 
-    static readonly string[] CarIds = { "kestrel-s", "osprey-95", "kestrel-c", "osprey-t", "osprey-f", "kaze-s", "raijin-gt" };
+    static readonly string[] CarIds = { "osprey-95" };
 
     static void Sound(VehicleParams p, string wavPath)
     {
@@ -532,14 +532,16 @@ static class Program
 
         var shots = new (string, float[])[] { ("mult", SynthBank.MultTick()), ("bank", SynthBank.BankChime(false)), ("bank big", SynthBank.BankChime(true)),
             ("fail", SynthBank.FailTone()), ("whoosh", SynthBank.Whoosh()), ("beep", SynthBank.Beep(false)), ("go", SynthBank.Beep(true)),
-            ("fanfare", SynthBank.Fanfare()), ("crash", SynthBank.Crash()), ("blow-off", SynthBank.BlowOff()) };
+            ("fanfare", SynthBank.Fanfare()), ("crash", SynthBank.Crash()), ("blow-off", SynthBank.BlowOff()), ("flutter", SynthBank.Flutter()) }
+            .Concat(SynthBank.Pops().Select((b, i) => ($"pop {i}", b))).ToArray();
         // one-shots: finite, in range, and they fade out (no click at the end)
         var bad = shots.Where(x => x.Item2.Any(v => float.IsNaN(v) || MathF.Abs(v) > 0.9f) || x.Item2.Skip(x.Item2.Length - 200).Any(v => MathF.Abs(v) > 0.05f)).Select(x => x.Item1).ToList();
         Check("effects are in range and fade out", bad.Count == 0, bad.Count == 0 ? $"{shots.Length} effects" : string.Join(", ", bad));
 
-        // every car sounds different: idle firing frequency and exhaust note
-        var sigs = CarIds.Select(id => { var e = EngineProfile.For(id); return $"{e.cylinders}cyl {e.idleRpm * e.cylinders / 120f:F0}Hz {e.res1:F0}/{e.res2:F0}"; }).ToList();
-        Check("each car has its own engine", sigs.Distinct().Count() == CarIds.Length, string.Join(" | ", CarIds.Select(id => EngineProfile.For(id).name)));
+        // the exhaust goes from short, bright crackles to long, deep bangs
+        var popLog = SynthBank.Pops().Select(b => (len: DecayMs(b), hz: Brightness(b))).ToList();
+        Check("pops grow into bangs", popLog.Zip(popLog.Skip(1)).All(z => z.Second.len > z.First.len * 0.9f && z.Second.hz < z.First.hz * 1.1f) && popLog[^1].len > popLog[0].len * 3f,
+            string.Join(", ", popLog.Select(x => $"{x.len:F0} ms {x.hz:F0} Hz")));
 
         // gearbox: revs rise with speed and shift up, inside each car's rev range; turbos blow off on shifts
         string gearLog = ""; bool gearsOk = true;
@@ -553,7 +555,7 @@ static class Program
             for (int i = 0; i < (int)(14f / Dt); i++)
             {
                 ses.StepOnce(VehicleInput.Auto(0f));
-                if (i % 2 == 0) { m.Update(Dt * 2, car, 1f, false, true); if (m.blowOff) blowOffs++; }
+                if (i % 2 == 0) { m.Update(Dt * 2, car, 1f, false, true); if (m.blowOffVol > 0f) blowOffs++; }
                 if (m.gear > lastGear) shifts++;
                 lastGear = m.gear; maxRpm = MathF.Max(maxRpm, m.rpm);
             }
@@ -562,6 +564,8 @@ static class Program
             gearLog += $" {id}: {shifts} shifts, {maxRpm:F0} rpm, {blowOffs} blow-offs;";
         }
         Check("engines rev and shift within their range", gearsOk, gearLog);
+
+        PopsInDrive(p);
 
         var g = new CarSoundModel();
         var c2 = new DriftVehicleSim(p) { speed = 20f };
@@ -606,6 +610,65 @@ static class Program
         }
     }
 
+    /// <summary>Time until a sound has lost 99% of its energy.</summary>
+    static float DecayMs(float[] b)
+    {
+        float all = b.Sum(v => v * v), sum = 0f;
+        for (int i = 0; i < b.Length; i++) if ((sum += b[i] * b[i]) >= 0.99f * all) return i * 1000f / SynthBank.Rate;
+        return 0f;
+    }
+
+    /// <summary>Mean frequency of a sound, from how fast it changes (Hz).</summary>
+    static float Brightness(float[] b)
+    {
+        float e = 0f, d = 0f;
+        for (int i = 1; i < b.Length; i++) { e += b[i] * b[i]; d += (b[i] - b[i - 1]) * (b[i] - b[i - 1]); }
+        return MathF.Sqrt(d / e) * SynthBank.Rate / (2f * MathF.PI);
+    }
+
+    /// <summary>The Audi on a winding road: how often the driver "lifts", the turbo dumps and the exhaust pops.</summary>
+    static void PopsInDrive(VehicleParams p)
+    {
+        var m = new CarSoundModel(EngineProfile.For("osprey-95"));
+        var car = new DriftVehicleSim(p);
+        var ses = new DriveSession(car, ProceduralCourse.Endless(7));
+        ses.Respawn(5f, 0f);
+        var bot = new SteerBot { style = 1f };
+        int lifts = 0, pops = 0, bangs = 0, flutters = 0, blowOffs = 0, silent = 0, wrong = 0, ups = 0, downs = 0, last = 1; float revs = 0f, limiter = 0f;
+        bool was = false; float quiet = 0f, longest = 0f, sinceLift = 9f, boost = 0f, liftTime = 0f;
+        const float seconds = 120f;
+        for (int i = 0; i < seconds / Dt; i++)
+        {
+            ses.StepOnce(VehicleInput.Auto(bot.Update(car, ses.track, ses.q.s, Dt)));
+            if (ses.offRoad) ses.Respawn(ses.q.s, 12f);
+            m.Update(Dt, car, 1f, ses.onGrass, true);
+            if (m.lifting && !was) lifts++;
+            was = m.lifting; if (was) liftTime += Dt;
+            if (m.gear > last) ups++; else if (m.gear < last) downs++;
+            sinceLift = m.lifting || m.gear != last ? 0f : sinceLift + Dt;
+            last = m.gear; revs += m.rpm * Dt / seconds; if (m.rpm > m.engine.redlineRpm - 60f) limiter += Dt / seconds;
+            if (m.bang > 0f) { if (m.bang > 0.6f) bangs++; else pops++; if (sinceLift > 1f) wrong++; quiet = 0f; } else quiet += Dt;
+            longest = MathF.Max(longest, quiet);
+            if (m.flutterVol > 0f) flutters++;
+            if (m.blowOffVol > 0f) blowOffs++;
+            boost += m.boost * Dt / seconds;
+        }
+        Check("pops and bangs when the driver lifts or shifts", wrong == 0 && lifts > 15 && pops > 30 && bangs > 10 && flutters > 10 && blowOffs >= 3,
+            $"in {seconds:F0} s: {lifts} lifts ({liftTime / seconds:P0} of the time), {pops} pops, {bangs} bangs, {flutters} flutters, {blowOffs} blow-offs, longest pause {longest:F0} s, mean boost {boost:F2}, {ups} upshifts, {downs} downshifts, mean {revs:F0} rpm, {limiter:P0} on the limiter");
+
+        // off the throttle before the start and after a crash: no pops
+        for (int i = 0; i < 5f / Dt; i++) { m.Update(Dt, car, 0f, false, false); if (m.bang > 0f) silent++; }
+        // held slides and straight roads: no pops either
+        var straight = new DriftVehicleSim(p) { speed = 25f };
+        var q = new CarSoundModel(EngineProfile.For("osprey-95"));
+        for (int i = 0; i < 4f / Dt; i++) q.Update(Dt, straight, 1f, false, true);
+        for (int i = 0; i < 6f / Dt; i++) { q.Update(Dt, straight, 1f, false, true); if (q.bang > 0f) silent++; }
+        straight.slipAngle = 0.6f;
+        for (int i = 0; i < 2f / Dt; i++) q.Update(Dt, straight, 1f, false, true);
+        for (int i = 0; i < 6f / Dt; i++) { q.Update(Dt, straight, 1f, false, true); if (q.bang > 0f) silent++; }
+        Check("no pops while standing, cruising or holding a slide", silent == 0, $"{silent}");
+    }
+
     /// <summary>
     /// Listening preview: each car drives 8 s (bot steering, the game's sound mix), then the effects in a row: countdown, multiplier ticks, banks, fail, close call, finish, crash.
     /// </summary>
@@ -618,7 +681,7 @@ static class Program
         {
             var e = EngineProfile.For(id);
             var loops = new[] { SynthBank.EngineLayer(e, false), SynthBank.EngineLayer(e, true) }.Concat(shared).ToArray();
-            outBuf.AddRange(RenderDrive(p, e, loops, 8f, fx["blow-off"]));
+            outBuf.AddRange(RenderDrive(p, e, loops, 24f, fx));
             outBuf.AddRange(new float[rate / 3]);
         }
         void Add(string name, float gain, float pitch = 1f, float gap = 0.25f)
@@ -636,7 +699,7 @@ static class Program
         Console.WriteLine($"rendered {outBuf.Count / (float)rate:F0} s preview to {path}");
     }
 
-    static float[] RenderDrive(VehicleParams p, EngineProfile engine, float[][] loops, float seconds, float[] blowOff)
+    static float[] RenderDrive(VehicleParams p, EngineProfile engine, float[][] loops, float seconds, Dictionary<string, float[]> fx)
     {
         const int rate = SynthBank.Rate;
         var track = ProceduralCourse.Endless(11);
@@ -650,7 +713,8 @@ static class Program
         var vol = new float[loops.Length];
         float[] mixGain = { 0.6f, 0.6f, 0.28f, 0.4f, 0.38f, 0.22f };
         int stepEvery = rate / 120;
-        double bo = -1; float boVol = 0, boPitch = 1;
+        var shots = new List<(float[] clip, double at, float vol)>();
+        var rng = new Random(5);
         float cut = 1000f, lpA = 0f, lpB = 0f;
         for (int i = 0; i < outBuf.Length; i++)
         {
@@ -659,13 +723,14 @@ static class Program
             {
                 bool started = t > 1f;
                 float steer = started ? bot.Update(car, track, ses.q.s, Dt) : 0f;
-                // lift briefly at 4.5 s to hear the blow-off
-                float throttle = started && !(t > 4.5f && t < 4.8f) ? 1f : 0f;
+                float throttle = started ? 1f : 0f;
                 var inp = VehicleInput.Auto(steer); inp.throttle = throttle;
                 ses.StepOnce(inp);
                 if (ses.offRoad) ses.Respawn(ses.q.s, 12f);
                 model.Update(Dt, car, throttle, ses.onGrass, started);
-                if (model.blowOff) { bo = 0; boVol = model.blowOffVol * 0.5f; boPitch = engine.turboHz / 3000f; }
+                if (model.blowOffVol > 0f) shots.Add((fx["blow-off"], 0, model.blowOffVol * 0.5f));
+                if (model.flutterVol > 0f) shots.Add((fx["flutter"], 0, model.flutterVol * 0.55f));
+                if (model.bang > 0f) shots.Add((fx[$"pop {SynthBank.PopFor(model.bang, (float)rng.NextDouble())}"], 0, 0.35f + 0.75f * model.bang));
             }
             float[] tv = { model.engineLowVol, model.engineHighVol, model.turboVol, model.screechVol, model.gravelVol, model.roadVol };
             float[] tp = { model.engineLowPitch, model.engineHighPitch, model.turboPitch, model.screechPitch, model.gravelPitch, model.roadPitch };
@@ -684,7 +749,12 @@ static class Program
             float a = 1f - MathF.Exp(-2f * MathF.PI * cut / rate);
             lpA += (eng - lpA) * a; lpB += (lpA - lpB) * a;
             sum += lpB * 1.25f;
-            if (bo >= 0) { sum += blowOff[(int)bo] * boVol; bo += boPitch; if (bo >= blowOff.Length) bo = -1; }
+            for (int k = shots.Count - 1; k >= 0; k--)
+            {
+                var (clip, at, v) = shots[k];
+                sum += clip[(int)at] * v;
+                if (at + 1 < clip.Length) shots[k] = (clip, at + 1, v); else shots.RemoveAt(k);
+            }
             outBuf[i] = MathF.Tanh(sum * 1.4f) * 0.8f;
         }
         return outBuf;

@@ -1,0 +1,74 @@
+"""Builds the town: python build.py [--fresh]. Writes work/town.bytes; needs the map data in work/ (see README.md)."""
+import multiprocessing
+import os
+import sys
+import time
+
+import numpy as np
+import shapely.geometry as sg
+
+import base
+import export
+import solids_free
+from common import PLACE, WORK, local
+from ground import Ground
+from houses import Builder
+from layout import Layout
+from mesh import Bag
+
+
+def lay(shared, item):
+    """One tile of ground, worked out in a helper process."""
+    (plan, ground), (k, box) = shared, item
+    bag, areas = Bag(), plan.tile(box)
+    plan.lay(bag, ground, k, areas)
+    return k, areas, bag.parts
+
+
+def _start(shared):
+    global _shared
+    _shared = shared
+
+
+def _run(job):
+    return job[0](_shared, job[1])
+
+
+def each(work, items, shared):
+    """work(shared, item) for all items, on all cores."""
+    with multiprocessing.get_context("fork").Pool(os.cpu_count(), _start, (shared,)) as pool:
+        yield from pool.imap_unordered(_run, [(work, i) for i in items], chunksize=4)
+
+
+def main():
+    t0 = time.time()
+
+    def log(*a):
+        print("%5.1f s" % (time.time() - t0), *a, flush=True)
+
+    town = base.load("--fresh" in sys.argv)
+    loop, terrain = town["loop"], town["terrain"]
+    x, y, r = PLACE["old_town"]
+    old_town = sg.Point(local([x, y])).buffer(r)
+    bag = Bag()
+    solids = solids_free.solids(town["buildings"], terrain)
+    houses = Builder(bag, terrain, loop, solids, old_town)
+    houses.all()
+    log(len(solids), "houses,", len(houses.doors), "doors")
+    plan = Layout(town, solids, houses.doors, old_town)
+    ground = Ground(terrain, loop, town["box"], np.array([s.outline for s in solids], object))
+    log(len(plan.paths), "driveways and paths,", len(ground.shapes), "cells")
+    tiles = {}
+    for k, areas, parts in each(lay, list(ground.tiles()), (plan, ground)):
+        tiles[k] = areas
+        bag.join(parts)
+    ground.kerbs(bag, town["areas"]["asphalt"], None)
+    log("ground")
+    p = loop["p"]
+    lp = dict(x=p[:, 0], y=p[:, 1], heading=loop["heading"], k=loop["k"], half=loop["half"], z=terrain.ground(p[:, 0], p[:, 1]))
+    export.write(os.path.join(WORK, "town.bytes"), bag, lp)
+    log("written")
+
+
+if __name__ == "__main__":
+    main()

@@ -37,8 +37,6 @@ namespace Slipline
         const float StartS = 5f;
 
         public VehicleTuning tuning;
-        [Tooltip("Default car from CarCatalog (kestrel-s, osprey-95, kestrel-c, osprey-t, osprey-f, kaze-s, raijin-gt).")]
-        public string carId = "kestrel-s";
 
         public State state { get; private set; } = State.Menu;
         public GameMode mode = GameMode.Endless;
@@ -99,6 +97,7 @@ namespace Slipline
             car.steering = steering;
             audio = carGo.AddComponent<CarAudio>();
             audio.car = car;
+            audio.flames = ExhaustFlames.Create(car);
             sfx = gameObject.AddComponent<GameSfx>();
             music = gameObject.AddComponent<MusicPlayer>();
 
@@ -118,10 +117,9 @@ namespace Slipline
             chase.target = car;
             if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
 
-            // chosen car (falls back to the default if it is locked)
-            int idx = CarCatalog.IndexOf(save.car);
-            if (idx < 0 || !SaveSystem.IsUnlocked(CarCatalog.Get(idx))) idx = Mathf.Max(0, CarCatalog.IndexOf(carId));
-            CarIndex = idx;
+            // chosen car (falls back to the first if it is locked)
+            CarIndex = CarCatalog.IndexOf(save.car);
+            if (!SaveSystem.IsUnlocked(CarCatalog.Get(CarIndex))) CarIndex = 0;
             car.SetCar(CarCatalog.Get(CarIndex), SaveSystem.PaintFor(CarCatalog.Get(CarIndex).id));
 
             ui = new GameObject("GameUI").AddComponent<GameUI>();

@@ -63,6 +63,8 @@ export interface CarDesign {
   head: HeadStyle; tail: TailStyle; grille: GrilleStyle; spoiler: SpoilerStyle; exhaust: ExhaustStyle;
   blackRoof?: boolean; roofRails?: boolean;
   defaultRim: number; caliper: string;
+  /** Unity only: end of the right-hand exhaust pipes, for the flames (m: right of the middle, above ground, behind the rear axle). */
+  tailpipe?: [number, number, number];
 }
 
 /** per-kg tuning baseline (from the physics harness) */
@@ -196,8 +198,8 @@ export const CARS: CarSpec[] = [
 
 /**
  * Cars whose Unity model is built by its own scripts (tools/build-car) instead of the parametric builder.
- * The exporter puts them into Unity's catalogue but leaves their .glb alone; the web game does not list
- * them. Of `design`, only the size, wheelbase, wheel radius and caliper colour are read.
+ * They make up the garage of the Unity game; the web game does not list them. Of `design`, only the size,
+ * wheelbase, wheel radius, caliper colour and tailpipe are read.
  */
 export const HANDMADE: CarSpec[] = [
   makeCar(
@@ -210,7 +212,8 @@ export const HANDMADE: CarSpec[] = [
       noseTop: 0.72, beltH: 0.93, deckH: 1.0, tailTop: 1.0, bumperBotF: 0.2, bumperBotR: 0.27,
       cowl: 0.42, windshield: 0.7, roofRear: 0.25, cabinEnd: -0.42, sideGlassEnd: 0.0, doors: 4,
       noseLen: 0.75, tailLen: 0.5, nosePow: 4.0, tailPow: 3.8, flare: 0.01, tumble: 0.76,
-      head: 'angular', tail: 'lshape', grille: 'wide', spoiler: 'lip', exhaust: 'quadround', defaultRim: 0, caliper: '#bd2320' },
+      head: 'angular', tail: 'lshape', grille: 'wide', spoiler: 'lip', exhaust: 'quadround', defaultRim: 0, caliper: '#bd2320',
+      tailpipe: [0.43, 0.279, 0.885] },
     // all-wheel drive with the engine ahead of the front axle: the most weight on the nose of all cars
     { mass: 1450, topSpeed: 31, power: 0.98, frontDrive: 0.3, frontWeight: 0.54 },
   ),

@@ -180,9 +180,11 @@ namespace Slipline
             garage = MakeScreen("Garage");
             Title(garage, "GARAGE", CloseGarage);
 
+            // with a single car there is nothing to browse, compare or unlock: just the car and its paints
+            float compare = SeveralCars ? 98f : 0f, locked = SeveralCars ? 18f : 0f;
             var panel = UIKit.Image(garage, "Panel", UIKit.Panel, UIKit.Rounded);
             panel.pixelsPerUnitMultiplier = 0.85f;
-            UIKit.Row(panel.rectTransform, false, 16f, 372f, 12f);
+            UIKit.Row(panel.rectTransform, false, 16f, 256f + compare + locked, 12f);
             var p = panel.rectTransform;
 
             var prev = UIKit.Ghost(p, "\u2039", 28, () => BrowseCar(-1));
@@ -196,8 +198,10 @@ namespace Slipline
             carTagline = UIKit.Label(p, "", 13, UIKit.Muted, TextAnchor.MiddleCenter, FontStyle.Italic);
             UIKit.Row(carTagline.rectTransform, true, 72f, 20f, 16f);
 
+            prev.rt.gameObject.SetActive(SeveralCars);
+            next.rt.gameObject.SetActive(SeveralCars);
             string[] stats = { "TOP SPEED", "ACCELERATION", "GRIP", "DRIFT" };
-            for (int i = 0; i < stats.Length; i++)
+            for (int i = 0; i < (SeveralCars ? stats.Length : 0); i++)
             {
                 float y = 104f + i * 24f;
                 var l = UIKit.Label(p, stats[i], 11, UIKit.Muted, TextAnchor.MiddleLeft);
@@ -216,20 +220,23 @@ namespace Slipline
             }
 
             paintName = UIKit.Label(p, "", 12, UIKit.Muted, TextAnchor.MiddleCenter);
-            UIKit.Row(paintName.rectTransform, true, 206f, 18f, 16f);
+            UIKit.Row(paintName.rectTransform, true, 108f + compare, 18f, 16f);
             swatchRow = UIKit.Node(p, "Swatches");
-            UIKit.Row(swatchRow, true, 228f, 44f, 16f);
+            UIKit.Row(swatchRow, true, 130f + compare, 44f, 16f);
 
             lockLabel = UIKit.Label(p, "", 12, UIKit.Muted, TextAnchor.MiddleCenter);
             UIKit.Row(lockLabel.rectTransform, false, 78f, 18f, 16f);
-            selectBtn = UIKit.Primary(p, "Select", 20, () => { gm.ConfirmCar(); CloseGarage(); });
+            selectBtn = UIKit.Primary(p, SeveralCars ? "Select" : "Done", 20, () => { gm.ConfirmCar(); CloseGarage(); });
             UIKit.Row(selectBtn.rt, false, 14f, 58f, 16f);
         }
+
+        static bool SeveralCars => CarCatalog.All.Length > 1;
 
         void ShowGarage()
         {
             ShowOnly(garage, false);
-            gm.Chase.SetMenuFraming(0.42f, 6.5f, 9f);
+            if (SeveralCars) gm.Chase.SetMenuFraming(0.42f, 6.5f, 9f);
+            else gm.Chase.SetMenuFraming(0.24f, 5.2f, 7.6f);
             RefreshGarage();
         }
 
@@ -253,19 +260,7 @@ namespace Slipline
             carTagline.text = e.tagline;
 
             // stats, relative to the rest of the garage
-            float[] vals = new float[4], lo = { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue }, hi = new float[4];
-            foreach (var c in CarCatalog.All)
-            {
-                var v = Stats(c);
-                for (int i = 0; i < 4; i++) { lo[i] = Mathf.Min(lo[i], v[i]); hi[i] = Mathf.Max(hi[i], v[i]); }
-            }
-            vals = Stats(e);
-            for (int i = 0; i < 4; i++)
-            {
-                float t = hi[i] > lo[i] ? (vals[i] - lo[i]) / (hi[i] - lo[i]) : 0.5f;
-                statFills[i].rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.25f, 1f, t), 1f);
-                statFills[i].rectTransform.offsetMax = Vector2.zero;
-            }
+            if (SeveralCars) ShowStats(e);
 
             // paint swatches
             while (swatches.Count < e.paints.Length)
@@ -289,11 +284,29 @@ namespace Slipline
                 swatches[i].bg.color = col;
             }
             paintName.text = n > 0 ? e.paints[gm.PaintIndex % n].name.ToUpperInvariant() : "";
+            if (!SeveralCars) return;
 
             bool unlocked = SaveSystem.IsUnlocked(e);
             selectBtn.button.interactable = unlocked;
             selectBtn.label.text = unlocked ? (SaveSystem.Data.car == e.id ? "Selected" : "Select") : "Locked";
             lockLabel.text = unlocked ? "" : "Score " + UIKit.Score(e.unlockScore) + " in one run to unlock  ·  your best " + UIKit.Score(SaveSystem.BestAnyMode);
+        }
+
+        void ShowStats(CarEntry e)
+        {
+            float[] vals = new float[4], lo = { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue }, hi = new float[4];
+            foreach (var c in CarCatalog.All)
+            {
+                var v = Stats(c);
+                for (int i = 0; i < 4; i++) { lo[i] = Mathf.Min(lo[i], v[i]); hi[i] = Mathf.Max(hi[i], v[i]); }
+            }
+            vals = Stats(e);
+            for (int i = 0; i < 4; i++)
+            {
+                float t = hi[i] > lo[i] ? (vals[i] - lo[i]) / (hi[i] - lo[i]) : 0.5f;
+                statFills[i].rectTransform.anchorMax = new Vector2(Mathf.Lerp(0.25f, 1f, t), 1f);
+                statFills[i].rectTransform.offsetMax = Vector2.zero;
+            }
         }
 
         static float[] Stats(CarEntry c)

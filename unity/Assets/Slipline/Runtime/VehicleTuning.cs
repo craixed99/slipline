@@ -11,7 +11,7 @@ namespace Slipline
     [CreateAssetMenu(menuName = "Slipline/Vehicle Tuning", fileName = "VehicleTuning")]
     public class VehicleTuning : ScriptableObject
     {
-        public string displayName = "Kestrel S";
+        public string displayName = "Reference car";
         public VehicleParams parameters = new VehicleParams();
 
         [Header("Visual proportions (m)")]
@@ -25,7 +25,7 @@ namespace Slipline
         public static VehicleTuning CreateDefault()
         {
             var t = CreateInstance<VehicleTuning>();
-            t.name = "Kestrel S (default)";
+            t.name = "Reference car";
             return t;
         }
     }

@@ -132,7 +132,9 @@ spins throw away the pending pot and reset the chain. Leaving the road ends the 
 
 ### Cars
 
-Six original designs that evoke real categories (no brand names, logos or
+The Unity game's garage holds a single, hand-built car (`tools/build-car`). The web game has six:
+
+Original designs that evoke real categories (no brand names, logos or
 copied trade dress). Each uses real-world dimensions (length, width, height,
 wheelbase, overhangs, wheel size) and matching mass; the physics axle positions
 come from the model's wheelbase.

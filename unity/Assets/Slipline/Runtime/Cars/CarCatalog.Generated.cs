@@ -13,27 +13,10 @@ namespace Slipline
         {
             new CarEntry
             {
-                id = "kestrel-s", displayName = "KESTREL S", category = "German Sports Sedan",
-                tagline = "Four doors, six cylinders, zero manners.", unlockScore = 0, drivetrain = "RWD",
-                wheelRadius = 0.345f, length = 4.79f, width = 1.9f, height = 1.43f,
-                caliper = new Color32(26, 79, 214, 255),
-                physics = new VehicleParams { mass = 1730f, inertia = 2171.63195f, cgToFront = 1.4285f, cgToRear = 1.4285f, engineForce = 11418f, topSpeed = 31f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.84f, maxSteer = 0.55f },
-                paints = new[]
-                {
-                    new CarPaint("Isle Green", new Color32(31, 107, 92, 255), 0.55f, 0.7f),
-                    new CarPaint("Frozen Blue", new Color32(47, 95, 168, 255), 0.55f, 0.7f),
-                    new CarPaint("Alpine White", new Color32(238, 240, 242, 255), 0.1f, 0.75f),
-                    new CarPaint("Toronto Red", new Color32(179, 36, 42, 255), 0.55f, 0.7f),
-                    new CarPaint("Sapphire Black", new Color32(21, 23, 28, 255), 0.7f, 0.75f),
-                    new CarPaint("Sao Gold", new Color32(201, 162, 58, 255), 0.55f, 0.7f),
-                },
-            },
-            new CarEntry
-            {
                 id = "osprey-95", displayName = "AUDI A4 B5", category = "German Classic Sedan",
                 tagline = "Born in the nineties. Still sideways.", unlockScore = 0, drivetrain = "AWD",
                 wheelRadius = 0.317f, length = 4.479f, width = 1.733f, height = 1.38f,
-                caliper = new Color32(189, 35, 32, 255),
+                caliper = new Color32(189, 35, 32, 255), exhaust = new Vector3(0.43f, 0.279f, -2.29818f),
                 physics = new VehicleParams { mass = 1450f, inertia = 1527.19709f, cgToFront = 1.20382f, cgToRear = 1.41318f, engineForce = 9378.6f, topSpeed = 31f, frontDrive = 0.3f, grip = 1.6f, rearGripBias = 0.84f, maxSteer = 0.55f },
                 paints = new[]
                 {
@@ -43,91 +26,6 @@ namespace Slipline
                     new CarPaint("Signal Yellow", new Color32(230, 187, 26, 255), 0.15f, 0.75f),
                     new CarPaint("Laser Red", new Color32(168, 20, 28, 255), 0.3f, 0.75f),
                     new CarPaint("Midnight Black", new Color32(17, 18, 22, 255), 0.7f, 0.8f),
-                },
-            },
-            new CarEntry
-            {
-                id = "kestrel-c", displayName = "KESTREL C", category = "German Performance Coupe",
-                tagline = "Long hood, short temper.", unlockScore = 12000, drivetrain = "RWD",
-                wheelRadius = 0.345f, length = 4.8f, width = 1.89f, height = 1.39f,
-                caliper = new Color32(216, 178, 28, 255),
-                physics = new VehicleParams { mass = 1700f, inertia = 2133.97359f, cgToFront = 1.4285f, cgToRear = 1.4285f, engineForce = 11556.6f, topSpeed = 31.5f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.82f, maxSteer = 0.55f },
-                paints = new[]
-                {
-                    new CarPaint("Sao Yellow", new Color32(227, 184, 31, 255), 0.3f, 0.7f),
-                    new CarPaint("Portimao Blue", new Color32(29, 79, 160, 255), 0.55f, 0.7f),
-                    new CarPaint("Brooklyn Grey", new Color32(141, 145, 150, 255), 0.4f, 0.65f),
-                    new CarPaint("Isle Green", new Color32(31, 107, 92, 255), 0.55f, 0.7f),
-                    new CarPaint("Black Sapphire", new Color32(21, 23, 28, 255), 0.7f, 0.75f),
-                    new CarPaint("Frozen Orange", new Color32(212, 86, 28, 255), 0.2f, 0.45f),
-                },
-            },
-            new CarEntry
-            {
-                id = "osprey-t", displayName = "OSPREY TOURING", category = "German Super Wagon",
-                tagline = "Family hauler. Tire destroyer.", unlockScore = 25000, drivetrain = "AWD",
-                wheelRadius = 0.36f, length = 4.995f, width = 1.95f, height = 1.46f,
-                caliper = new Color32(196, 29, 36, 255),
-                physics = new VehicleParams { mass = 2075f, inertia = 3005.23936f, cgToFront = 1.55078f, cgToRear = 1.37522f, engineForce = 14790.6f, topSpeed = 32f, frontDrive = 0.3f, grip = 1.6f, rearGripBias = 0.86f, maxSteer = 0.55f },
-                paints = new[]
-                {
-                    new CarPaint("Nardo Grey", new Color32(143, 146, 148, 255), 0.05f, 0.6f),
-                    new CarPaint("Daytona Grey", new Color32(74, 77, 82, 255), 0.6f, 0.7f),
-                    new CarPaint("Ascari Blue", new Color32(28, 63, 143, 255), 0.55f, 0.7f),
-                    new CarPaint("Tango Red", new Color32(163, 22, 28, 255), 0.55f, 0.7f),
-                    new CarPaint("Glacier White", new Color32(238, 240, 242, 255), 0.3f, 0.75f),
-                    new CarPaint("Mythos Black", new Color32(18, 19, 23, 255), 0.7f, 0.78f),
-                },
-            },
-            new CarEntry
-            {
-                id = "osprey-f", displayName = "OSPREY FASTBACK", category = "German Fastback Coupe",
-                tagline = "All-wheel grip, all-out angle.", unlockScore = 40000, drivetrain = "AWD",
-                wheelRadius = 0.345f, length = 4.72f, width = 1.86f, height = 1.37f,
-                caliper = new Color32(196, 29, 36, 255),
-                physics = new VehicleParams { mass = 1780f, inertia = 2094.3246f, cgToFront = 1.43832f, cgToRear = 1.32768f, engineForce = 11982.96f, topSpeed = 31.5f, frontDrive = 0.25f, grip = 1.6f, rearGripBias = 0.84f, maxSteer = 0.55f },
-                paints = new[]
-                {
-                    new CarPaint("Sonoma Green", new Color32(85, 97, 63, 255), 0.5f, 0.65f),
-                    new CarPaint("Navarra Blue", new Color32(32, 54, 111, 255), 0.55f, 0.7f),
-                    new CarPaint("Misano Red", new Color32(176, 26, 34, 255), 0.55f, 0.7f),
-                    new CarPaint("Kemora Grey", new Color32(110, 114, 119, 255), 0.3f, 0.7f),
-                    new CarPaint("Turbo Blue", new Color32(44, 120, 200, 255), 0.1f, 0.7f),
-                    new CarPaint("Panther Black", new Color32(18, 19, 23, 255), 0.7f, 0.78f),
-                },
-            },
-            new CarEntry
-            {
-                id = "kaze-s", displayName = "KAZE S", category = "Japanese Drift Coupe",
-                tagline = "Light, eager and always sideways.", unlockScore = 60000, drivetrain = "RWD",
-                wheelRadius = 0.322f, length = 4.445f, width = 1.695f, height = 1.285f,
-                caliper = new Color32(216, 31, 42, 255),
-                physics = new VehicleParams { mass = 1250f, inertia = 1164.32983f, cgToFront = 1.2625f, cgToRear = 1.2625f, engineForce = 7837.5f, topSpeed = 30f, frontDrive = 0f, grip = 1.6f, rearGripBias = 0.8f, maxSteer = 0.6f },
-                paints = new[]
-                {
-                    new CarPaint("Lightning Yellow", new Color32(232, 194, 28, 255), 0.2f, 0.7f),
-                    new CarPaint("Brilliant Blue", new Color32(42, 91, 215, 255), 0.55f, 0.7f),
-                    new CarPaint("Pearl White", new Color32(241, 239, 232, 255), 0.3f, 0.8f),
-                    new CarPaint("Sparkling Silver", new Color32(185, 188, 194, 255), 0.8f, 0.7f),
-                    new CarPaint("Active Red", new Color32(200, 32, 42, 255), 0.3f, 0.7f),
-                    new CarPaint("Super Black", new Color32(16, 17, 20, 255), 0.6f, 0.75f),
-                },
-            },
-            new CarEntry
-            {
-                id = "raijin-gt", displayName = "RAIJIN GT", category = "Japanese Supercar",
-                tagline = "Twin-turbo thunder. AWD bite.", unlockScore = 90000, drivetrain = "AWD",
-                wheelRadius = 0.355f, length = 4.71f, width = 1.895f, height = 1.37f,
-                caliper = new Color32(42, 44, 51, 255),
-                physics = new VehicleParams { mass = 1750f, inertia = 2183.91926f, cgToFront = 1.4734f, cgToRear = 1.3066f, engineForce = 13860f, topSpeed = 34f, frontDrive = 0.35f, grip = 1.66f, rearGripBias = 0.85f, maxSteer = 0.55f },
-                paints = new[]
-                {
-                    new CarPaint("Bayside Blue", new Color32(30, 79, 184, 255), 0.6f, 0.75f),
-                    new CarPaint("Ultimate Silver", new Color32(196, 199, 204, 255), 0.9f, 0.78f),
-                    new CarPaint("Katsura Orange", new Color32(212, 98, 31, 255), 0.55f, 0.7f),
-                    new CarPaint("Pearl White", new Color32(241, 239, 232, 255), 0.3f, 0.8f),
-                    new CarPaint("Vibrant Red", new Color32(181, 18, 27, 255), 0.55f, 0.7f),
-                    new CarPaint("Meteor Grey", new Color32(60, 63, 69, 255), 0.7f, 0.72f),
                 },
             },
         };

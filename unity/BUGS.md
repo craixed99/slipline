@@ -15,7 +15,8 @@ Updated with every milestone. Newest first within each section.
 
 ## Game modes, menus and scoring (22 Dec 2026)
 
-- Main menu (with the chosen car driving behind it), garage (car, paint, stats, unlocks), settings,
+- Main menu (with the car driving behind it), garage (car and paint; browsing, stats and unlocks appear as soon
+  as the catalogue holds more than one car), settings,
   records (top 10 per mode), pause and results screens. Built from code in `Runtime/UI`.
 - Endless and start-to-finish modes (`ProceduralCourse`, `DriftRun`), drift scoring with multiplier and
   chains (`DriftScorer`, ported from the web game). Rules and generator are covered by `CoreTests`.
@@ -23,15 +24,13 @@ Updated with every milestone. Newest first within each section.
 
 ## Graphics upgrade (22 Dec 2026)
 
-- **Six car models are the web game's parametric cars, exported as glTF** (`npm run export-cars`, about
-  35k triangles each) and imported by glTFast. They are original designs, not licensed manufacturer models.
-  At load time every glTF material is converted to URP Lit (`MaterialLibrary.FromGltf`): glTFast's own
+- **The garage holds one car, the Audi A4 B5** (owner's request, 25 Dec 2026). The six parametric cars of the web
+  game were in it before; to bring one back, add it to `GARAGE` in `tools/export-cars/export.ts` and run
+  `npm run export-cars`. Models are glTF, imported by glTFast. At load time every glTF material is converted to URP Lit (`MaterialLibrary.FromGltf`): glTFast's own
   shaders drew nothing in the first web build. Not converted: clear-coat (URP Lit has none), so paint
   reflections are a single smooth layer.
-- **Rim styles and rim finishes from the web garage are not in Unity yet.** Each model carries its default
-  rim. Paint colours work (dev HUD: Paint).
-- **No custom shaders:** the parametric cars have opaque dark glass and no interior; only the Audi A4 B5 has tinted
-  see-through windows and a cabin.
+- **Rim styles and rim finishes from the web garage are not in Unity yet.** The model has one rim. Paint colours
+  work (dev HUD: Paint).
 - **Smoke and skid marks use URP Particles/Unlit** (transparent, vertex-coloured) from Resources materials.
   Unverified on a phone.
 - **Post-processing and HDR on WebGL** are capped to ~1700 px render height for phones. Real-device FPS is
@@ -43,7 +42,7 @@ Updated with every milestone. Newest first within each section.
   and lines of a real German sedan of that time, measured from photographs and published dimensions. No badge or logo of its
   maker is on the car. The garage calls it by its real name at the owner's request (private project): rename it in `src/cars/cars.ts`
   before a public release. The photographs are not in the repository.
-- Heavier than the other models (35k triangles) but with fewer draw calls. Unmeasured on a phone.
+- Heavier than the web game's cars (35k triangles) but with fewer draw calls. Unmeasured on a phone.
 - The rim, exhaust and lowered ride height are this car's own; the cabin is simplified (no instruments).
 
 ## Fixed (first Unity build, 22 Dec 2026)
@@ -109,10 +108,14 @@ Updated with every milestone. Newest first within each section.
 - All sound is generated in code at startup (`Core/Audio/SynthBank.cs`, `SynthSfx.cs`), so there are no audio
   files to license.
 - Engines: one `EngineProfile` per car (cylinders, exhaust resonances, rasp, V-engine burble, rev range,
-  turbo whistle and blow-off). Kestrel S/C turbo straight six, Osprey Touring twin-turbo V8, Osprey
-  Fastback twin-turbo V6, Kaze S turbo four with a big blow-off, Raijin GT race V6.
+  turbo, pops). The Audi A4 B5 has a tuned twin-turbo V6.
 - `CarSoundModel`: 5-speed gearbox in each car's rev range, squeal from the drift angle, gravel off
   the tarmac, road and wind with speed.
+- **Turbo, pops and bangs (25 Dec 2026).** The game holds the throttle open all the time, so there is no lift
+  for a turbo to dump or an exhaust to pop on. The sound lifts where a driver would, read from the car's
+  motion: flicking it in, swinging it over, catching it. Whistle while the boost builds, blow-off and a bang
+  on upshifts, compressor flutter and a run of crackles on lifts, with flames (`ExhaustFlames`). It is sound and
+  light only; the driving is unchanged. The balance was set by measuring a rendered drive, not by ear.
 - `GameSfx`: countdown beeps and GO, multiplier ticks rising up a scale, banked-drift chimes (bigger at x5+ or
   5,000+), pot-lost tone, close-call whoosh, finish fanfare, crash.
 - `dotnet run -- --wav out.wav` in CoreTests renders every car plus the effects for listening.

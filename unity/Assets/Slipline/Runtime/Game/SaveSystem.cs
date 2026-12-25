@@ -59,7 +59,7 @@ namespace Slipline
         public GameSettings settings = new GameSettings();
         public ModeRecords endless = new ModeRecords();
         public ModeRecords sprint = new ModeRecords();
-        public string car = "kestrel-s";
+        public string car = CarCatalog.All[0].id;
         public List<string> paints = new List<string>(); // "carId=index"
         public int mode;
         public int level;
@@ -93,6 +93,8 @@ namespace Slipline
                 // version 3: the Osprey 95 became the Audi A4 B5; past runs show the new name
                 if (data.version < 3) RenameCar("OSPREY 95", "AUDI A4 B5");
                 data.version = SaveData.CurrentVersion;
+                // a car that is no longer in the garage makes way for the first one
+                if (Array.FindIndex(CarCatalog.All, c => c.id == data.car) < 0) data.car = CarCatalog.All[0].id;
                 return data;
             }
         }
