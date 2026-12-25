@@ -112,11 +112,8 @@ namespace Slipline
         void BuildMenu()
         {
             menu = MakeScreen("Menu");
-            var title = UIKit.Label(menu, "SLIPLINE", 62, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIKit.Row(title.rectTransform, true, 44f, 74f, 0f);
-            var sub = UIKit.Label(menu, UIKit.Spaced("DRIFT  SERIES", 3), 17, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Italic);
-            sub.fontStyle = FontStyle.Normal;
-            UIKit.Row(sub.rectTransform, true, 118f, 24f, 0f);
+            const float logo = 350f; // width; the drawing (tools/title) is 732 x 158
+            UIKit.Place(UIKit.Picture(menu, "Title", "Slipline/UI/title"), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(logo, logo * 158f / 732f));
 
             // the button stack, bottom up
             const float w = 256f;

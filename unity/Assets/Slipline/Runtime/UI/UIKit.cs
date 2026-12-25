@@ -255,6 +255,20 @@ namespace Slipline
             return img;
         }
 
+        /// <summary>A picture stored in Resources as the bytes of a PNG file, drawn in its own colours.</summary>
+        public static RectTransform Picture(Transform parent, string name, string path)
+        {
+            var rt = Node(parent, name);
+            var file = Resources.Load<TextAsset>(path);
+            if (file == null) return rt;
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+            tex.LoadImage(file.bytes, true);
+            var img = rt.gameObject.AddComponent<RawImage>();
+            img.texture = tex;
+            img.raycastTarget = false;
+            return rt;
+        }
+
         public static Text Label(Transform parent, string text, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Bold, bool shadow = false)
         {
             var rt = Node(parent, "Label");
