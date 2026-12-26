@@ -9,7 +9,7 @@ namespace Slipline.Core
     public sealed class TownRoad
     {
         /// <summary>Metre of the lap where it starts and ends, painted on the road under the gantry (LINE in street.py).</summary>
-        public const float Line = 7.5f;
+        public const float Line = 28f;
 
         public readonly TownFile file;
         /// <summary>Metres per lap.</summary>

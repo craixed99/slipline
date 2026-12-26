@@ -17,8 +17,8 @@ GLASS = atlas.uv("sign", 9)
 STEEL, DARK, RUBBER = (0.62, 0.64, 0.66), (0.16, 0.17, 0.18), (0.07, 0.07, 0.075)
 
 
-def stamp(bag, thing, at, yaw=0.0, scale=1.0):
-    """Copy a thing to a place (x, y, z), turned by yaw."""
+def stamp(bag, thing, at, yaw=0.0, scale=1.0, instead={}):
+    """Copy a thing to a place (x, y, z), turned by yaw; instead: other materials for some of it."""
     ca, sa = math.cos(yaw), math.sin(yaw)
     R = np.array([[ca, sa, 0], [-sa, ca, 0], [0, 0, 1.0]])
     for m, parts in thing.parts.items():
@@ -26,7 +26,7 @@ def stamp(bag, thing, at, yaw=0.0, scale=1.0):
             q = p.copy()
             q[..., :3] = p[..., :3] @ R * scale + np.asarray(at)
             q[..., 3:6] = p[..., 3:6] @ R
-            bag.parts[m].append(q)
+            bag.parts[instead.get(m, m)].append(q)
 
 
 def smooth(tri, angle=48):

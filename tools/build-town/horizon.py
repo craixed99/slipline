@@ -18,13 +18,13 @@ from terrain import free_heights
 
 TALLER = 1.4  # how much higher everything is shown
 BANDS = [(14000, 45000), (7500, 14000), (3600, 7500), (1500, 3600)]  # distances of the layers (m), farthest first
-HAZE = 15000.0  # after this distance a third of a thing's own colour is left (m)
+HAZE = 12000.0  # after this distance a third of a thing's own colour is left (m)
 FOREST = (0.29, 0.39, 0.45)
 EARTH = 2 * 6371000 / 0.87  # the ground falls away by d^2 / EARTH, as light bends (m)
 AZ = np.radians(np.arange(0, 360, 0.5))  # from east, counter-clockwise
 
 
-def clear(d, most=0.62):
+def clear(d, most=0.5):
     return min(most, math.exp(-d / HAZE))
 
 
@@ -61,7 +61,7 @@ def horizon(level, eye, middle=(0.0, 0.0)):
         own = np.array([clear(v) for v in dist]) * np.clip(t / 0.006, 0, 1)
         j = np.flatnonzero((seen & np.roll(seen, -1)) & (np.maximum(t, np.roll(t, -1)) > 0))
         q = (j + 1) % n
-        bag.quads("atlas", hi[j], hi[q], lo[q], lo[j], [[(k / 8, 0)] * 4], FOREST, np.c_[own[j], own[q], own[q] * 0.15, own[j] * 0.15], (0, 0, 1))
+        bag.quads("atlas", hi[j], hi[q], lo[q], lo[j], [[(k / 8, 0)] * 4], FOREST, np.c_[own[j], own[q], own[q] * 0.4, own[j] * 0.4], (0, 0, 1))
     towers(bag, sea, mid)
     return bag
 

@@ -35,6 +35,19 @@ namespace Slipline
             public bool began, held;
         }
 
+        /// <summary>Turns of the mouse wheel since the last frame (0 without a mouse), and where the mouse is.</summary>
+        public static float Wheel(out Vector2 at)
+        {
+#if SLIPLINE_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            var m = Mouse.current;
+            at = m != null ? m.position.ReadValue() : Vector2.zero;
+            return m != null ? m.scroll.ReadValue().y : 0f;
+#else
+            at = Vector2.zero;
+            return 0f;
+#endif
+        }
+
         static readonly List<Contact> contacts = new List<Contact>(10);
         static int frame = -1;
 

@@ -54,7 +54,7 @@ namespace Slipline
 
         readonly SteerBot bot = new SteerBot { style = 0.35f }; // any road: run-out after the finish, developer overlay
         readonly ShowDriver show = new ShowDriver();            // the menu
-        bool ownsTuning;
+        bool ownsTuning, parked;
         float wheelSpin, rearSpin;
         Vector2 rollPitch, rollPitchVel;
 
@@ -67,7 +67,17 @@ namespace Slipline
             show.Reset();
             rollPitch = rollPitchVel = Vector2.zero;
             bumpTime = -1f;
+            parked = false;
             ApplyPose(1f);
+        }
+
+        /// <summary>Takes the car off the road: it stands still where it is put, until the next <see cref="Init"/>.</summary>
+        public void Park(Vector3 at, Quaternion turn)
+        {
+            parked = true;
+            RenderPosition = at;
+            transform.SetPositionAndRotation(at, turn);
+            if (visual != null) visual.Animate(0f, 0f, 0f, 0f, 0f, false);
         }
 
         VehicleInput ReadInput(DriveSession s)
@@ -83,7 +93,7 @@ namespace Slipline
 
         void Update()
         {
-            if (Session == null) return;
+            if (Session == null || parked) return;
             Sim.p = tuning.parameters; // live inspector edits
             Session.Advance(Time.deltaTime, ReadInput);
             if (Session.offRoad && respawnWhenOffRoad)

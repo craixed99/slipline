@@ -28,10 +28,10 @@ namespace Slipline.Core
     /// </summary>
     public sealed class TownFile
     {
-        public const int Version = 4;
-        /// <summary>The materials, in the order of their numbers in the file.</summary>
-        public static readonly string[] Materials = { "asphalt", "paving", "grass", "atlas", "roof", "leaf" };
-        public static float UvStep(int material) => material == 3 ? 1f / 65535f : material == 5 ? 1f / 16384f : 1f / 640f;
+        public const int Version = 5;
+        /// <summary>The materials, in the order of their numbers in the file. Barriers are painted with the atlas, too.</summary>
+        public static readonly string[] Materials = { "asphalt", "paving", "grass", "atlas", "roof", "leaf", "barrier" };
+        public static float UvStep(int material) => material == 3 || material == 6 ? 1f / 65535f : material == 5 ? 1f / 16384f : 1f / 640f;
         /// <summary>The first models are trees one metre high: detailed ones for beside the road, then simple ones.</summary>
         public const int TreeModels = 14;
 

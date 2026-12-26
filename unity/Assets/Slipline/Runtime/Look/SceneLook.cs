@@ -36,6 +36,7 @@ namespace Slipline
         public float fogStart = 150f, fogEnd = 620f;
 
         public Light Sun { get; private set; }
+        Material sky;
         ReflectionProbe probe;
         int probeFrames;
 
@@ -46,20 +47,16 @@ namespace Slipline
             if (Sun == null || Sun.type != LightType.Directional)
                 Sun = new GameObject("Sun").AddComponent<Light>();
             Sun.type = LightType.Directional;
-            Sun.color = sunColor;
-            Sun.intensity = sunIntensity;
             Sun.shadows = LightShadows.Soft;
             Sun.shadowStrength = 0.85f;
             Sun.shadowBias = 0.05f;
             Sun.shadowNormalBias = 0.4f;
-            Sun.transform.rotation = Quaternion.Euler(sunEuler);
             RenderSettings.sun = Sun;
 
             // sky
-            var sky = Resources.Load<Material>(SkyMaterialPath);
+            sky = Resources.Load<Material>(SkyMaterialPath);
             if (sky != null)
             {
-                RenderSettings.skybox = sky;
                 if (cam != null) cam.clearFlags = CameraClearFlags.Skybox;
             }
             else if (cam != null)
@@ -70,9 +67,6 @@ namespace Slipline
 
             // ambient: a three-colour gradient is predictable on every device (no baked lighting needed)
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = skyAmbient;
-            RenderSettings.ambientEquatorColor = equatorAmbient;
-            RenderSettings.ambientGroundColor = groundAmbient;
             RenderSettings.ambientIntensity = 1f;
             // the town's own shader (Shaders/Town.hlsl) takes the same colours directly
             Shader.SetGlobalVector("_TownSky", skyAmbient.linear);
@@ -83,8 +77,7 @@ namespace Slipline
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = horizon;
-            RenderSettings.fogStartDistance = fogStart;
-            RenderSettings.fogEndDistance = fogEnd;
+            Day();
 
             // reflections: one realtime probe covering the whole world, rendered once by Reflect()
             probe = new GameObject("SkyReflections").AddComponent<ReflectionProbe>();
@@ -103,6 +96,36 @@ namespace Slipline
 
             this.cam = cam;
             if (cam != null) SetUpPostProcessing(cam);
+        }
+
+        /// <summary>The morning over the town: at the start, and after the garage, which has its own light.</summary>
+        public void Day()
+        {
+            Sun.color = sunColor;
+            Sun.intensity = sunIntensity;
+            Sun.transform.rotation = Quaternion.Euler(sunEuler);
+            if (sky != null) RenderSettings.skybox = sky;
+            RenderSettings.ambientSkyColor = skyAmbient;
+            RenderSettings.ambientEquatorColor = equatorAmbient;
+            RenderSettings.ambientGroundColor = groundAmbient;
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
+            TownShadows();
+        }
+
+        /// <summary>Far enough for the houses down the street, sharp round the car.</summary>
+        void TownShadows() => SetShadowRange(Quality == 2 ? 100f : 60f, 17f);
+
+        /// <summary>
+        /// How far shadows are drawn (m), and how far the first and sharper of the two shadow pictures reaches.
+        /// </summary>
+        public void SetShadowRange(float distance, float sharp)
+        {
+#if SLIPLINE_URP
+            if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
+            urp.shadowDistance = distance;
+            urp.cascade2Split = Mathf.Clamp(sharp / distance, 0.02f, 0.98f);
+#endif
         }
 
         /// <summary>Takes the picture that paint, glass and chrome reflect: from here, in a few frames.</summary>
@@ -137,7 +160,8 @@ namespace Slipline
                 cap = Mathf.Clamp(1700f / Mathf.Max(1, Screen.height), 0.5f, 1f);
 #endif
                 urp.renderScale = cap * (Quality == 2 ? 1f : Quality == 1 ? 0.8f : 0.65f);
-                urp.shadowDistance = Quality == 2 ? 100f : 60f; // far enough for the houses down the street
+                urp.mainLightShadowmapResolution = Quality == 2 ? 4096 : 2048;
+                TownShadows();
             }
             if (cam != null)
             {

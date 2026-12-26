@@ -205,7 +205,7 @@ export const HANDMADE: CarSpec[] = [
   makeCar(
     { id: 'osprey-95', name: 'AUDI A4 B5', category: 'German Classic Sedan', tagline: 'Born in the nineties. Still sideways.',
       unlockScore: 0,
-      paints: [P('Racing Blue', '#1b4a9c', 0.6, 0.25), P('Lagoon Green', '#2c8c82', 0.6, 0.28), P('Polished Silver', '#b9bdc3', 0.85, 0.28), P('Signal Yellow', '#e6bb1a', 0.15, 0.25), P('Laser Red', '#a8141c', 0.3, 0.25), P('Midnight Black', '#111216', 0.7, 0.2)],
+      paints: [P('Racing Blue', '#1b4a9c', 0.6, 0.25), P('Lagoon Green', '#2c8c82', 0.6, 0.28), P('Polished Silver', '#b9bdc3', 0.85, 0.28), P('Signal Yellow', '#e6bb1a', 0.15, 0.25), P('Laser Red', '#a8141c', 0.3, 0.25), P('Midnight Black', '#111216', 0.1, 0.08)],
       stats: { power: 0.68, grip: 0.74, drift: 0.76, weight: 0.48 } },
     { kind: 'sedan', length: 4.479, width: 1.733, height: 1.38, wheelbase: 2.617, frontOverhang: 0.92,
       wheelR: 0.317, rimR: 0.235, tireW: 0.225, groundClear: 0.12,

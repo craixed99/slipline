@@ -2,7 +2,7 @@
 <script type="module">
 // Shows town.bytes as the game does: same camera, sun, sky light, fog and tone curve. window.view(...) is called by shot.js.
 import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-const MATS = ['asphalt', 'paving', 'grass', 'atlas', 'roof', 'leaf'], UV = { atlas: 1 / 65535, leaf: 1 / 16384 };
+const MATS = ['asphalt', 'paving', 'grass', 'atlas', 'roof', 'leaf', 'barrier'], UV = { atlas: 1 / 65535, barrier: 1 / 65535, leaf: 1 / 16384 }, PAINTED = { barrier: 'atlas' };
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const MOOD = { sun: [38, 128], sunColor: lin(1, 0.95, 0.86), intensity: 2.2, horizon: lin(0.78, 0.84, 0.9), sky: lin(0.72, 0.80, 0.92), equator: lin(0.66, 0.69, 0.72), ground: lin(0.46, 0.44, 0.40), fog: [150, 620] };
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setPixelRatio(devicePixelRatio); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -17,8 +17,8 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 16), new THREE.Sh
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })); scene.add(dome);
-const tl = new THREE.TextureLoader(), tex = {}; for (const m of MATS) { const t = tex[m] = await tl.loadAsync(`/tex/${m}.png`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
-const mat = m => new THREE.ShaderMaterial({ lights: true, side: m === 'leaf' ? THREE.DoubleSide : THREE.FrontSide, defines: { ['M_' + m.toUpperCase()]: 1 }, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...U, map: { value: tex[m] } },
+const tl = new THREE.TextureLoader(), tex = {}; for (const m of MATS) { const t = tex[m] = await tl.loadAsync(`/tex/${PAINTED[m] || m}.png`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+const mat = m => new THREE.ShaderMaterial({ lights: true, side: m === 'leaf' ? THREE.DoubleSide : THREE.FrontSide, defines: { ['M_' + (PAINTED[m] || m).toUpperCase()]: 1 }, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...U, map: { value: tex[m] } },
   vertexShader: `attribute vec4 tint; varying vec4 vT; varying vec2 vU; varying vec3 vN, vW;
 #include <common>
 #include <shadowmap_pars_vertex>

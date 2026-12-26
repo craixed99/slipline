@@ -2,7 +2,7 @@
 import numpy as np
 import shapely
 
-MATERIALS = ["asphalt", "paving", "grass", "atlas", "roof", "leaf"]
+MATERIALS = ["asphalt", "paving", "grass", "atlas", "roof", "leaf", "barrier"]  # barrier: as atlas, but cut away in front of the camera
 
 
 class Bag:

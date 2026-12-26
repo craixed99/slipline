@@ -243,6 +243,7 @@ namespace Slipline
                 countdown.rectTransform.localScale = Vector3.one * 0.42f;
             }
             else { countdown.text = ""; hint.text = ""; }
+            countdown.enabled = hint.enabled = gm.state != GameManager.State.Paused; // or they would show behind the pause menu
 
             // steering slider: under the thumb, or (fixed centre) always in its place
             var st = gm.Steering;

@@ -46,6 +46,7 @@ static class Program
         FrameRateIndependence(p);
         ScorerRules();
         Rules(p);
+        TurntableTests.Run(Check);
         TownTests.Run(p, Check);
         Sound(p, args.SkipWhile(a => a != "--wav").Skip(1).FirstOrDefault());
 

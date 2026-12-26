@@ -25,7 +25,7 @@ namespace Slipline
                     new CarPaint("Polished Silver", new Color32(185, 189, 195, 255), 0.85f, 0.72f),
                     new CarPaint("Signal Yellow", new Color32(230, 187, 26, 255), 0.15f, 0.75f),
                     new CarPaint("Laser Red", new Color32(168, 20, 28, 255), 0.3f, 0.75f),
-                    new CarPaint("Midnight Black", new Color32(17, 18, 22, 255), 0.7f, 0.8f),
+                    new CarPaint("Midnight Black", new Color32(17, 18, 22, 255), 0.1f, 0.92f),
                 },
             },
         };

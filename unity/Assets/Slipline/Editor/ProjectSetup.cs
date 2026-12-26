@@ -96,6 +96,12 @@ namespace Slipline.EditorTools
             urp.msaaSampleCount = 4;
             urp.supportsHDR = true; // needed for ACES tonemapping and bloom on the lights
             urp.renderScale = 1f;
+            // soft edges of shadows: switched off in a new asset, and there is no public setting for it
+            var settings = new SerializedObject(urp);
+            var soft = settings.FindProperty("m_SoftShadowsSupported");
+            if (soft == null) throw new System.InvalidOperationException("Slipline: the render pipeline has no setting for soft shadows.");
+            soft.boolValue = true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
             for (int i = 0; i < QualitySettings.names.Length; i++)
@@ -213,16 +219,17 @@ namespace Slipline.EditorTools
             var town = new Slipline.Core.TownFile(data.bytes);
             foreach (var name in Slipline.Core.TownFile.Materials)
             {
+                if (name == "barrier") continue; // painted with the atlas
                 string path = dir + name + ".png";
                 if (!TownTextures.Fits(path)) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 if (!TownTextures.Fits(path)) throw new System.InvalidOperationException("Slipline: " + path + " is missing or has the wrong import settings.");
                 var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 Debug.Log($"Slipline: town texture {name} {t.width}x{t.height} {t.format}, {t.mipmapCount} mip level(s)");
             }
-            foreach (var name in new[] { "Town", "TownLeaf", "Horizon" })
+            foreach (var name in new[] { "Town/Town", "Town/TownBarrier", "Town/TownLeaf", "Town/Horizon", "Studio/StudioWall", "Studio/StudioFloor" })
             {
-                var shader = AssetDatabase.LoadAssetAtPath<Shader>(dir + name + ".shader");
-                if (shader == null) throw new System.InvalidOperationException("Slipline: no shader " + dir + name);
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(ResourcesDir + "/" + name + ".shader");
+                if (shader == null) throw new System.InvalidOperationException("Slipline: no shader " + name);
                 bool broken = false;
                 foreach (var m in ShaderUtil.GetShaderMessages(shader))
                 {

@@ -21,7 +21,7 @@ PLAIN = atlas.uv("hall", 11)[:2]
 WHITE = (0.90, 0.90, 0.88)
 CLOSE = WALK + 0.36  # side streets are closed this far from the asphalt of the loop (m)
 ZEBRA = ("zebra", "yes", "marked")
-LINE = 7.5  # metre of the lap where it starts and ends; TownRoad.Line in the game
+LINE = 28.0  # metre of the lap where it starts and ends; TownRoad.Line in the game
 
 
 def tags(p):
@@ -398,6 +398,7 @@ class Street:
     # ---------------------------------------------------------------- barriers
     def fence_off(self, g, kind, bag, origin=(0, 0, 0), arrow="", solid=True):
         """Close a line with barriers. The elements face the loop."""
+        see = {"atlas": "barrier"}  # the camera sees through them when they stand between it and the car
         n = max(1, round(g.length / 2.05))
         w = g.length / n
         o = np.asarray(origin, float)
@@ -414,11 +415,11 @@ class Street:
             size = np.linalg.norm(b - a)
             at = np.array([m[0], m[1], z]) - o
             if kind == "gate":
-                props.stamp(bag, self.gate_panel(round(size, 1)), at, yaw)
+                props.stamp(bag, self.gate_panel(round(size, 1)), at, yaw, instead=see)
             elif kind == "bar":
-                props.stamp(bag, self.bar(round(size, 1)), at, yaw)
+                props.stamp(bag, self.bar(round(size, 1)), at, yaw, instead=see)
             else:
-                props.stamp(bag, props.barrier(round(size, 1)), at, yaw)
+                props.stamp(bag, props.barrier(round(size, 1)), at, yaw, instead=see)
         if arrow:
             m = np.asarray(g.interpolate(0.5, normalized=True).coords[0])
             i = self.tree.query(m)[1]
@@ -429,7 +430,7 @@ class Street:
                 b = props.Bag()
                 props.board(b, (0, 0, 1.72), (1.0, 0.72), atlas.uv("sign", 0 if arrow[0] == "left" else 1))
                 props.tube(b, [(0.05, 0, 0), (0.05, 0, 2.05)], 0.035, props.STEEL, 5)
-                props.stamp(bag, b, np.array([q[0], q[1], self.z(*q)]) - o, yaw)
+                props.stamp(bag, b, np.array([q[0], q[1], self.z(*q)]) - o, yaw, instead=see)
         if solid:
             self.solid.append(g.buffer(0.15, cap_style="flat"))
 

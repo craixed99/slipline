@@ -59,6 +59,7 @@ namespace Slipline
         ChaseCamera chase;
         SceneLook look;
         TownWorld town;
+        Showroom garage;
         TyreEffects fx;
         GameUI ui;
         DevHud dev;
@@ -156,7 +157,9 @@ namespace Slipline
 
         void LateUpdate()
         {
-            if (car != null && car.Session != null) town.LookFrom(car.Session.q.s);
+            if (car == null || car.Session == null) return;
+            town.LookFrom(car.Session.q.s);
+            Shader.SetGlobalVector("_TownCar", car.RenderPosition); // nothing may stand between it and the camera
         }
 
         void OpenScene(int k)
@@ -352,12 +355,38 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // Garage and settings
 
+        /// <summary>Whether the car stands in the garage's studio instead of driving through the town.</summary>
+        public bool InGarage => garage != null && garage.gameObject.activeSelf;
+        /// <summary>Whether the player has found out that a finger turns the car there.</summary>
+        public bool GarageKnown => garage != null && garage.Touched;
+
+        public void OpenGarage()
+        {
+            if (garage == null) garage = Showroom.Create(car, Camera.main, look);
+            if (fx != null) Destroy(fx.gameObject);
+            town.gameObject.SetActive(false);
+            chase.enabled = false;
+            garage.Open();
+            cutting = false; dark = 1f; // and fade in
+        }
+
+        /// <summary>Back to the town, where the car goes on drifting.</summary>
+        public void CloseGarage()
+        {
+            garage.Close();
+            look.Day();
+            town.gameObject.SetActive(true);
+            chase.enabled = true;
+            OpenScene(scene);
+        }
+
         /// <summary>Shows a car (garage browsing), locked or not. Returns its entry.</summary>
         public CarEntry PreviewCar(int index)
         {
             index = ((index % CarCatalog.All.Length) + CarCatalog.All.Length) % CarCatalog.All.Length;
             var entry = CarCatalog.Get(index);
             car.SetCar(entry, SaveSystem.PaintFor(entry.id));
+            if (InGarage) garage.ShowCar();
             CarIndex = index;
             return entry;
         }
@@ -401,7 +430,7 @@ namespace Slipline
 
         /// <summary>One of the scenes behind the main menu.</summary>
         [Preserve]
-        public void ShowScene(float k) { if (state == State.Menu) OpenScene(Mathf.RoundToInt(k)); }
+        public void ShowScene(float k) { if (state == State.Menu && !InGarage) OpenScene(Mathf.RoundToInt(k)); }
 
         void Jump(float s)
         {

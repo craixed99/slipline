@@ -63,7 +63,7 @@ namespace Slipline
                 if (s != null) s.gameObject.SetActive(s == screen);
             bool full = dim || (screen != null && (screen == settings || screen == records));
             backFull.gameObject.SetActive(full);
-            backVignette.gameObject.SetActive(!full && (screen == menu || screen == garage));
+            backVignette.gameObject.SetActive(!full && screen == menu);
         }
 
         void OnState(GameManager.State s)
@@ -110,6 +110,7 @@ namespace Slipline
             {
                 var b = UIKit.Ghost(screen, "\u2039  Back", 14, back);
                 UIKit.Place(b.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -14f), new Vector2(88f, 38f));
+                TouchZones.Block(b.rt);
             }
             return t;
         }
@@ -181,7 +182,7 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // Garage
 
-        Text carName, carInfo, carTagline, lockLabel, paintName;
+        Text carName, carInfo, carTagline, lockLabel, paintName, turnHint;
         UIKit.Btn selectBtn;
         readonly List<Image> statFills = new List<Image>();
         RectTransform swatchRow;
@@ -197,8 +198,12 @@ namespace Slipline
             float compare = SeveralCars ? 98f : 0f, locked = SeveralCars ? 18f : 0f;
             var panel = UIKit.Image(garage, "Panel", UIKit.Panel, UIKit.Rounded);
             panel.pixelsPerUnitMultiplier = 0.85f;
-            UIKit.Row(panel.rectTransform, false, 16f, 256f + compare + locked, 12f);
+            float high = 256f + compare + locked;
+            UIKit.Row(panel.rectTransform, false, 16f, high, 12f);
             var p = panel.rectTransform;
+            TouchZones.Block(p); // every other place on the screen turns the car
+            turnHint = UIKit.Label(garage, "Drag to turn  \u00b7  pinch to zoom", 13, UIKit.Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
+            UIKit.Row(turnHint.rectTransform, false, 16f + high + 12f, 20f, 16f);
 
             var prev = UIKit.Ghost(p, "\u2039", 28, () => BrowseCar(-1));
             UIKit.Place(prev.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -14f), new Vector2(50f, 50f));
@@ -239,7 +244,7 @@ namespace Slipline
 
             lockLabel = UIKit.Label(p, "", 12, UIKit.Muted, TextAnchor.MiddleCenter);
             UIKit.Row(lockLabel.rectTransform, false, 78f, 18f, 16f);
-            selectBtn = UIKit.Primary(p, SeveralCars ? "Select" : "Done", 20, () => { gm.ConfirmCar(); CloseGarage(); });
+            selectBtn = UIKit.Primary(p, SeveralCars ? "Select" : "Done", 20, CloseGarage);
             UIKit.Row(selectBtn.rt, false, 14f, 58f, 16f);
         }
 
@@ -248,13 +253,23 @@ namespace Slipline
         void ShowGarage()
         {
             ShowOnly(garage, false);
-            gm.Chase.SetMenuFraming(new ChaseCamera.Framing { height = 2.4f, distance = 6.6f, fov = 52f, carScreenY = SeveralCars ? 0.42f : 0.26f });
+            gm.OpenGarage();
             RefreshGarage();
+        }
+
+        /// <summary>How the car is turned is only explained until somebody has done it.</summary>
+        void Update()
+        {
+            if (!garage.gameObject.activeSelf) return;
+            var c = turnHint.color;
+            c.a = Mathf.MoveTowards(c.a, gm.GarageKnown ? 0f : 1f, Time.unscaledDeltaTime * 2.5f);
+            turnHint.color = c;
         }
 
         void CloseGarage()
         {
             gm.ConfirmCar(); // a locked car on show reverts to the chosen one
+            gm.CloseGarage();
             ShowMenu();
         }
 

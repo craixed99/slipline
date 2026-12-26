@@ -78,16 +78,14 @@ namespace Slipline
             file = new TownFile(asset.bytes);
             Resources.UnloadAsset(asset);
             Road = new TownRoad(file);
-            var solid = Resources.Load<Shader>(Folder + "Town");
-            var leaves = Resources.Load<Shader>(Folder + "TownLeaf");
             for (int i = 0; i < materials.Length; i++)
             {
-                string name = TownFile.Materials[i];
-                var m = materials[i] = new Material(i == Leaf ? leaves : solid) { name = "Town " + name };
-                m.SetTexture("_BaseMap", Resources.Load<Texture2D>(Folder + name));
+                string name = TownFile.Materials[i], shader = name == "leaf" ? "TownLeaf" : name == "barrier" ? "TownBarrier" : "Town";
+                var m = materials[i] = new Material(Resources.Load<Shader>(Folder + shader)) { name = "Town " + name };
+                m.SetTexture("_BaseMap", Resources.Load<Texture2D>(Folder + (name == "barrier" ? "atlas" : name)));
                 m.SetFloat("_UvScale", 65535f * TownFile.UvStep(i));
                 // how much the surface shines: worn asphalt and roof tiles a little, walls and grass hardly
-                m.SetFloat("_Shine", name == "asphalt" ? 0.5f : name == "roof" ? 0.35f : name == "atlas" ? 0.25f : 0.08f);
+                m.SetFloat("_Shine", name == "asphalt" ? 0.5f : name == "roof" ? 0.35f : name == "atlas" || name == "barrier" ? 0.25f : 0.08f);
             }
             ReadTrees();
             for (int i = 0; i < file.tiles.Length; i++) waiting.Add(i);
@@ -164,7 +162,7 @@ namespace Slipline
             foreach (var p in parts) if (p.material < Atlas) Add(p);
             Finish("Ground " + i, origin, TownFile.TileStep, false);
             Begin();
-            for (int m = Atlas; m <= Leaf; m++)
+            for (int m = Atlas; m < materials.Length; m++)
             {
                 int first = indices.Count;
                 foreach (var p in parts) if (p.material == m) AddVertices(p);

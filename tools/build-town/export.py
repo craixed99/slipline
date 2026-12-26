@@ -15,9 +15,9 @@ from mesh import MATERIALS
 
 TILE = 128.0
 STEP = 1 / 200  # positions (m)
-UV = {"atlas": 65535.0, "leaf": 16384.0}  # steps per texture
+UV = {"atlas": 65535.0, "barrier": 65535.0, "leaf": 16384.0}  # steps per texture
 UV_WRAP = 640.0
-VERSION = 4
+VERSION = 5
 
 
 def _delta(v):
@@ -38,7 +38,7 @@ def _part(tri, mat, origin, step=STEP):
     pos = np.round((v[:, :3] - origin) / step).astype(np.int64)
     nrm = np.round(v[:, 3:6] * 127).astype(np.int64)
     uv = v[:, 6:8]
-    if mat == "atlas":
+    if mat in ("atlas", "barrier"):
         t = np.round(np.clip(uv, 0, 1) * UV[mat]).astype(np.int64)
     elif mat == "leaf":
         t = np.round(uv * UV[mat]).astype(np.int64)

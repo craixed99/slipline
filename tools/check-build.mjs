@@ -3,7 +3,8 @@
 //   node tools/check-build.mjs <folder with index.html> [folder for pictures] [what to look at]
 //
 //   play              (default) it has to load, reach the menu, start a run and show a moving picture of the town
-//   screens           garage, settings, records, countdown, pause, a crash and the results
+//   screens           garage (the car has to stand still and to follow a finger), settings, records, countdown, pause, a crash
+//                     and the results
 //   menu              every scene behind the main menu
 //   tour:<metre>:<n>  n places along the lap, 400 m apart, with the test driver at the wheel
 //
@@ -35,7 +36,8 @@ const options = { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-
 const browser = await chromium.launch(process.env.CHECK_CHANNEL ? { ...options, channel: process.env.CHECK_CHANNEL } : options);
 const context = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const page = await context.newPage(), errors = [], notes = new Set();
-page.on("pageerror", (e) => errors.push(String(e).slice(0, 400)));
+// a computer's screen cannot be turned, so its browser refuses to lock the orientation; the page tells nobody
+page.on("pageerror", (e) => { if (!/orientation\.lock/.test(String(e))) errors.push(String(e).slice(0, 400)); });
 page.on("console", (m) => { const t = m.text(); if (m.type() === "error" && !/favicon/.test(t)) errors.push(t.slice(0, 400)); else if (/exception|slipline:|shader error/i.test(t)) notes.add(t.slice(0, 300)); });
 page.on("response", (r) => { if (r.status() >= 400) errors.push(`${r.status()} for ${new URL(r.url()).pathname}`); });
 await page.addInitScript(() => { // what the game asks the graphics card to draw, frame by frame
@@ -86,6 +88,13 @@ const drawn = async (n, seconds = 90) => {
   await page.waitForFunction((k) => window.__drawn >= k, end, { timeout: seconds * 1000, polling: 100 }).catch(() => { throw new Error(`fewer than ${n} frames in ${seconds} s`); });
 };
 const tap = async (x, y, frames) => { await page.touchscreen.tap(x, y); await drawn(frames); };
+/** Fingers on the screen: each goes from one place to another, in small steps with the game drawing in between. */
+const swipe = async (fingers, steps = 8) => {
+  const cdp = await context.newCDPSession(page), at = (k) => fingers.map(([x0, y0, x1, y1], id) => ({ id, x: x0 + ((x1 - x0) * k) / steps, y: y0 + ((y1 - y0) * k) / steps }));
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) }); await drawn(2);
+  for (let k = 1; k <= steps; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k) }); await drawn(1); }
+  await drawn(2); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await drawn(3); await cdp.detach();
+};
 const tell = (method, value) => page.evaluate(([m, v]) => window.game.SendMessage("Game", m, v), [method, value]);
 
 const t0 = Date.now();
@@ -102,7 +111,17 @@ try {
     const start = await look("run"); await drawn(14);
     if (!moved(start, await look("run-later"))) errors.push("the run's picture stands still");
   } else if (what === "screens") {
-    await tap(220, 750, 12); await look("garage"); await tap(220, 894, 5);
+    await tap(220, 750, 12); const parked = await look("garage"); await drawn(8);
+    if (moved(parked, await look("garage-later"))) errors.push("the car in the garage does not stand still");
+    let side = parked;
+    for (const [name, ...fingers] of [["garage-side", [120, 420, 240, 420]], ["garage-back", [100, 420, 300, 420]], ["garage-above", [220, 300, 220, 480]]]) {
+      await swipe(fingers); const now = await look(name);
+      if (!moved(side, now)) errors.push(name + ": the finger does not turn the car");
+      side = now;
+    }
+    await swipe([[220, 480, 220, 300]]); await swipe([[190, 380, 90, 380], [250, 380, 350, 380]]); await look("garage-near");
+    await tap(346, 825, 6); await look("garage-black"); await tap(220, 894, 8);
+    await look("menu-after-garage");
     await tap(220, 889, 6); await look("settings"); await tap(65, 37, 5);
     await tap(220, 820, 6); await look("records"); await tap(65, 37, 5);
     await tap(300, 594, 4); await look("menu-sprint"); await tap(140, 594, 4);

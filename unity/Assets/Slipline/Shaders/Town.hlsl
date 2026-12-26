@@ -1,5 +1,6 @@
 // The town's materials: a texture, tinted per vertex, in sunlight with soft shadows, light from the sky, and haze.
-// Used by Town.shader (solid things) and TownLeaf.shader (leaves and wire mesh, cut out by the texture).
+// Used by Town.shader (solid things), TownBarrier.shader (solid, but never in the way) and TownLeaf.shader (leaves and
+// wire mesh, cut out by the texture).
 #ifndef SLIPLINE_TOWN_INCLUDED
 #define SLIPLINE_TOWN_INCLUDED
 
@@ -17,6 +18,7 @@ SAMPLER(sampler_BaseMap);
 // set by SceneLook for the whole scene (linear colours)
 half4 _TownSky, _TownSide, _TownGround; // light from above, from the sides, from below
 half4 _TownZenith;                      // colour of the sky straight above, for reflections
+float4 _TownCar;                        // where the car is (set by GameManager)
 
 struct Attributes
 {
@@ -76,6 +78,16 @@ half3 TownFog(half3 color, float distance)
     return lerp(half3(unity_FogColor.rgb), color, half(saturate(distance * unity_FogParams.z + unity_FogParams.w)));
 }
 
+// Nothing may stand between the camera and the car: 0 = cut away, 1 = to be seen.
+half TownSeen(float3 positionWS)
+{
+    float2 way = _TownCar.xz - _WorldSpaceCameraPos.xz, d = positionWS.xz - _WorldSpaceCameraPos.xz;
+    float to = max(length(way), 0.01);
+    way /= to;
+    float along = dot(d, way), across = abs(d.x * way.y - d.y * way.x);
+    return half(max(smoothstep(to - 3.4, to - 1.9, along), smoothstep(2.2, 3.4, across)));
+}
+
 half4 TownFragment(Varyings i) : SV_Target
 {
     half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
@@ -113,11 +125,18 @@ half4 TownFragment(Varyings i) : SV_Target
     return half4(TownFog(c, d), 1.0h);
 }
 
+half4 BarrierFragment(Varyings i) : SV_Target
+{
+    half seen = TownSeen(i.positionWS);
+    clip(seen - 0.02h);
+    return half4(TownFragment(i).rgb, seen);
+}
+
 half4 LeafFragment(Varyings i) : SV_Target
 {
     half4 t = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
     // edges as sharp as the picture allows, softened over one pixel by the multisampling
-    half cover = saturate((t.a - 0.5h) / max(half(fwidth(t.a)), 0.01h) + 0.5h);
+    half cover = saturate((t.a - 0.5h) / max(half(fwidth(t.a)), 0.01h) + 0.5h) * TownSeen(i.positionWS);
     clip(cover - 0.02h);
     half3 n = normalize(i.normalWS);
     float3 eye = _WorldSpaceCameraPos - i.positionWS;
