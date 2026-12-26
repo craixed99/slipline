@@ -20,9 +20,14 @@ mv "$out/Build" "$out/$id"
 sed -i "s|var buildUrl = \"Build\";.*|var buildUrl = \"$id\";|" "$out/index.html"
 grep -q "var buildUrl = \"$id\";" "$out/index.html" # never publish a page that asks for the wrong folder
 # GitHub Pages sends the files packed: tell players how much that is
-size=$(for f in "$out/$id"/*; do gzip -c "$f" | wc -c; done | awk '{ n += $1 } END { print int((n + 2500000) / 5000000) * 5 }')
+all=0
+for f in "$out/$id"/*; do
+  packed=$(gzip -c "$f" | wc -c); all=$((all + packed))
+  echo "   $(basename "$f"): $(($(wc -c < "$f") / 1000)) KB, packed $((packed / 1000)) KB"
+done
+size=$(((all + 2500000) / 5000000 * 5))
 sed -i "s|Loading, about [0-9]* MB the first time|Loading, about $size MB the first time|" "$out/index.html"
-echo "new build: $id, $size MB to download"
+echo "new build: $id, $((all / 1000)) KB to download"
 
 [ -n "$live" ] || exit 0
 page=$(curl -fsSL "$live/unity/?v=$RANDOM$RANDOM" || true)

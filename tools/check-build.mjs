@@ -7,6 +7,7 @@
 //                     and the results
 //   menu              every scene behind the main menu
 //   tour:<metre>:<n>  n places along the lap, 400 m apart, with the test driver at the wheel
+//   speed             no pictures: how long the game's own code takes per frame (the rest is the graphics card's work)
 //
 // Any error, missing file, pink (missing shader) or empty picture makes it fail. It prints how long loading took and how
 // much is drawn per frame. With CHECK_LOG_PICTURES=1 the pictures are written into the log as well (see picturesFromLog).
@@ -132,6 +133,18 @@ try {
     for (let i = 0; i < 9; i++) { await drawn(8); await look("unsteered-" + i); } // nobody steers: into the first wall
   } else if (what === "menu") {
     for (let i = 0; i < 7; i++) { await tell("ShowScene", i); await drawn(12); await look("scene-" + i); await drawn(9); await look("scene-" + i + "b"); }
+  } else if (what === "speed") {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 400 });
+    const measure = async (name) => {
+      const first = await page.evaluate(() => window.__drawn);
+      await cdp.send("Profiler.start"); await drawn(40);
+      const { profile } = await cdp.send("Profiler.stop"), frames = (await page.evaluate(() => window.__drawn)) - first;
+      const code = new Set(profile.nodes.filter((n) => /wasm/.test(n.callFrame.url)).map((n) => n.id));
+      const ms = profile.samples.reduce((sum, id, i) => sum + (code.has(id) ? profile.timeDeltas[i] / 1000 : 0), 0);
+      console.log(`${name}: the game's own code takes ${(ms / frames).toFixed(1)} ms a frame`);
+    };
+    await measure("menu"); await tap(220, 674, 12); await measure("run");
   } else if (what === "tour") {
     await tap(220, 674, 3);
     for (let i = 0; i < +count; i++) { const s = +from + 400 * i; await tell("Visit", s); await drawn(6); await look("metre-" + s); }

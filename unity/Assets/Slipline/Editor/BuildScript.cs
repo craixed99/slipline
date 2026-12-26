@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -20,6 +21,7 @@ namespace Slipline.EditorTools
         static void Build(BuildTarget target, string defaultPath)
         {
             ProjectSetup.Run();
+            if (target == BuildTarget.WebGL) CompileWebCodeFor(Arg("-webCode") ?? "RuntimeSpeed");
             string path = Arg("-customBuildPath") ?? defaultPath;
             var options = new BuildPlayerOptions
             {
@@ -32,6 +34,23 @@ namespace Slipline.EditorTools
             var s = report.summary;
             Debug.Log($"Slipline build {target}: {s.result}, {s.totalSize / (1024 * 1024)} MB, {s.totalErrors} errors, {s.totalTime}");
             if (Application.isBatchMode) EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>
+        /// Unless told otherwise, Unity compiles the web version so that building is quick, not the game. The setting belongs
+        /// to the web module, which an editor for iOS builds need not have; that is why it is looked up by name.
+        /// </summary>
+        /// <param name="aim">BuildTimes, RuntimeSpeed or DiskSize; the last two also with LTO at the end</param>
+        static void CompileWebCodeFor(string aim)
+        {
+            const string Settings = "UnityEditor.WebGL.UserBuildSettings";
+            var type = Type.GetType(Settings + ", UnityEditor.WebGL.Extensions")
+                       ?? AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType(Settings)).FirstOrDefault(t => t != null);
+            var setting = type?.GetProperty("codeOptimization");
+            if (setting == null) throw new InvalidOperationException("Slipline: this Unity has no " + Settings + ".codeOptimization.");
+            object before = setting.GetValue(null);
+            setting.SetValue(null, Enum.Parse(setting.PropertyType, aim));
+            Debug.Log($"Slipline: web code is compiled for {setting.GetValue(null)} (was {before}), unused code removed: {PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.WebGL)}");
         }
 
         static string Arg(string name)
