@@ -9,6 +9,7 @@ Shader "Slipline/Car"
         _Metallic("Metal", Range(0, 1)) = 0
         _Smoothness("Smoothness", Range(0, 1)) = 0.5
         _Coat("Clear coat over the paint", Range(0, 1)) = 0
+        _SeenInUv("The second texture coordinate is how much of the surroundings a place sees", Range(0, 1)) = 0
         [NoScaleOffset] _EmissionMap("Texture of its own light", 2D) = "white" {}
         [HDR] _EmissionColor("Its own light", Color) = (0, 0, 0, 0)
         _DstBlend("What stays of the background: 0 = nothing, 10 = one minus alpha", Float) = 0

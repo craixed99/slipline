@@ -60,7 +60,8 @@ namespace Slipline
             var m = New(src.name, glass);
             m.SetColor(BaseColor, GetColor(src, Color.white, "baseColorFactor", "_BaseColor", "_Color"));
             SetTexture(m, BaseMap, pictures + src.name, src, "baseColorTexture", "_BaseMap", "_MainTex");
-            SetTexture(m, SurfaceMap, null, src, "metallicRoughnessTexture", "_MetallicGlossMap");
+            // the plain parts, from trim to rims: colour, metal and roughness are in tables that need only one coordinate
+            if (SetTexture(m, SurfaceMap, null, src, "metallicRoughnessTexture", "_MetallicGlossMap")) m.SetFloat("_SeenInUv", 1f);
 
             float roughness = GetFloat(src, src.HasProperty("_Smoothness") ? 1f - src.GetFloat("_Smoothness") : 0.5f, "roughnessFactor");
             m.SetFloat(Metallic, unlit ? 0f : GetFloat(src, 0f, "metallicFactor", "_Metallic"));
@@ -86,14 +87,15 @@ namespace Slipline
             return fallback;
         }
 
-        static void SetTexture(Material m, int slot, string file, Material src, params string[] props)
+        static bool SetTexture(Material m, int slot, string file, Material src, params string[] props)
         {
             Texture t = file != null ? Resources.Load<Texture2D>(file) : null;
             foreach (var p in props) if (t == null && src.HasProperty(p)) t = src.GetTexture(p);
-            if (t == null) return;
+            if (t == null) return false;
             t.filterMode = FilterMode.Trilinear; // stays sharp and calm on surfaces seen at a shallow angle
             t.anisoLevel = 4;
             m.SetTexture(slot, t);
+            return true;
         }
     }
 }

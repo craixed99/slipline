@@ -35,7 +35,9 @@ because Unity compresses only those. To open the complete car in another program
 `cd work && python ../assemble.py osprey-95 car.glb 2048 embed`.
 
 **Few parts, few draw calls:** all materials without a picture (chrome, trim, lamps, rims, cabin) are one material, `Parts`,
-with three tiny tables for colour, surface and light. The whole car is 18 parts; as separate materials it was 45. The origin is on the
+with three tiny tables for colour, surface and light. The second texture coordinate of `Parts` says how much of the
+surroundings a place sees (the wheels: on average while they turn), so that rims, grilles and wheel arches are dark
+inside; the paint has the same in its picture. The whole car is 18 parts; as separate materials it was 45. The origin is on the
 ground below the centre of mass, 46 % of the wheelbase behind the front axle; this must match `frontWeight: 0.54` in
 `src/cars/cars.ts`.
 

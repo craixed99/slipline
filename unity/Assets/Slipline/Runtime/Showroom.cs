@@ -141,7 +141,6 @@ namespace Slipline
             foreach (var r in copy.GetComponentsInChildren<Renderer>())
             {
                 r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
                 r.sortingOrder = -2;
             }
         }

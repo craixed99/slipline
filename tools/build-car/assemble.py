@@ -104,20 +104,24 @@ for i, (V, T, N, uv, mir) in enumerate(P):
         edge.append((G, T2, M_, np.concatenate([ua, ub, ub, ua]), mir))
 # ---- soft shading: light from all directions, measured with depth pictures of the whole car
 occ = []
+centre = []  # of the wheel it turns with
 
 
-def addocc(V, T):
+def addocc(V, T, c=None):
     occ.append((V, T))
+    centre.append(c)
 
 
 for m, (V, T, N, uv) in K.merged().items():
     if m not in ("Glass", "LampGlass"):
         addocc(pose(V), T)
-for w, (x, y) in dict(F=(0, TF), R=(-WB, TR)).items():
+AXLE = dict(F=(0, TF), R=(-WB, TR))
+for w, (x, y) in AXLE.items():
     for k in ("spin", "disc" + w, "cal" + w):
         for m, (V, T, N, uv) in WH[k].merged().items():
             for s in (1, -1):
-                addocc(V * [1, s, 1] + [x, s * y, ZW], T)
+                c = np.array([x, s * y, ZW])
+                addocc(V * [1, s, 1] + c, T, None if k == "cal" + w else c)
 n = 0
 OV = []
 OT = []
@@ -130,53 +134,79 @@ OT = np.concatenate(OT)
 print("occluders", len(OT))
 
 
-@nb.njit(parallel=True, fastmath=True, cache=True)
-def _lookup(zb, px, py, pz, ndl, rad, num, den, bias):
-    H_, W_ = zb.shape
-    for q in nb.prange(len(px)):
-        if ndl[q] <= 0:
-            continue
-        den[q] += ndl[q] * rad
-        x = px[q]
-        y = py[q]
-        ix = int(np.floor(x))
-        iy = int(np.floor(y))
-        if ix < 1 or iy < 1 or ix >= W_ - 2 or iy >= H_ - 2:
-            num[q] += ndl[q] * rad
-            continue
-        fx = x - ix
-        fy = y - iy
-        v = 0.0
-        for dy in (0, 1):
-            for dx in (0, 1):
-                v += (
-                    ((1 - fx) if dx == 0 else fx)
-                    * ((1 - fy) if dy == 0 else fy)
-                    * (1.0 if zb[iy + dy, ix + dx] > pz[q] - bias else 0.0)
-                )
-        num[q] += ndl[q] * rad * v
+@nb.njit(parallel=True, cache=True)
+def _ambient(Q, N, OV, OT, D, U, W, rad, size, high, scale, mid, bias, teams):
+    # for every direction a depth picture of the car, seen from there: which points are on it, and which behind something?
+    num, den = np.zeros((teams, len(Q))), np.zeros((teams, len(Q)))
+    for k in nb.prange(teams):
+        zb = np.empty((high, size))
+        px, py, pz = np.empty(len(OV)), np.empty(len(OV)), np.empty(len(OV))
+        for i in range(k, len(D), teams):
+            d, u, w = D[i], U[i], W[i]
+            for q in range(len(OV)):
+                x, y, z = OV[q, 0] - mid[0], OV[q, 1] - mid[1], OV[q, 2] - mid[2]
+                px[q] = (x * u[0] + y * u[1] + z * u[2]) * scale + size / 2
+                py[q] = (x * w[0] + y * w[1] + z * w[2]) * scale + high / 2
+                pz[q] = 10 - (x * d[0] + y * d[1] + z * d[2])
+            zb[:] = 1e9
+            for t in range(len(OT)):
+                a, b, c = OT[t]
+                x0, y0, x1, y1, x2, y2 = px[a], py[a], px[b], py[b], px[c], py[c]
+                ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+                if abs(ar) < 1e-12:
+                    continue
+                for y in range(max(int(np.floor(min(y0, y1, y2) - 0.5)), 0), min(int(np.ceil(max(y0, y1, y2) + 0.5)), high - 1) + 1):
+                    for x in range(max(int(np.floor(min(x0, x1, x2) - 0.5)), 0), min(int(np.ceil(max(x0, x1, x2) + 0.5)), size - 1) + 1):
+                        w0 = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) / ar
+                        w1 = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) / ar
+                        w2 = 1 - w0 - w1
+                        if w0 >= -1e-9 and w1 >= -1e-9 and w2 >= -1e-9:
+                            z = 1 / (w0 / pz[a] + w1 / pz[b] + w2 / pz[c])
+                            if z < zb[y, x]:
+                                zb[y, x] = z
+            for q in range(len(Q)):
+                light = (N[q, 0] * d[0] + N[q, 1] * d[1] + N[q, 2] * d[2]) * rad[i]
+                if light <= 0:
+                    continue
+                den[k, q] += light
+                x, y, z = Q[q, 0] - mid[0], Q[q, 1] - mid[1], Q[q, 2] - mid[2]
+                fx, fy = (x * u[0] + y * u[1] + z * u[2]) * scale + size / 2, (x * w[0] + y * w[1] + z * w[2]) * scale + high / 2
+                near = 10 - (x * d[0] + y * d[1] + z * d[2]) - bias
+                ix, iy = int(np.floor(fx)), int(np.floor(fy))
+                if ix < 1 or iy < 1 or ix >= size - 2 or iy >= high - 2:
+                    num[k, q] += light
+                    continue
+                fx, fy = fx - ix, fy - iy
+                v = 0.0
+                if zb[iy, ix] > near:
+                    v += (1 - fx) * (1 - fy)
+                if zb[iy, ix + 1] > near:
+                    v += fx * (1 - fy)
+                if zb[iy + 1, ix] > near:
+                    v += (1 - fx) * fy
+                if zb[iy + 1, ix + 1] > near:
+                    v += fx * fy
+                num[k, q] += light * v
+    return num, den
 
 
-def ambient(Q, N, nd=160, size=1150):
-    num = np.zeros(len(Q))
-    den = np.zeros(len(Q))
-    g = (1 + 5**0.5) / 2
-    c0 = np.array([-1.36, 0, 0.6])
-    S = size / 5.0
-    for i in range(nd):
-        z = 1 - 2 * (i + 0.5) / nd
-        a = 2 * np.pi * i / g
-        d = np.array([np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z])
-        rad = 1.0 if z > 0 else 0.30  # sky above, light from the ground below
-        u = unit(np.cross(d, [0, 0, 1.0]) if abs(z) < 0.95 else np.cross(d, [1.0, 0, 0]))
-        v = np.cross(d, u)
-        H_ = int(size * 0.72)
-        pr = lambda A: (np.stack([(A - c0) @ u * S + size / 2, (A - c0) @ v * S + H_ / 2], 1), 10 - (A - c0) @ d)
-        uv, zz = pr(OV)
-        zb, _, _ = M._raster(uv, zz, OT, size, H_)
-        uq, zq = pr(Q)
-        _lookup(zb, uq[:, 0], uq[:, 1], zq, (N @ d), rad, num, den, 0.0065)
-    return num / np.maximum(den, 1e-9)
+def ambient(Q, N, nd=160, size=1150, OV=OV):
+    "share of the light from all directions that gets to the points Q of surfaces with the normals N"
+    i = np.arange(nd)
+    z = 1 - 2 * (i + 0.5) / nd
+    a = 2 * np.pi * i / ((1 + 5**0.5) / 2)
+    D = np.stack([np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z], 1)
+    U = unit(np.where(np.abs(z)[:, None] < 0.95, np.cross(D, [0, 0, 1.0]), np.cross(D, [1.0, 0, 0])))
+    rad = np.where(z > 0, 1.0, 0.30)  # sky above, light from the ground below
+    f = lambda A: np.ascontiguousarray(A, float)
+    num, den = _ambient(f(Q), f(N), f(OV), np.ascontiguousarray(OT, np.int64), D, U, np.cross(D, U), rad, size, int(size * 0.72), size / 5.0, np.array([-1.36, 0, 0.6]), 0.0065, nb.get_num_threads())
+    return num.sum(0) / np.maximum(den.sum(0), 1e-9)
+
+
+def ambients(L, nd, OV=OV):
+    "the same for a list of (points, normals)"
+    a = ambient(np.concatenate([q for q, _ in L]), np.concatenate([n for _, n in L]), nd, OV=OV)
+    return np.split(a, np.cumsum([len(q) for q, _ in L])[:-1])
 
 
 # ---- paint every pixel
@@ -316,7 +346,8 @@ def picture(name, im):
 
 
 # Materials without a picture: colour, metal, roughness, light of its own. They are drawn in one go, as the material "Parts":
-# every part points at its field in three tiny colour tables.
+# every part points at its field in three tiny colour tables. The other texture coordinate says how much of the surroundings a
+# place sees, from 0 to 1 (upside down here, because Unity counts from below): so rims are dark inside, and grilles deep.
 GLOW = 2.2
 PLAIN = dict(
     Trim=((0.0100, 0.0103, 0.0112), 0.0, 0.58),
@@ -341,16 +372,16 @@ FIELD = 4  # pixels: a field is larger than one, so that neighbours never mix
 def table(colour):
     a = np.array([colour(*q) if len(q) > 3 else colour(*q, (0, 0, 0)) for q in PLAIN.values()], float)
     a = np.concatenate([a, np.zeros((16 - len(a), 3))])
-    return g.texture(Image.fromarray(np.tile((a * 255 + 0.5).astype(np.uint8).repeat(FIELD, 0), (FIELD, 1, 1))))
+    return g.texture(Image.fromarray((a * 255 + 0.5).astype(np.uint8).repeat(FIELD, 0)[None]))
 
 
-def join(parts):
-    "all plain materials of a mesh become its part 'Parts'"
+def join(parts, seen):
+    "all plain materials of a mesh become its part 'Parts'; seen: material -> how much of the surroundings its corners see"
     out, L, n = {}, [], 0
     for m, (V, T, N, uv) in parts.items():
         if m in PLAIN:
-            u = np.tile([(list(PLAIN).index(m) + 0.5) / 16, 0.5], (len(V), 1))
-            L.append((V, T + n, N, u))
+            u = np.full(len(V), (list(PLAIN).index(m) + 0.5) / 16)
+            L.append((V, T + n, N, np.stack([u, 1 - np.round(seen[m] * 255) / 255], 1)))
             n += len(V)
         else:
             assert m in g.mat, "no material " + m
@@ -385,11 +416,14 @@ K2.P["Paint"] = newP + edge
 off = np.array([0, 0, CGF])
 mg = K2.merged()
 bodyparts = {m: (to_gl(pose(V)) + off, T, to_gl(N), uv) for m, (V, T, N, uv) in mg.items()}
+plain = [m for m in mg if m in PLAIN]
+seen = dict(zip(plain, ambients([(pose(mg[m][0]), mg[m][2]) for m in plain], 64 if FAST else 160)))
 root = g.node(ID)
-g.node("Body", root, g.mesh("Body", join(bodyparts)))
+g.node("Body", root, g.mesh("Body", join(bodyparts, seen)))
+print("soft shading of the parts %.1fs" % (time.time() - t0))
 
 
-def wheel(kit, s):
+def wheel(kit, s, seen):
     return join(
         {
             m: (
@@ -399,7 +433,8 @@ def wheel(kit, s):
                 uv if uv is None or s > 0 else uv * [-1, 1],
             )
             for m, (V, T, N, uv) in kit.merged().items()
-        }
+        },
+        seen,
     )
 
 
@@ -411,11 +446,30 @@ def both(a, b):
     return k
 
 
+SPIN = {w: both(WH["spin"], WH["disc" + w]) for w in AXLE}
+
+
+def wheels_seen(turns=6):
+    "how much of the surroundings the wheels see, on average while they turn; and the brake calipers"
+    L = [(w, kit is SPIN[w], m, V, N) for w in AXLE for kit in (SPIN[w], WH["cal" + w]) for m, (V, T, N, uv) in kit.merged().items() if m in PLAIN]
+    out = {(w, spin): {} for w, spin, *_ in L}
+    for i in range(turns):
+        c, s = np.cos(2 * np.pi * i / turns), np.sin(2 * np.pi * i / turns)
+        R = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+        around = np.concatenate([V if at is None else (V - at) @ R + at for (V, T), at in zip(occ, centre)])
+        Q = [((V @ R if spin else V) + [*AXLE[w], ZW], N @ R if spin else N) for w, spin, m, V, N in L]
+        for (w, spin, m, V, N), a in zip(L, ambients(Q, 24 if FAST else 64, around)):
+            out[w, spin][m] = out[w, spin].get(m, 0) + a / turns
+    return out
+
+
+seen = wheels_seen()
+print("and of the wheels %.1fs" % (time.time() - t0))
 for nm, s, x, y in (("WheelFL", 1, 0, TF), ("WheelFR", -1, 0, TF), ("WheelRL", 1, -WB, TR), ("WheelRR", -1, -WB, TR)):
     w = nm[5]
     pv = g.node(nm, root, None, (s * y, ZW, x + CGF))
-    g.node("Spin", pv, g.mesh(nm, wheel(both(WH["spin"], WH["disc" + w]), s)))
-    g.node("Caliper", pv, g.mesh("Caliper" + nm[5:], wheel(WH["cal" + w], s)))
+    g.node("Spin", pv, g.mesh(nm, wheel(SPIN[w], s, seen[w, True])))
+    g.node("Caliper", pv, g.mesh("Caliper" + nm[5:], wheel(WH["cal" + w], s, seen[w, False])))
 size = g.save(OUT)
 tri = sum(len(v[1]) for v in bodyparts.values())
 wt = sum(WH[k].count()[m] for k in ("spin", "discF", "calF") for m in WH[k].count())

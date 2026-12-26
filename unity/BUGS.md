@@ -189,6 +189,8 @@ Updated with every milestone. Newest first within each section.
   pictures from real builds, so they are right as they are; the settings that did nothing are removed. Switching such effects on
   would cost time per picture on the phone and would mean balancing all colours again.
 - The garage's lamps fade out towards their edges: windows showed the old, evenly bright ones as flat grey plates.
+- **A rim glowed under the car** in the floor's reflection, and the grille looked flat: only the paint knew where the car hides
+  the light. Now all parts do (see `tools/build-car/README.md`), and the mirror image has no glaring spots.
 
 ## Shadows (26 Dec 2026)
 
