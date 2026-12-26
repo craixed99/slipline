@@ -1,6 +1,7 @@
 """Heights of the ground.
 
-natural(x, y)  the terrain model: official 1 m data if work/dgm1.npz exists, otherwise free 25 m height tiles.
+natural(x, y)  the terrain model: official 1 m data where work/dgm1/ has it (heights_official.py), otherwise free 25 m
+               height tiles.
 ground(x, y)   what the game shows: the same, but smooth along and across streets (as real streets are), blending
                back into the natural terrain beside them.
 """
@@ -13,6 +14,7 @@ import shapely
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from shapely import STRtree
 
+import heights_official
 from common import WORK, local, lonlat, smoothstep
 
 STEP = 2.0  # raster spacing (m)
@@ -49,17 +51,26 @@ class Terrain:
         self.nx, self.ny = int((x1 - self.x0) / STEP) + 1, int((y1 - self.y0) / STEP) + 1
         gx, gy = np.meshgrid(self.x0 + np.arange(self.nx) * STEP, self.y0 + np.arange(self.ny) * STEP, indexing="ij")
         self.gx, self.gy = gx, gy
-        official = os.path.join(WORK, "dgm1.npz")
-        if os.path.exists(official):
-            d = np.load(official)
-            h = map_coordinates(d["h"], [(gx - d["x0"]) / d["step"], (gy - d["y0"]) / d["step"]], order=1, mode="nearest")
-            self.source = "official"
-        else:
-            h = gaussian_filter(free_heights(np.stack([gx, gy], -1), 14), 14 / STEP)
-            self.source = "free tiles"
-        self.level = float(h[self.nx // 2, self.ny // 2]) if False else float(np.percentile(h, 2))
+        h = gaussian_filter(free_heights(np.stack([gx, gy], -1), 14), 14 / STEP)
+        self.source = "free tiles"
+        if os.path.isdir(heights_official.FOLDER):
+            h, share = self.with_official(h)
+            self.source = f"official for {share:.0%}, free tiles for the rest"
+        self.level = float(np.percentile(h, 2))
         self.raw = h - self.level  # heights in the game start near zero
         self.surface = self.raw
+
+    def with_official(self, free):
+        """The official heights, and beyond their edge the free ones, raised or lowered so that they meet them there."""
+        a, x0, y0 = heights_official.read((self.x0 - 4, self.y0 - 4, self.gx[-1, 0] + 4, self.gy[0, -1] + 4))
+        a = heights_official.softened(a, 1.0)  # taken at every second metre below
+        h = map_coordinates(a, [self.gx - x0, self.gy - y0], order=1, mode="constant", cval=np.nan)
+        known = np.isfinite(h)
+        d, at = distance_transform_edt(~known, return_indices=True)
+        gap = np.where(known, h - free, 0.0)[tuple(at)]  # at the nearest official height
+        t = smoothstep(d * STEP / 120)
+        gap = gap * (1 - t) + gaussian_filter(gap, 60 / STEP) * t
+        return np.where(known, h, free + gap), known.mean()
 
     def flatten_streets(self, street_area, bridges=None, beside=1.0, blend=11.0):
         """street_area: asphalt and pavements. Their height is the terrain's, averaged over street points only."""
