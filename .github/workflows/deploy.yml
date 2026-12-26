@@ -5,7 +5,8 @@ name: Test, build and deploy
 #  2. builds the web game;
 #  3. builds the Unity physics test scene for WebGL, only when the UNITY_EMAIL and
 #     UNITY_PASSWORD secrets exist (free Personal licence; see docs/unity-plan.md);
-#  4. deploys both to GitHub Pages: the web game at /, the Unity build at /unity/.
+#  4. plays the Unity build in a browser: it has to load, start a run and draw a proper picture without errors;
+#  5. deploys both to GitHub Pages: the web game at /, the Unity build at /unity/.
 
 on:
   push:
@@ -108,13 +109,46 @@ jobs:
           name: unity-webgl
           path: build/WebGL
 
+  # The build has to load and play in a real browser before it may go live. A trial build of another branch (which never
+  # goes live) is looked at from all sides; the pictures are also in the log, folded.
+  browser-check:
+    needs: [unity-webgl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(github.ref == 'refs/heads/main' && '["play"]' || '["play", "screens", "menu", "tour:200:7", "tour:3000:8"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-webgl
+          path: unity-build
+      - run: npm install --no-save --ignore-scripts playwright-core@1.63.0
+      - name: Play the build
+        env:
+          CHECK_CHANNEL: chrome # the Chrome that GitHub's machines come with
+          CHECK_LOG_PICTURES: 1
+        run: |
+          bash tools/place-unity-build.sh unity-build site
+          node tools/check-build.mjs site/unity pictures "${{ matrix.part }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ strategy.job-index }}
+          path: pictures
+
   pages:
-    needs: [web, licence-check, unity-webgl]
-    # Only a complete site goes online. When the Unity build fails, or a newer push cancels it, the live game
-    # stays as it is (publishing without it would take /unity/ offline).
+    needs: [web, licence-check, unity-webgl, browser-check]
+    # Only a complete site goes online. When the Unity build fails or does not play, or a newer push cancels it, the
+    # live game stays as it is (publishing without it would take /unity/ offline).
     if: >-
       !cancelled() && needs.web.result == 'success'
-      && (needs.unity-webgl.result == 'success' || needs.licence-check.outputs.unity == 'false')
+      && (needs.browser-check.result == 'success' || needs.licence-check.outputs.unity == 'false')
       && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:

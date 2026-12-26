@@ -28,7 +28,7 @@ namespace Slipline.Core
     /// </summary>
     public sealed class TownFile
     {
-        public const int Version = 3;
+        public const int Version = 4;
         /// <summary>The materials, in the order of their numbers in the file.</summary>
         public static readonly string[] Materials = { "asphalt", "paving", "grass", "atlas", "roof", "leaf" };
         public static float UvStep(int material) => material == 3 ? 1f / 65535f : material == 5 ? 1f / 16384f : 1f / 640f;
@@ -57,6 +57,8 @@ namespace Slipline.Core
         public readonly TrackSample[] lap;
         public readonly float[] height;
         public readonly Block[] tiles, models;
+        /// <summary>What can be seen beyond the town: a model of directions, not of places.</summary>
+        public Block Horizon => models[models.Length - 1];
         public readonly Gate[] gates;
         public readonly string notes;
         /// <summary>Heights across the road (cm above its middle), <see cref="Across"/> of them per metre of road, right to left.</summary>

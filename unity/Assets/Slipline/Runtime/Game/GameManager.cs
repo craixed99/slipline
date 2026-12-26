@@ -1,6 +1,7 @@
 using System;
 using Slipline.Core;
 using UnityEngine;
+using UnityEngine.Scripting;
 #if SLIPLINE_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -380,9 +381,35 @@ namespace Slipline
             SaveSystem.SetPaint(car.visual.Entry.id, car.visual.PaintIndex);
         }
 
-        // dev overlay buttons
-        public void NextCar() { PreviewCar(CarIndex + 1); ConfirmCar(); }
+        // ------------------------------------------------------------------------------------
+        // For the development overlay and the browser check (tools/check-build.mjs)
+
         public void NextPaint() { if (car.visual != null) SetPaint(car.visual.PaintIndex + 1); }
+
+        /// <summary>Puts the car further along the road.</summary>
+        public void Skip(float metres) => Jump(car.Session.q.s + metres);
+
+        /// <summary>A run in which the test driver goes on from a metre of the lap.</summary>
+        [Preserve]
+        public void Visit(float s)
+        {
+            if (state != State.Playing) StartRun();
+            Run.phase = RunPhase.Driving; Run.countdown = 0f;
+            car.botDriving = car.controlsEnabled = true;
+            Jump(s);
+        }
+
+        /// <summary>One of the scenes behind the main menu.</summary>
+        [Preserve]
+        public void ShowScene(float k) { if (state == State.Menu) OpenScene(Mathf.RoundToInt(k)); }
+
+        void Jump(float s)
+        {
+            town.BuildAround(s, BuiltAhead);
+            car.Session.Respawn(s, Mathf.Max(car.Sim.speed, 15f));
+            chase.Snap();
+            dark = 0f;
+        }
 
         /// <summary>Sound and Music settings to the sound buses; the car and effects go quiet while paused.</summary>
         void ApplyVolumes()

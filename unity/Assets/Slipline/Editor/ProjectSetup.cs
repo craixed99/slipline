@@ -219,7 +219,7 @@ namespace Slipline.EditorTools
                 var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 Debug.Log($"Slipline: town texture {name} {t.width}x{t.height} {t.format}, {t.mipmapCount} mip level(s)");
             }
-            foreach (var name in new[] { "Town", "TownLeaf" })
+            foreach (var name in new[] { "Town", "TownLeaf", "Horizon" })
             {
                 var shader = AssetDatabase.LoadAssetAtPath<Shader>(dir + name + ".shader");
                 if (shader == null) throw new System.InvalidOperationException("Slipline: no shader " + dir + name);

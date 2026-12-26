@@ -92,6 +92,7 @@ namespace Slipline
             ReadTrees();
             for (int i = 0; i < file.tiles.Length; i++) waiting.Add(i);
             BuildGates();
+            BuildHorizon();
         }
 
         void Update()
@@ -301,6 +302,17 @@ namespace Slipline
             r.reflectionProbeUsage = ReflectionProbeUsage.Off;
             r.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
             return go;
+        }
+
+        /// <summary>Hills and towers far beyond the town. The shader moves them along with the camera.</summary>
+        void BuildHorizon()
+        {
+            var block = file.Horizon;
+            Begin();
+            foreach (var p in file.Unpack(block, out _)) Add(p);
+            var go = Finish("Horizon", new Vector3(block.x, block.z, block.y), block.Step, false);
+            go.GetComponent<MeshFilter>().sharedMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1000f); // always in view
+            go.GetComponent<MeshRenderer>().sharedMaterial = new Material(Resources.Load<Shader>(Folder + "Horizon")) { name = "Horizon" };
         }
 
         void BuildGates()

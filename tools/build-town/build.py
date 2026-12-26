@@ -10,6 +10,7 @@ import shapely.geometry as sg
 
 import base
 import export
+import horizon
 import room
 import solids_free
 import trees
@@ -86,7 +87,8 @@ def main():
     yards.trees[~near, 5] += len(trees.KINDS)  # trees away from the road are simple models
     log(len(yards.trees), "trees and bushes,", int(near.sum()), "of them near the road")
     n = len(loop["p"])
-    models = [trees.model(k) for k in trees.KINDS] + [trees.model(k, 0.3) for k in trees.KINDS] + street.gate_models
+    far = horizon.horizon(terrain.level, float(np.median(terrain.ground(*loop["p"].T))) + 4, loop["p"].mean(0))
+    models = [trees.model(k) for k in trees.KINDS] + [trees.model(k, 0.3) for k in trees.KINDS] + street.gate_models + [far]
     gates = [(2 * len(trees.KINDS) + i, *g["at"], 0.0, g["start"] % n, g["end"] % n) for i, g in enumerate(street.gates)]
     p = loop["p"]
     lp = dict(x=p[:, 0], y=p[:, 1], heading=loop["heading"], k=loop["k"], half=loop["half"], z=terrain.ground(p[:, 0], p[:, 1]))

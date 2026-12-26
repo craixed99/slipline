@@ -110,13 +110,13 @@ namespace Slipline
             bx += bw + pad;
             if (GUI.Button(new Rect(bx, by, bw, button.fixedHeight), showStats ? "Hide" : "Show", button)) showStats = !showStats;
 
-            // second row: car and paint
+            // second row: further along the road, and the paint
             float by2 = by + button.fixedHeight + pad * 0.5f;
             float bw2 = (width - pad * 3) / 2f;
             if (bootstrap != null)
             {
                 var entry = CarCatalog.Get(bootstrap.CarIndex);
-                if (GUI.Button(new Rect(left + pad, by2, bw2, button.fixedHeight), $"Car: {entry.displayName}", button)) bootstrap.NextCar();
+                if (GUI.Button(new Rect(left + pad, by2, bw2, button.fixedHeight), "Skip 400 m", button)) bootstrap.Skip(400f);
                 string paintName = car.visual != null && entry.paints.Length > 0 ? entry.paints[car.visual.PaintIndex].name : "-";
                 if (GUI.Button(new Rect(left + pad * 2 + bw2, by2, bw2, button.fixedHeight), $"Paint: {paintName}", button)) bootstrap.NextPaint();
                 by = by2;

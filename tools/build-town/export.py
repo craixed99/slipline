@@ -1,7 +1,7 @@
 """Writes the town as one compact file, read by TownWorld in the game and by preview/view.html.
 
 Little-endian. Header: "TOWN", version, sizes; the loop (one sample per metre); a text; the table of tiles (128 m) and of
-models (trees near and far, barriers), the list of barriers; then all tiles and models, each compressed on its own (raw
+models (trees near and far, barriers, the horizon last), the list of barriers; then all tiles and models, each compressed on its own (raw
 deflate) so the game can unpack them one by one. Inside, numbers are stored as differences to their predecessor, low bytes
 first and then high bytes, which roughly halves the file.
 """
@@ -17,7 +17,7 @@ TILE = 128.0
 STEP = 1 / 200  # positions (m)
 UV = {"atlas": 65535.0, "leaf": 16384.0}  # steps per texture
 UV_WRAP = 640.0
-VERSION = 3
+VERSION = 4
 
 
 def _delta(v):
