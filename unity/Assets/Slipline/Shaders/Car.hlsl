@@ -23,7 +23,7 @@ CBUFFER_END
 
 TEXTURE2D(_BaseMap);
 SAMPLER(sampler_BaseMap);
-TEXTURE2D(_SurfaceMap); // roughness in green, metal in blue, as in glTF
+TEXTURE2D(_SurfaceMap); // roughness in green, metal in blue, as in glTF; in red how much of a plain surface's shine it has
 SAMPLER(sampler_SurfaceMap);
 TEXTURE2D(_EmissionMap);
 SAMPLER(sampler_EmissionMap);
@@ -110,7 +110,7 @@ half4 CarFragment(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_T
     float nov = saturate(dot(n, v));
     half away = 1.0h - half(nov), away2 = away * away, edge = away2 * away2;
     half into = 0.96h * (1.0h - metal); // this share of the light gets into the surface and comes out in its colour
-    half3 shiny = lerp(half3(0.04, 0.04, 0.04), tint.rgb, metal);
+    half3 shiny = lerp((0.04h * surface.r).xxx, tint.rgb, metal);
 
     float open = lerp(1.0, i.uv.y, _SeenInUv);          // the share of the sky's light that gets here; the paint's picture
     float seen = lerp(open, saturate(map.r * 1.05), _Coat); // is already darker in such places
@@ -126,8 +126,8 @@ half4 CarFragment(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_T
         c = c * (1.0h - f) + (CarSurroundings(r, half(thin)) * CarFree(seen, nov, thin) + sun * CarGlint(n, v, l, thin)) * f;
     }
     c += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;
-    half most = 0.85h + 0.35h * half(GetOddNegativeScale()); // 1.2, in the mirror image 0.5
-    return half4(min(c, most.xxx), tint.a);
+    if (GetOddNegativeScale() < 0.0) c *= 0.5h / max(0.5h, max(c.r, max(c.g, c.b))); // glaring spots get darker, not paler
+    return half4(min(c, 1.2h), tint.a);
 }
 
 // ---- shadows

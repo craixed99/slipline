@@ -367,10 +367,11 @@ PLAIN = dict(
     Caliper=((0.50, 0.016, 0.012), 0.15, 0.32),
 )
 FIELD = 4  # pixels: a field is larger than one, so that neighbours never mix
+SHINE = dict(Trim=0.15, Interior=0.5, Lining=0.5, Under=0.5)  # grained plastic, film and cloth: share of a plain surface's shine
 
 
 def table(colour):
-    a = np.array([colour(*q) if len(q) > 3 else colour(*q, (0, 0, 0)) for q in PLAIN.values()], float)
+    a = np.array([colour(SHINE.get(m, 1), *q, *[(0, 0, 0)][len(q) - 3 :]) for m, q in PLAIN.items()], float)
     a = np.concatenate([a, np.zeros((16 - len(a), 3))])
     return g.texture(Image.fromarray((a * 255 + 0.5).astype(np.uint8).repeat(FIELD, 0)[None]))
 
@@ -397,10 +398,10 @@ mt(
     "Parts",
     metal=1.0,
     rough=1.0,
-    tex=table(lambda c, me, ro, em: X.srgb(np.array(c, float))),
-    surface=table(lambda c, me, ro, em: (0, ro, me)),
+    tex=table(lambda sh, c, me, ro, em: X.srgb(np.array(c, float))),
+    surface=table(lambda sh, c, me, ro, em: (sh, ro, me)),
     emit=(1, 1, 1),
-    etex=table(lambda c, me, ro, em: X.srgb(np.array(em, float))),
+    etex=table(lambda sh, c, me, ro, em: X.srgb(np.array(em, float))),
     strength=GLOW,
 )
 mt("TailLight", (1, 1, 1), 0.0, 0.10, tex=picture("TailLight", a_), emit=(1, 1, 1), etex=picture("TailLight-glow", e_), strength=0.7)

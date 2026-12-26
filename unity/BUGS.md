@@ -191,6 +191,8 @@ Updated with every milestone. Newest first within each section.
 - The garage's lamps fade out towards their edges: windows showed the old, evenly bright ones as flat grey plates.
 - **A rim glowed under the car** in the floor's reflection, and the grille looked flat: only the paint knew where the car hides
   the light. Now all parts do (see `tools/build-car/README.md`), and the mirror image has no glaring spots.
+- **The black pillars between the side windows looked light grey** when the garage's main light hit them: satin plastic shone as
+  much as a smooth surface. The model now says how much of that shine each material has (red channel of its surface table).
 
 ## Shadows (26 Dec 2026)
 
