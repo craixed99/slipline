@@ -1,49 +1,31 @@
 namespace Slipline.Core
 {
     /// <summary>
-    /// The sound character of one car's engine: cylinder count (sets the firing frequency, rpm·cyl/120),
-    /// exhaust resonances, roughness, the uneven "burble" of V engines, the rev range, the turbo, and pops
-    /// and bangs. SynthBank makes that car's loops from it; CarSoundModel uses the rest.
+    /// The sound character of one car's engine: its rev range, how loud its turbo is, how much its exhaust pops, and
+    /// where its recordings are (see SoundBank and tools/build-sound).
     /// </summary>
     public sealed class EngineProfile
     {
         public string name;
-        public int cylinders = 6;
+        /// <summary>The car's recordings: a resource under Slipline/Sound.</summary>
+        public string sounds;
+        /// <summary>Who made them; has to be shown in the game.</summary>
+        public string credits;
         public float idleRpm = 850f, redlineRpm = 7400f;
-        /// <summary>Exhaust resonances (Hz): low body and upper rasp.</summary>
-        public float res1 = 380f, res2 = 820f;
-        /// <summary>0..1: combustion noise in each firing (raspy, rough).</summary>
-        public float rasp = 0.12f;
-        /// <summary>0..1: half-order component, the lumpy beat of V6 and V8 engines.</summary>
-        public float burble = 0.4f;
-        /// <summary>0..1: how loud the turbo is: whistle, blow-off on upshifts, flutter when the driver lifts.</summary>
+        /// <summary>0..1: how loud the turbo is: whistle, blow-off, flutter when the driver lifts.</summary>
         public float turbo;
-        /// <summary>Pitch of the turbo whistle at full boost (Hz).</summary>
-        public float turboHz = 2900f;
         /// <summary>0..1: how much the exhaust pops when the driver lifts and bangs on upshifts (0: never).</summary>
         public float pops;
-        public int seed = 1;
 
-        /// <summary>Firing frequency (Hz) the low and high loops are generated at.</summary>
-        public float LowLayerHz => 2300f * cylinders / 120f;
-        public float HighLayerHz => 5600f * cylinders / 120f;
-
-        public static readonly EngineProfile Default = new EngineProfile { name = "Straight six" };
-
-        /// <summary>The engine of a car in the garage; original sounds, chosen to suit the car.</summary>
-        public static EngineProfile For(string carId)
+        // Audi A4 B5: tuned twin-turbo V6, with bigger turbos and a map that pops and bangs
+        public static readonly EngineProfile Default = new EngineProfile
         {
-            switch (carId)
-            {
-                // Audi A4 B5: tuned twin-turbo V6, with bigger turbos and a map that pops and bangs
-                case "osprey-95":
-                    return new EngineProfile
-                    {
-                        name = "Tuned twin-turbo V6", cylinders = 6, idleRpm = 780, redlineRpm = 6800,
-                        res1 = 285, res2 = 630, rasp = 0.13f, burble = 0.55f, turbo = 1f, turboHz = 3900, pops = 1f, seed = 17,
-                    };
-                default: return Default;
-            }
-        }
+            name = "Tuned twin-turbo V6", sounds = "biturbo-v6",
+            credits = "Engine sound made from a recording of an Audi RS4 by RAUDI TT Racing (CC BY 3.0, changed)",
+            idleRpm = 780, redlineRpm = 6800, turbo = 1f, pops = 1f,
+        };
+
+        /// <summary>The engine of a car in the garage. So far there is one.</summary>
+        public static EngineProfile For(string carId) => Default;
     }
 }

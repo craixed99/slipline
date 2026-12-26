@@ -26,3 +26,4 @@ __pycache__/
 tools/build-car/work/
 tools/build-town/work
 tools/build-town/place.json
+tools/build-sound/work

@@ -3,11 +3,8 @@ using System;
 namespace Slipline.Core
 {
     /// <summary>
-    /// Procedural sound loops, generated at startup (no audio files to license or ship). Each loop is
-    /// seamless and is played back at a varying pitch:
-    ///  - Engine (two layers): firing pulses of a six-cylinder with exhaust resonances, a half-order
-    ///    "burble" and per-firing variation, recorded at a low and a high firing frequency and
-    ///    cross-faded by RPM, so neither layer is pitched far from where it was made.
+    /// Procedural sounds, generated at startup: all but the engine, which is recorded (see SoundBank). The loops
+    /// are seamless and are played back at a varying pitch:
     ///  - Tyre screech: a wavering tonal squeal over band-passed noise.
     ///  - Gravel: low rumble with stone crackle, for the grass and verge.
     ///  - Road: low-passed noise for tyre roar and wind at speed.
@@ -16,63 +13,6 @@ namespace Slipline.Core
     public static partial class SynthBank
     {
         public const int Rate = 44100;
-
-        /// <summary>A car's engine loop, low (around 2300 rpm) or high (around 5600 rpm).</summary>
-        public static float[] EngineLayer(EngineProfile e, bool high)
-        {
-            // the game's tone filter adds brightness with revs and throttle, so the loops stay warm:
-            // a little rasp, resonances that rise only moderately in the high layer
-            float k = high ? 1.15f : 1f;
-            return Engine(high ? e.HighLayerHz : e.LowLayerHz, 2f, e.seed * 2 + (high ? 1 : 0),
-                e.res1 * (high ? 1.35f : 1f), e.res2 * (high ? 1.3f : 1f),
-                MathF.Min(0.3f, e.rasp * 0.6f * k), e.burble * (high ? 0.6f : 1f));
-        }
-
-        /// <summary>
-        /// Periodic firing pulses: each firing excites two damped resonances (the exhaust), plus the
-        /// firing fundamental and second harmonic, a half-order component (uneven cylinders) and a short
-        /// noise burst. The loop holds a whole number of cycles of every component, so it repeats cleanly.
-        /// </summary>
-        static float[] Engine(float firingHz, float seconds, int seed, float res1, float res2, float noise, float burble)
-        {
-            int n = (int)(Rate * seconds);
-            int period = (int)MathF.Round(Rate / firingHz);
-            int cycles = n / period;
-            n = cycles * period;
-            if (cycles % 2 == 1) { cycles--; n = cycles * period; } // even, for the half-order component
-            var rng = new Rng(seed);
-            var amp = new float[cycles];
-            var tone = new float[cycles];
-            for (int i = 0; i < cycles; i++) { amp[i] = 0.75f + 0.5f * rng.Next(); tone[i] = 0.9f + 0.2f * rng.Next(); }
-            var noiseBuf = new float[period * 2];
-            var buf = new float[n];
-            float T = period / (float)Rate;
-            for (int i = 0; i < n; i++)
-            {
-                int k = i / period;
-                float tau = (i - k * period) / (float)Rate;
-                float v = 0f;
-                // this firing and the tail of the previous one
-                for (int back = 0; back < 2; back++)
-                {
-                    int c = ((k - back) % cycles + cycles) % cycles;
-                    float t = tau + back * T;
-                    float a = amp[c];
-                    v += a * MathF.Exp(-t / (0.35f * T)) * MathF.Sin(2f * MathF.PI * res1 * tone[c] * t) * 0.55f;
-                    v += a * MathF.Exp(-t / (0.22f * T)) * MathF.Sin(2f * MathF.PI * res2 * t) * 0.3f;
-                    v += a * MathF.Exp(-t / (0.08f * T)) * (Hash(c * 7919 + (int)(t * Rate)) * 2f - 1f) * noise;
-                }
-                float ph = 2f * MathF.PI * (i / (float)period);
-                v += 0.45f * MathF.Sin(ph) + 0.22f * MathF.Sin(2f * ph + 0.6f) + burble * MathF.Sin(0.5f * ph + 1.1f);
-                buf[i] = v;
-            }
-            Normalize(buf, 0.85f);
-            // start the loop half a cycle in, between firings, so the wrap point is a quiet stretch
-            var rot = new float[n];
-            int h = period / 2;
-            for (int i = 0; i < n; i++) rot[i] = buf[(i + h) % n];
-            return rot;
-        }
 
         /// <summary>Tyre squeal: three wavering partials over band-passed noise.</summary>
         public static float[] Screech(int seed = 3)

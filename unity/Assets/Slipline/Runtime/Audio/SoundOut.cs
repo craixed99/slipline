@@ -28,7 +28,10 @@ namespace Slipline
         [DllImport("__Internal")] static extern void SlipAudio_Set(int id, float volume, float pitch, float cutoff, float tau);
         [DllImport("__Internal")] static extern void SlipAudio_Restart(int id);
         [DllImport("__Internal")] static extern void SlipAudio_Stop(int id);
-        [DllImport("__Internal")] static extern void SlipAudio_OneShot(int clip, float volume, float pitch, int bus);
+        [DllImport("__Internal")] static extern int SlipAudio_Group(int[] clips, int count, int bus);
+        [DllImport("__Internal")] static extern void SlipAudio_GroupSet(int id, float[] volumes, float[] pitches, float cutoff, float tau);
+        [DllImport("__Internal")] static extern void SlipAudio_GroupStop(int id);
+        [DllImport("__Internal")] static extern void SlipAudio_OneShot(int clip, float volume, float pitch, int bus, float delay);
         [DllImport("__Internal")] static extern void SlipAudio_Bus(int bus, float volume, float tau);
         const bool Web = true;
 #else
@@ -120,17 +123,95 @@ namespace Slipline
             return v;
         }
 
-        /// <summary>Plays a clip once.</summary>
-        public static void OneShot(Clip clip, Bus bus, float volume, float pitch = 1f)
+        /// <summary>
+        /// Loops that belong together: an engine recorded at several speeds. They run in step for good, so that fading
+        /// from one to the next sounds like one engine. One tone filter for all of them.
+        /// </summary>
+        public sealed class Group
+        {
+            internal int id = -1;
+            internal AudioSource[] src;
+            internal AudioLowPassFilter lp;
+            internal Bus bus;
+            float[] vol, pitch, tVol, tPitch;
+            float cutoff = 2000f, tCutoff = 2000f, tau = 0.04f;
+
+            /// <summary>Glide to these volumes and playback rates (one per loop) and to a low-pass cutoff (Hz).</summary>
+            public void Set(float[] volumes, float[] pitches, float cutoffHz, float glide = 0.04f)
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                SlipAudio_GroupSet(id, volumes, pitches, cutoffHz, glide);
+#else
+                if (vol == null)
+                {
+                    vol = new float[src.Length]; tVol = new float[src.Length];
+                    pitch = (float[])pitches.Clone(); tPitch = new float[src.Length];
+                    for (int i = 0; i < src.Length; i++) { src[i].pitch = pitch[i]; src[i].PlayScheduled(AudioSettings.dspTime + 0.1); }
+                }
+                volumes.CopyTo(tVol, 0); pitches.CopyTo(tPitch, 0);
+                tCutoff = cutoffHz; tau = Mathf.Max(0.005f, glide);
+#endif
+            }
+
+            public void Stop()
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                SlipAudio_GroupStop(id);
+#else
+                if (lp != null) Object.Destroy(lp.gameObject);
+                groups.Remove(this);
+#endif
+            }
+
+            internal void Tick(float dt)
+            {
+                if (vol == null) return;
+                float k = 1f - Mathf.Exp(-dt / tau);
+                for (int i = 0; i < src.Length; i++)
+                {
+                    vol[i] += (tVol[i] - vol[i]) * k; pitch[i] += (tPitch[i] - pitch[i]) * k;
+                    src[i].volume = vol[i] * busVol[(int)bus];
+                    src[i].pitch = pitch[i];
+                }
+                cutoff += (tCutoff - cutoff) * k;
+                lp.cutoffFrequency = cutoff;
+            }
+        }
+
+        /// <summary>Loops that run in step (see <see cref="Group"/>), silent until the first <see cref="Group.Set"/>.</summary>
+        public static Group LoopGroup(Clip[] clips, Bus bus)
+        {
+            var g = new Group { bus = bus };
+#if UNITY_WEBGL && !UNITY_EDITOR
+            g.id = SlipAudio_Group(System.Array.ConvertAll(clips, c => c.id), clips.Length, (int)bus);
+#else
+            var go = new GameObject("Loops");
+            go.transform.SetParent(Host.transform, false);
+            g.src = System.Array.ConvertAll(clips, c =>
+            {
+                var s = go.AddComponent<AudioSource>();
+                s.clip = c.unity; s.loop = true; s.playOnAwake = false;
+                s.spatialBlend = 0f; s.volume = 0f; s.priority = 0;
+                s.ignoreListenerPause = true;
+                return s;
+            });
+            g.lp = go.AddComponent<AudioLowPassFilter>(); // filters all of the object's sources
+            groups.Add(g);
+#endif
+            return g;
+        }
+
+        /// <summary>Plays a clip once, after a delay (s): several can follow each other faster than the picture changes.</summary>
+        public static void OneShot(Clip clip, Bus bus, float volume, float pitch = 1f, float delay = 0f)
         {
             if (clip == null || volume <= 0f) return;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            SlipAudio_OneShot(clip.id, volume, pitch, (int)bus);
+            SlipAudio_OneShot(clip.id, volume, pitch, (int)bus, delay);
 #else
             var pool = Pool(bus);
             var s = pool.src[pool.next]; pool.next = (pool.next + 1) % pool.src.Length;
             s.pitch = pitch;
-            s.PlayOneShot(clip.unity, volume); // the source's own volume is the bus level
+            s.PlayOneShot(clip.unity, volume); // the source's own volume is the bus level; the delay is left out here
 #endif
         }
 
@@ -149,6 +230,7 @@ namespace Slipline
         // ---- Unity AudioSource backend ----
 
         static readonly List<Voice> voices = new List<Voice>();
+        static readonly List<Group> groups = new List<Group>();
         static readonly float[] busVol = { 1f, 1f, 1f, 1f }, busTarget = { 1f, 1f, 1f, 1f }, busGlide = { 0.08f, 0.08f, 0.08f, 0.08f };
         class OneShotPool { public AudioSource[] src; public int next; }
         static readonly OneShotPool[] pools = new OneShotPool[4];
@@ -190,6 +272,7 @@ namespace Slipline
                 for (int b = 0; b < busVol.Length; b++)
                     busVol[b] += (busTarget[b] - busVol[b]) * (1f - Mathf.Exp(-dt / busGlide[b]));
                 foreach (var v in voices) v.Tick(dt);
+                foreach (var g in groups) g.Tick(dt);
                 for (int b = 0; b < pools.Length; b++)
                     if (pools[b] != null) foreach (var s in pools[b].src) if (s != null) s.volume = busVol[b];
             }

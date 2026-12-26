@@ -15,5 +15,6 @@
     <!-- thumb movements, speed and drift angle read off screen recordings of Drifto (docs/drifto-reference.md) -->
     <EmbeddedResource Include="recordings/*.csv" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="../Assets/Slipline/Resources/Slipline/Town/town.bytes" LogicalName="town.bytes" />
+    <EmbeddedResource Include="../Assets/Slipline/Resources/Slipline/Sound/biturbo-v6.bytes" LogicalName="biturbo-v6.bytes" />
   </ItemGroup>
 </Project>

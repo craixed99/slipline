@@ -25,7 +25,7 @@ unity/
       Town/        TownFile (reads the map), TownRoad (the closed lap as an endless road), ShowReel (the menu's scenes)
       Driving/     DriveSession (fixed 120 Hz stepping, surface, walls), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu), CameraArm (keeps the camera out of houses), Turntable (turning the car in the garage)
       Game/        DriftRun (rules of a run), DriftScorer
-      Audio/       generated sounds and music, CarSoundModel
+      Audio/       the engine's recordings (SoundBank, CarVoices), generated sounds and music, CarSoundModel
     Runtime/       Unity MonoBehaviours (asmdef refs Core + Input System)
       VehicleTuning      ScriptableObject: inspector tuning, live during play
       SliderSteering     one-thumb analog slider (dynamic/fixed), keyboard, gamepad

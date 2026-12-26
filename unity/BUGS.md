@@ -49,6 +49,16 @@ Updated with every milestone. Newest first within each section.
   on a phone.
 - The rim, exhaust and lowered ride height are this car's own; the cabin is simplified (no instruments).
 
+## Sound of the Audi (26 Dec 2026)
+
+- **The engine, its pops and bangs are real recordings now** (a tuned RS4 with a V6 biturbo; sources and licences in
+  `tools/build-sound/README.md`), played as loops at 15 speeds that stay in step with each other. The turbo's whistle, valve and
+  flutter are still made from noise: no free recording was found that has them without an engine on top.
+- The driving is unchanged. The game holds the throttle open all the time, so the sound lifts where a driver would: flicking the
+  car into a slide, swinging it over, catching it (`CarSoundModel`).
+- Judged by measurements only (loudness, tone, timing against the RS4 recording), never by ear, and not on a phone.
+- The car no longer runs through the compressor it shared with music and effects, where each bang would have pushed the music down.
+
 ## Fixed (first Unity build, 22 Dec 2026)
 
 - **First compile:** the project compiled and built for WebGL in the cloud with no errors (one CS0162 warning
