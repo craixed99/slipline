@@ -74,7 +74,7 @@ async function look(name) {
     return { pink: pink / n, colours: colours.size, mean: sum / n, spread: Math.sqrt(sum2 / n - (sum / n) ** 2), fields: f.map((k) => [0, 1, 2].map((j) => Math.round(k[j] / k[3]))) };
   }, "data:image/jpeg;base64," + jpg.toString("base64"));
   if (seen.pink > 0.002) errors.push(`${name}: ${(seen.pink * 100).toFixed(1)} % of the picture is pink, as when a shader is missing`);
-  if (seen.colours < 60 || seen.spread < 12) errors.push(`${name}: the picture is almost empty`);
+  if (seen.colours < 60 || seen.spread < 7) errors.push(`${name}: the picture is almost empty`); // the darkest screen, records without a run, has 11
   const f = await page.evaluate(() => window.__frames.splice(0).slice(-40)), mid = (k) => f.map((x) => x[k]).sort((a, b) => a - b)[f.length >> 1];
   console.log(`${name}: ${seen.colours} colours, brightness ${seen.mean.toFixed(0)}, contrast ${seen.spread.toFixed(0)}` + (f.length > 1 ? `; ${mid(1)} draw calls, ${(mid(2) / 1000).toFixed(0)}k triangles (${((f.at(-1)[0] - f[0][0]) / (f.length - 1)).toFixed(0)} ms a frame here, without a graphics card)` : ""));
   if (process.env.CHECK_LOG_PICTURES) {
