@@ -32,23 +32,22 @@ namespace Slipline
         public string date;
     }
 
+    /// <summary>The best runs, best first, and how many there have been.</summary>
     [Serializable]
-    public class ModeRecords
+    public class RunRecords
     {
         public List<ScoreEntry> entries = new List<ScoreEntry>();
-        public float bestTime; // Sprint: fastest finish (0 = none)
         public int runs;
 
         public long Best => entries.Count > 0 ? entries[0].score : 0;
     }
 
-    /// <summary>Records of one map.</summary>
+    /// <summary>Records of one map. Players' saved games call them "endless": there once was a second mode.</summary>
     [Serializable]
     public class LevelRecords
     {
         public int level;
-        public ModeRecords endless = new ModeRecords();
-        public ModeRecords sprint = new ModeRecords();
+        public RunRecords endless = new RunRecords();
     }
 
     [Serializable]
@@ -58,17 +57,15 @@ namespace Slipline
         public int version = CurrentVersion;
         public GameSettings settings = new GameSettings();
         // records of the very first road: no longer shown, like those of the other earlier maps in the list below
-        public ModeRecords endless = new ModeRecords();
-        public ModeRecords sprint = new ModeRecords();
+        public RunRecords endless = new RunRecords();
         public string car = CarCatalog.All[0].id;
         public List<string> paints = new List<string>(); // "carId=index"
-        public int mode;
         public List<LevelRecords> levels = new List<LevelRecords>();
     }
 
     /// <summary>
     /// Settings, records and garage choices, saved as JSON in PlayerPrefs (the device's local storage;
-    /// on the web build, the browser's). Top 10 runs per mode.
+    /// on the web build, the browser's). The top 10 runs are kept.
     /// </summary>
     public static class SaveSystem
     {
@@ -84,8 +81,7 @@ namespace Slipline
                 try { data = JsonUtility.FromJson<SaveData>(PlayerPrefs.GetString(Key, "")); } catch (Exception) { data = null; }
                 if (data == null) data = new SaveData();
                 if (data.settings == null) data.settings = new GameSettings();
-                if (data.endless == null) data.endless = new ModeRecords();
-                if (data.sprint == null) data.sprint = new ModeRecords();
+                if (data.endless == null) data.endless = new RunRecords();
                 if (data.paints == null) data.paints = new List<string>();
                 if (data.levels == null) data.levels = new List<LevelRecords>();
                 // version 2: the fixed slider became the default; switch it on once for existing players too
@@ -101,8 +97,8 @@ namespace Slipline
 
         static void RenameCar(string from, string to)
         {
-            var all = new List<ModeRecords> { data.endless, data.sprint };
-            foreach (var l in data.levels) { all.Add(l.endless); all.Add(l.sprint); }
+            var all = new List<RunRecords> { data.endless };
+            foreach (var l in data.levels) all.Add(l.endless);
             foreach (var r in all)
                 if (r != null)
                     foreach (var e in r.entries)
@@ -115,22 +111,22 @@ namespace Slipline
             PlayerPrefs.Save();
         }
 
-        /// <summary>Records of a mode in the town, the only map that has any.</summary>
-        public static ModeRecords Records(GameMode m)
+        /// <summary>The records of the town, the only map that has any.</summary>
+        public static RunRecords Records
         {
-            var lr = Data.levels.Find(l => l.level == Map.Town.id);
-            if (lr == null) { lr = new LevelRecords { level = Map.Town.id }; Data.levels.Add(lr); }
-            if (lr.endless == null) lr.endless = new ModeRecords();
-            if (lr.sprint == null) lr.sprint = new ModeRecords();
-            return m == GameMode.Sprint ? lr.sprint : lr.endless;
+            get
+            {
+                var lr = Data.levels.Find(l => l.level == Map.Town.id);
+                if (lr == null) { lr = new LevelRecords { level = Map.Town.id }; Data.levels.Add(lr); }
+                return lr.endless ??= new RunRecords();
+            }
         }
 
         /// <summary>Adds a run; returns its rank (1 = new best) or 0 if it is outside the top 10.</summary>
-        public static int AddRun(GameMode m, ScoreEntry e, bool finished)
+        public static int AddRun(ScoreEntry e)
         {
-            var r = Records(m);
+            var r = Records;
             r.runs++;
-            if (m == GameMode.Sprint && finished && (r.bestTime <= 0f || e.time < r.bestTime)) r.bestTime = e.time;
             int rank = 0;
             if (e.score > 0)
             {
@@ -147,9 +143,7 @@ namespace Slipline
             return rank;
         }
 
-        public static long BestAnyMode => Math.Max(Records(GameMode.Endless).Best, Records(GameMode.Sprint).Best);
-
-        public static bool IsUnlocked(CarEntry car) => car.unlockScore <= 0 || BestAnyMode >= car.unlockScore;
+        public static bool IsUnlocked(CarEntry car) => car.unlockScore <= 0 || Records.Best >= car.unlockScore;
 
         public static int PaintFor(string carId)
         {
@@ -167,8 +161,7 @@ namespace Slipline
 
         public static void ResetRecords()
         {
-            Data.endless = new ModeRecords();
-            Data.sprint = new ModeRecords();
+            Data.endless = new RunRecords();
             Data.levels = new List<LevelRecords>();
             Save();
         }

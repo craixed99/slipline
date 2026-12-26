@@ -6,18 +6,16 @@ using UnityEngine.UI;
 namespace Slipline
 {
     /// <summary>
-    /// In-run HUD: score and best, the drift in progress with its multiplier, speed, the course
-    /// progress and clock (start to finish), the countdown, score popups, the steering slider and the
-    /// pause button. Kept to the top third and the corners, so the
-    /// car and the road ahead stay clear.
+    /// In-run HUD: score and best, the drift in progress with its multiplier, speed, the countdown, score popups, the
+    /// steering slider and the pause button. Kept to the top third and the corners, so the car and the road ahead stay clear.
     /// </summary>
     public class HudView : MonoBehaviour
     {
         GameManager gm;
         RectTransform root, canvasRoot;
         Canvas canvas;
-        Text best, pending, mult, countdown, hint, fps, progressLabel, clock;
-        RectTransform multBar, multFill, progress, progressFill;
+        Text best, pending, mult, countdown, hint, fps;
+        RectTransform multBar, multFill;
         UIKit.Btn pause;
         RectTransform sliderLine, sliderKnob, sliderCentre;
         float pendingShown, multPulse, fpsT;
@@ -70,19 +68,6 @@ namespace Slipline
             UIKit.Place(tagScore.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(140f, 28f));
             tagMult = UIKit.Label(tagRight, "\u00d71", 13, UIKit.Accent, TextAnchor.UpperLeft, FontStyle.Bold, true);
             UIKit.Place(tagMult.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -27f), new Vector2(40f, 18f));
-
-            // course progress and clock (start to finish)
-            progress = UIKit.Image(root, "Progress", new Color(1f, 1f, 1f, 0.18f), UIKit.Rounded).rectTransform;
-            UIKit.Row(progress, true, 74f, 6f, 20f);
-            progressFill = UIKit.Image(progress, "Fill", UIKit.Accent, UIKit.Rounded).rectTransform;
-            progressFill.GetComponent<Image>().pixelsPerUnitMultiplier = 6f;
-            progress.GetComponent<Image>().pixelsPerUnitMultiplier = 6f;
-            progressFill.anchorMin = Vector2.zero; progressFill.anchorMax = new Vector2(0f, 1f);
-            progressFill.offsetMin = progressFill.offsetMax = Vector2.zero; progressFill.pivot = new Vector2(0f, 0.5f);
-            progressLabel = UIKit.Label(root, "", 12, UIKit.Text, TextAnchor.UpperLeft, FontStyle.Bold, true);
-            UIKit.Row(progressLabel.rectTransform, true, 84f, 18f, 20f);
-            clock = UIKit.Label(root, "", 12, UIKit.Text, TextAnchor.UpperRight, FontStyle.Bold, true);
-            UIKit.Row(clock.rectTransform, true, 84f, 18f, 20f);
 
             // drift in progress and multiplier
             pending = UIKit.Label(root, "", 30, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Bold, true);
@@ -157,22 +142,10 @@ namespace Slipline
             var sc = run.scorer;
 
             tagScore.text = UIKit.Score(sc.total);
-            long b = SaveSystem.Records(run.mode).Best;
+            long b = SaveSystem.Records.Best;
             best.text = gm.map.plain ? "" : sc.total > b && b > 0 ? "NEW BEST" : "BEST " + UIKit.Score(b);
             best.color = sc.total > b && b > 0 ? UIKit.Accent : UIKit.Muted;
             tagSpeed.text = Mathf.RoundToInt(sim.speed * 3.6f).ToString();
-
-            bool sprint = run.mode == GameMode.Sprint;
-            progress.gameObject.SetActive(sprint);
-            progressLabel.gameObject.SetActive(sprint);
-            clock.gameObject.SetActive(sprint);
-            if (sprint)
-            {
-                progressFill.anchorMax = new Vector2(run.Progress, 1f);
-                progressFill.offsetMax = Vector2.zero;
-                progressLabel.text = UIKit.Km(run.Distance) + " / " + UIKit.Km(run.finishS - run.startS);
-                clock.text = UIKit.Time(Mathf.Max(0.01f, run.time));
-            }
 
             // drift pot: counts up smoothly
             int pv = sc.PendingValue;
@@ -202,7 +175,7 @@ namespace Slipline
             if (run.laps != laps)
             {
                 laps = run.laps;
-                if (laps > 0 && !sprint)
+                if (laps > 0)
                 {
                     AddPopup("LAP " + laps + "  \u00b7  " + UIKit.Time(run.lapTime), UIKit.Text, 20);
                     if (gm.Sfx != null) gm.Sfx.Lap();
@@ -217,7 +190,7 @@ namespace Slipline
                 countdown.text = n.ToString();
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
-                hint.text = SaveSystem.Records(run.mode).runs < 3
+                hint.text = SaveSystem.Records.runs < 3
                     ? (gm.Steering.mode == SliderSteering.SliderMode.Fixed ? "Slide on the bar to steer: further = faster."
                                                                            : "Slide a thumb sideways to steer: further = faster.")
                       + "\nNo brakes: a deep drift slows the car."
@@ -229,12 +202,6 @@ namespace Slipline
                 countdown.color = UIKit.Accent;
                 countdown.rectTransform.localScale = Vector3.one * (1f + run.time * 0.4f);
                 hint.text = "";
-            }
-            else if (run.phase == RunPhase.Finished)
-            {
-                countdown.text = "FINISH";
-                countdown.color = UIKit.Accent;
-                countdown.rectTransform.localScale = Vector3.one * 0.6f;
             }
             else if (run.phase == RunPhase.Crashed)
             {

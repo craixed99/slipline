@@ -31,17 +31,17 @@ static class TownTests
         var runs = new DriftRun[6]; var views = new View[runs.Length];
         System.Threading.Tasks.Parallel.For(0, runs.Length, k =>
         {
-            // the last two react as slowly as most people do: they swing round far more
-            bool sprint = k < 2 || k > 3; var view = views[k] = new View();
-            runs[k] = Drive(p, town, sprint ? GameMode.Sprint : GameMode.Endless, 5f, sprint ? TownRoad.Line + town.Lap : 0f, sprint ? 400f : 460f, new SteerBot(41 + k) { reaction = k > 3 ? 0.18f : 0.1f }, view.Step);
+            // the last two react as slowly as most people do: they swing round far more, and may go on after a crash
+            bool slow = k > 3, one = k < 2 || slow; var view = views[k] = new View();
+            runs[k] = Drive(p, town, 5f, one ? TownRoad.Line + town.Lap : 0f, one ? 400f : 460f, new SteerBot(41 + k) { reaction = slow ? 0.18f : 0.1f }, view.Step, slow ? new List<float>() : null);
         });
         for (int k = 0; k < 4; k++)
         {
-            var r = runs[k]; bool sprint = k < 2;
-            check(sprint ? "start to finish round the town" : "two laps of the town without an end",
-                sprint ? r.phase == RunPhase.Finished && r.resets <= 1 && r.laps == 1 : !r.Over && r.laps == 2 && r.scorer.total > 100000,
-                $"{r.Distance / 1000f:F1} km in {r.time:F0} s, {r.laps} lap(s), last one {r.lapTime:F1} s, {r.resets} crashes, top {r.topSpeed * 3.6f:F0} km/h, {r.scorer.total} points, best x{r.scorer.bestMult}" + (r.Over && !sprint ? ", " + r.endReason : ""));
+            var r = runs[k]; int laps = k < 2 ? 1 : 2;
+            check(laps == 1 ? "a lap of the town without a crash" : "two laps of the town without a crash", !r.Over && r.laps == laps && r.scorer.total > 50000 * laps,
+                $"{r.Distance / 1000f:F1} km in {r.time:F0} s, {r.laps} lap(s), last one {r.lapTime:F1} s, top {r.topSpeed * 3.6f:F0} km/h, {r.scorer.total} points, best x{r.scorer.bestMult}" + (r.Over ? ", " + r.endReason : ""));
         }
+        Crash(p, town, check);
         foreach (var v in views.Skip(3))
             check("the driving camera stays out of the houses", v.Within < 0.003f && v.Close < 0.01f && v.Turned < 0.3f && v.rate * 57.3f < 230f, v.ToString());
         Menu(p, town, check);
@@ -127,6 +127,21 @@ static class TownTests
             $"at 9°: {(light.crashed ? "crash" : "no crash")}, {light.before * 3.6f:F0} to {light.end * 3.6f:F0} km/h, {light.s.wallDistance:F2} m from the wall afterwards");
     }
 
+    /// <summary>A crash is the end of a run: nobody steers, and where the car hits the first wall it stays.</summary>
+    static void Crash(VehicleParams p, TownRoad town, Action<string, bool, string> check)
+    {
+        var ses = new DriveSession(new DriftVehicleSim(p), town.Drive());
+        ses.Respawn(5f, 0f);
+        var run = new DriftRun(ses, 5f) { lapLength = town.Lap, lineS = TownRoad.Line };
+        run.SetBody(4.479f, 1.733f);
+        void Go(float seconds) { for (int i = 0; i < (int)(seconds / Dt); i++) { ses.StepOnce(run.Controllable ? VehicleInput.Auto(0f) : default); run.Step(Dt); } }
+        for (int i = 0; i < 60 && !run.Over; i++) Go(1f);
+        float time = run.time, at = ses.q.s; long points = run.scorer.total;
+        Go(3f);
+        check("a crash ends the run", run.Over && run.endReason == "CRASHED" && run.time == time && run.scorer.total == points && MathF.Abs(ses.q.s - at) < 60f,
+            $"{run.phase} after {time:F0} s and {run.Distance:F0} m: {run.endReason}, 3 s later {ses.q.s - at:F1} m further");
+    }
+
     /// <summary>
     /// The car behind the menu must look effortless: one steady drift per bend, one swing into the next, always near the
     /// middle of the road, and nothing between it and the camera.
@@ -175,19 +190,33 @@ static class TownTests
             $"{ShowReel.Scenes.Length} scenes, {seconds:F0} s, drifting {100f * drifting / steps:F0}% (at least {least:P0} of each), {bends} long bends held to within {uneven:F1}°, {(float)reversals / drifts:F1} steering reversals per drift ({drifts}), at most {side:F2} m from the middle, {touches} touches, free view {view:P1}, shortest {shortest:F1} s");
     }
 
-    public static DriftRun Drive(VehicleParams p, TownRoad town, GameMode mode, float start, float finish, float seconds, SteerBot bot, Action<DriveSession, DriftRun> each = null)
+    /// <summary>
+    /// A robot's run through the town: until it crashes, gets to a metre of the road (0: none) or the time is up. With a list
+    /// for its crashes it goes on after each of them, with a new run from there.
+    /// </summary>
+    public static DriftRun Drive(VehicleParams p, TownRoad town, float start, float to, float seconds, SteerBot bot, Action<DriveSession, DriftRun> each = null, List<float> crashes = null)
     {
         var car = new DriftVehicleSim(p);
         var track = town.Drive();
         var ses = new DriveSession(car, track);
-        ses.Respawn(start, 0f);
-        var run = new DriftRun(mode, ses, start, finish) { lapLength = town.Lap, lineS = TownRoad.Line };
-        run.SetBody(4.479f, 1.733f);
-        for (int i = 0; i < (int)((seconds + DriftRun.CountdownTime) / Dt) && !run.Over; i++)
+        DriftRun From(float s, float speed)
+        {
+            ses.Respawn(s, speed);
+            var r = new DriftRun(ses, s) { lapLength = town.Lap, lineS = TownRoad.Line };
+            r.SetBody(4.479f, 1.733f);
+            return r;
+        }
+        var run = From(start, 0f);
+        for (int i = 0; i < (int)((seconds + DriftRun.CountdownTime) / Dt) && (to <= 0f || ses.q.s < to); i++)
         {
             ses.StepOnce(run.Controllable ? VehicleInput.Auto(bot.Update(car, track, ses.q.s, Dt)) : default);
             run.Step(Dt);
             each?.Invoke(ses, run);
+            if (!run.Over) continue;
+            if (crashes == null) break;
+            crashes.Add(ses.q.s);
+            run = From(ses.q.s, 12f);
+            run.phase = RunPhase.Driving; run.countdown = 0f;
         }
         return run;
     }
@@ -208,19 +237,21 @@ static class TownTests
         System.Threading.Tasks.Parallel.For(0, lines.Length, k =>
         {
             var town = new TownRoad(new TownFile(data));
-            var crashes = new List<string>(); int drift = 0, n = 0; float top = 0, slow = 999;
+            var crashes = new List<float>(); int drift = 0, n = 0, best = 1; float top = 0, slow = 999, far = 0f; long points = 0;
             var bot = new SteerBot(k + 1) { reaction = reaction, margin = margin };
-            int resets = 0, taps = 0; float scraping = 0f, hardest = 0f, nearest = 99f; bool was = false;
+            int taps = 0; float scraping = 0f, hardest = 0f, nearest = 99f; bool was = false;
             var view = new View();
-            var run = Drive(p, town, GameMode.Sprint, 5f, 5f + town.Lap, 500f, bot, (s, r) =>
+            var run = Drive(p, town, 5f, 5f + town.Lap, 500f, bot, (s, r) =>
             {
-                if (r.resets > resets) { resets = r.resets; crashes.Add($"{s.q.s:F0}"); }
+                if (r.Over) points += r.scorer.total;
+                best = Math.Max(best, r.scorer.bestMult); far = MathF.Max(far, s.q.s - 5f);
                 view.Step(s, r);
                 if (s.touching && !was) { taps++; hardest = MathF.Max(hardest, s.impact); }
                 was = s.touching; if (was) scraping += Dt; nearest = MathF.Min(nearest, s.wallDistance);
                 if (r.Controllable) { n++; if (s.car.DriftDeg > DriftScorer.DriftMinDeg) drift++; top = MathF.Max(top, s.car.speed); if (r.time > 6f) slow = MathF.Min(slow, s.car.speed); }
-            });
-            lines[k] = $"seed {k + 1}: {run.phase} {run.Distance:F0} m in {run.time:F0} s, {run.resets} crashes at [{string.Join(" ", crashes)}], {taps} touches ({scraping:F1} s, up to {hardest:F1} m/s), nearest {nearest:F1} m, drifting {100f * drift / n:F0}%, {slow * 3.6f:F0}-{top * 3.6f:F0} km/h, {run.scorer.total} points, best x{run.scorer.bestMult}\n        camera {view}";
+            }, crashes);
+            points += run.scorer.total;
+            lines[k] = $"seed {k + 1}: {far:F0} m in {n * Dt:F0} s, {crashes.Count} crashes at [{string.Join(" ", crashes.Select(c => $"{c:F0}"))}], {taps} touches ({scraping:F1} s, up to {hardest:F1} m/s), nearest {nearest:F1} m, drifting {100f * drift / n:F0}%, {slow * 3.6f:F0}-{top * 3.6f:F0} km/h, {points} points, best x{best}\n        camera {view}";
         });
         foreach (var l in lines) Console.WriteLine(l);
     }
@@ -254,7 +285,7 @@ static class TownTests
     sealed class View
     {
         readonly CameraArm arm = new CameraArm();
-        float orbit; bool on; int tick, frames, turned, close, resets, within;
+        float orbit; bool on; int tick, frames, turned, close, within; DriftRun last;
         /// <summary>Most it was turned aside (rad), least of its distance it kept, and how fast it was turned (rad/s).</summary>
         public float most, least = 1f, rate;
         /// <summary>Shares of the time: turned aside, closer than usual, and more than 0.3 m inside of a house.</summary>
@@ -269,7 +300,7 @@ static class TownTests
             float d = s.car.theta - orbit;
             while (d > MathF.PI) d -= 2f * MathF.PI;
             while (d < -MathF.PI) d += 2f * MathF.PI;
-            if (run.resets != resets) { resets = run.resets; on = false; }
+            if (run != last) { last = run; on = false; } // put back on the road
             orbit = on ? orbit + d * (1f - MathF.Exp(-dt / 0.13f)) : s.car.theta;
             bool fresh = !on;
             if (fresh) arm.Reset();

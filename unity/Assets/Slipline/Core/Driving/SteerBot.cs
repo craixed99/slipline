@@ -3,7 +3,7 @@ using System;
 namespace Slipline.Core
 {
     /// <summary>
-    /// Automated driver for the menu's demo drive, the run-out after a finish and the tests. It only has the
+    /// Automated driver for the developer overlay, the browser check and the tests. It only has the
     /// player's one control, the steering slider.
     ///
     /// It plans the next couple of seconds as a curve of drift angles: it tries out variations of its last

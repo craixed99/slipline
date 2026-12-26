@@ -17,9 +17,10 @@ Updated with every milestone. Newest first within each section.
 
 - Main menu (with the car driving behind it), garage (car and paint; browsing, stats and unlocks appear as soon
   as the catalogue holds more than one car), settings,
-  records (top 10 per mode), pause and results screens. Built from code in `Runtime/UI`.
-- Endless and start-to-finish modes (`DriftRun`), drift scoring with multiplier and
-  chains (`DriftScorer`, ported from the web game). Rules and generator are covered by `CoreTests`.
+  records (top 10), pause and results screens. Built from code in `Runtime/UI`.
+- A run goes on lap after lap until a crash (`DriftRun`). There was a second mode, one lap from start to finish against the
+  clock; it was removed at the owner's request on 26 Dec 2026 and is in the history up to `c63080d`.
+- Drift scoring with multiplier and chains (`DriftScorer`, ported from the web game). Rules and generator are covered by `CoreTests`.
 - Unverified on a real iPhone: the pause-on-background behaviour.
 
 ## Graphics upgrade (22 Dec 2026)
@@ -164,10 +165,10 @@ Updated with every milestone. Newest first within each section.
   README for what is real and what is made up): 6,700 houses with their measured walls, heights and roofs, the colours of the roofs,
   the ground, and 6,800 trees where they really stand. Windows, doors and the colours of the walls are made up. It replaced the four generated levels at the owner's request; their code is in the history up to
   `ff5e317`.
-- Endless: laps until a crash. Start to finish: one lap. Records start afresh; the old ones stay in the save file, unseen.
+- Records start afresh with this map; those of the earlier ones stay in the save file, unseen.
 - **Walls stop the car.** Every metre of the lap knows the distance to the first wall, hedge, post or house on both sides
-  (`roomL/R`, at most 6 m). Brushing along one costs speed and the current drift; hitting one hard (`DriveSession.CrashSpeed`) is a crash: the end of an endless
-  run, or back on the road on the way to the finish.
+  (`roomL/R`, at most 6 m). Brushing along one costs speed and the current drift; hitting one hard (`DriveSession.CrashSpeed`) is a crash: the end of
+  the run.
 - Stretches used twice by the lap look different each time: 21 barriers open and close behind the player's back (`TownWorld.LookFrom`).
 - The camera swings out less where a house or tree is in the way (`CameraArm`). It never goes into a house in the tests. Barriers and
   leaves dissolve where they stand between the camera and the car.

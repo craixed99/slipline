@@ -8,7 +8,7 @@ namespace Slipline
         public readonly string name;
         /// <summary>
         /// Nothing but flat ground: there is no road to follow and nothing to crash into, so a run lasts until the player leaves,
-        /// and has neither modes nor records.
+        /// and has no records.
         /// </summary>
         public readonly bool plain;
 

@@ -10,23 +10,19 @@ namespace Slipline
 {
     public class RunResult
     {
-        public GameMode mode;
-        public bool finished;
         public string reason;
         public long score, previousBest;
-        public int rank, drifts, bestMult, resets;
-        public float distance, time, longestDrift, topSpeed, bestTime;
-        public bool newBestTime;
+        public int rank, drifts, bestMult;
+        public float distance, time, longestDrift, topSpeed;
         public string carName;
         public string unlocked; // display names of cars unlocked by this run, or null
     }
 
     /// <summary>
     /// The game: builds the scene at startup (the scene file only holds this component), and runs the
-    /// flow menu → choice of map → countdown → run → results. The main map is a closed road through a town. Its modes:
-    ///  - Endless: lap after lap until a crash.
-    ///  - Start to finish (Sprint): one lap against the clock.
-    /// The other one is flat ground without a road, for driving about as long as one likes (<see cref="Map"/>).
+    /// flow menu → choice of map → countdown → run → results. The main map is a closed road through a town, where a run goes
+    /// on lap after lap until a crash. The other one is flat ground without a road, for driving about as long as one likes
+    /// (<see cref="Map"/>).
     /// Behind the menu the car drifts through the town on its own, in a series of scenes.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -41,7 +37,6 @@ namespace Slipline
         public VehicleTuning tuning;
 
         public State state { get; private set; } = State.Menu;
-        public GameMode mode = GameMode.Endless;
         /// <summary>The map on the screen.</summary>
         public Map map { get; private set; }
         public DriftRun Run { get; private set; }
@@ -68,7 +63,7 @@ namespace Slipline
         GameUI ui;
         DevHud dev;
         float endTimer;
-        int scene = -1, resets;
+        int scene = -1;
         float dark = 1f; // how far the picture is faded out (1 = black)
         bool cutting;    // fading out, for the next scene behind the menu
 
@@ -96,7 +91,6 @@ namespace Slipline
 
             if (tuning == null) tuning = VehicleTuning.CreateDefault();
             var save = SaveSystem.Data;
-            mode = (GameMode)Mathf.Clamp(save.mode, 0, 1);
             town = TownWorld.Create();
 
             // car
@@ -226,25 +220,13 @@ namespace Slipline
             SetState(State.Menu);
         }
 
-        public void SelectMode(GameMode m)
-        {
-            mode = m;
-            SaveSystem.Data.mode = (int)m;
-            SaveSystem.Save();
-        }
-
-        /// <summary>Starts a run on a map: in the town in the chosen mode, on flat ground without an end.</summary>
+        /// <summary>Starts a run on a map: in the town until a crash, on flat ground without an end.</summary>
         public void StartRun(Map on)
         {
             Time.timeScale = 1f;
             sfx.ResetCountdown();
             Place(on, on.plain ? 0f : StartS, 0f);
-            resets = 0;
-            Run = on.plain ? new DriftRun(GameMode.Endless, car.Session, 0f, 0f)
-                : new DriftRun(mode, car.Session, StartS, mode == GameMode.Sprint ? TownRoad.Line + LapLength : 0f)
-                {
-                    lapLength = LapLength, lineS = TownRoad.Line,
-                };
+            Run = on.plain ? new DriftRun(car.Session, 0f) : new DriftRun(car.Session, StartS) { lapLength = LapLength, lineS = TownRoad.Line };
             var entry = CarCatalog.Get(CarIndex);
             Run.SetBody(entry.length, entry.width);
             car.Session.AfterStep = () => Run.Step(DriveSession.Dt);
@@ -284,33 +266,14 @@ namespace Slipline
             if (state == State.Playing && Run != null)
             {
                 car.controlsEnabled = Run.Controllable;
-                if (Run.resets != resets) // crashed on the way to the finish: back on the road
-                {
-                    resets = Run.resets;
-                    sfx.Crash();
-                    chase.Snap();
-                    dark = 0.9f;
-                }
                 sfx.Countdown(Run.countdown, Run.phase == RunPhase.Countdown);
                 if (Run.Over)
                 {
                     steering.Release();
                     steering.inputEnabled = false;
-                    if (Run.phase == RunPhase.Finished)
-                    {
-                        // cruise past the line on autopilot
-                        car.botDriving = true;
-                        car.controlsEnabled = true;
-                        car.respawnWhenOffRoad = true;
-                        endTimer = 2.2f;
-                        sfx.Finish();
-                    }
-                    else
-                    {
-                        Time.timeScale = 0.45f; // brief slow motion on the crash
-                        sfx.Crash();
-                        endTimer = 1.4f;
-                    }
+                    Time.timeScale = 0.45f; // brief slow motion on the crash
+                    sfx.Crash();
+                    endTimer = 1.4f;
                     SetState(State.Ending);
                 }
             }
@@ -325,38 +288,30 @@ namespace Slipline
         {
             Time.timeScale = 1f;
             var r = Run;
-            var rec = SaveSystem.Records(r.mode);
             var entry = CarCatalog.Get(CarIndex);
-            long prevBestAny = SaveSystem.BestAnyMode;
             var res = new RunResult
             {
-                mode = r.mode,
-                finished = r.phase == RunPhase.Finished,
                 reason = r.endReason,
                 score = r.scorer.total,
-                previousBest = rec.Best,
+                previousBest = SaveSystem.Records.Best,
                 drifts = r.scorer.driftCount,
                 bestMult = r.scorer.bestMult,
-                resets = r.resets,
                 distance = r.Distance,
                 time = r.time,
                 longestDrift = r.scorer.longestDrift,
                 topSpeed = r.topSpeed,
                 carName = entry.displayName,
             };
-            float prevBestTime = rec.bestTime;
-            res.rank = SaveSystem.AddRun(r.mode, new ScoreEntry
+            res.rank = SaveSystem.AddRun(new ScoreEntry
             {
                 score = res.score, car = entry.displayName, distance = res.distance, time = res.time,
                 bestMult = res.bestMult, date = DateTime.Now.ToString("d MMM yyyy"),
-            }, res.finished);
-            res.bestTime = rec.bestTime;
-            res.newBestTime = res.finished && (prevBestTime <= 0f || res.time < prevBestTime);
+            });
 
             // cars unlocked by this run
             string unlocked = null;
             foreach (var c in CarCatalog.All)
-                if (c.unlockScore > prevBestAny && c.unlockScore <= SaveSystem.BestAnyMode)
+                if (c.unlockScore > res.previousBest && c.unlockScore <= SaveSystem.Records.Best)
                     unlocked = unlocked == null ? c.displayName : unlocked + ", " + c.displayName;
             res.unlocked = unlocked;
 

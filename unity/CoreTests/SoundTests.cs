@@ -299,7 +299,7 @@ static class SoundTests
     static readonly (string name, Func<float[]> make)[] Effects =
     {
         ("mult", () => SynthBank.MultTick()), ("bank", () => SynthBank.BankChime(false)), ("bank big", () => SynthBank.BankChime(true)), ("fail", () => SynthBank.FailTone()),
-        ("whoosh", () => SynthBank.Whoosh()), ("beep", () => SynthBank.Beep(false)), ("go", () => SynthBank.Beep(true)), ("fanfare", () => SynthBank.Fanfare()),
+        ("whoosh", () => SynthBank.Whoosh()), ("beep", () => SynthBank.Beep(false)), ("go", () => SynthBank.Beep(true)),
         ("crash", () => SynthBank.Crash()), ("thud", () => SynthBank.Thud()),
     };
 
@@ -340,7 +340,7 @@ static class SoundTests
         Add("beep", 0.5f, 1f, 0.78f); Add("beep", 0.5f, 1f, 0.78f); Add("beep", 0.5f, 1f, 0.78f); Add("go", 0.6f, 1f, 0.6f);
         foreach (var st in new[] { 0, 2, 4, 5, 7, 9, 11, 12, 14 }) Add("mult", 0.55f, MathF.Pow(2f, st / 12f), 0.05f);
         Add("bank", 0.6f, 1f, 0.4f); Add("bank big", 0.8f, 1.06f, 0.5f); Add("fail", 0.65f, 1f, 0.4f);
-        Add("whoosh", 0.5f, 1f, 0.4f); Add("fanfare", 0.75f, 1f, 0.4f); Add("crash", 1f, 1f, 0.5f);
+        Add("whoosh", 0.5f, 1f, 0.4f); Add("crash", 1f, 1f, 0.5f);
         WriteWav(path, sound);
         var music = new List<float>();
         for (int r = 0; r < 2; r++) foreach (float x in SynthBank.MenuMusic()) { music.Add(x * 0.7f); music.Add(x * 0.7f); }

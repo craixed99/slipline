@@ -317,7 +317,7 @@ static class Program
         // the car stands still during the countdown, and that is no stall
         var ses = new DriveSession(new DriftVehicleSim(p), TestCourse.Create());
         ses.Respawn(5f, 0f);
-        var run = new DriftRun(GameMode.Endless, ses, 5f, 0f);
+        var run = new DriftRun(ses, 5f);
         for (int i = 0; i < (int)(2.5f / Dt); i++) { ses.StepOnce(default); run.Step(Dt); }
         Check("car waits during the countdown", run.phase == RunPhase.Countdown && ses.car.speed < 0.1f, $"{run.phase}, {ses.car.speed:F2} m/s");
     }
@@ -330,7 +330,7 @@ static class Program
     {
         var ses = new DriveSession(new DriftVehicleSim(p), TrackPath.Plane());
         ses.Respawn(0f, 0f);
-        var run = new DriftRun(GameMode.Endless, ses, 0f, 0f);
+        var run = new DriftRun(ses, 0f);
         run.SetBody(4.5f, 1.75f);
         var alone = new DriftVehicleSim(p);
         alone.Reset(ses.car.x, ses.car.y, ses.car.theta, 0f);

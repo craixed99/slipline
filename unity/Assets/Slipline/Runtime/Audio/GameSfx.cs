@@ -5,12 +5,12 @@ namespace Slipline
 {
     /// <summary>
     /// One-shot game sounds: countdown beeps, multiplier ticks (rising with each level), drift-banked
-    /// chimes (bigger for bigger multipliers), pot-lost tone, close-call whoosh, finish fanfare and crash.
+    /// chimes (bigger for bigger multipliers), pot-lost tone, close-call whoosh and crash.
     /// Generated in code (SynthBank) at startup.
     /// </summary>
     public class GameSfx : MonoBehaviour
     {
-        SoundOut.Clip click, confirm, back, mult, bankSmall, bankBig, fail, whoosh, beep, go, fanfare, crash;
+        SoundOut.Clip click, confirm, back, mult, bankSmall, bankBig, fail, whoosh, beep, go, crash;
         int lastCount = -1;
 
         void Start()
@@ -25,7 +25,6 @@ namespace Slipline
             whoosh = SoundOut.MakeClip("Whoosh", SynthBank.Whoosh(), SynthBank.Rate);
             beep = SoundOut.MakeClip("Beep", SynthBank.Beep(false), SynthBank.Rate);
             go = SoundOut.MakeClip("Go", SynthBank.Beep(true), SynthBank.Rate);
-            fanfare = SoundOut.MakeClip("Fanfare", SynthBank.Fanfare(), SynthBank.Rate);
             crash = SoundOut.MakeClip("Crash", SynthBank.Crash(), SynthBank.Rate);
         }
 
@@ -76,7 +75,6 @@ namespace Slipline
 
         public void ResetCountdown() => lastCount = -1;
         public void Crash() => Play(crash, 1f);
-        public void Finish() => Play(fanfare, 0.75f);
         public void Lap() => Play(bankBig, 0.75f, 1.12f);
     }
 }

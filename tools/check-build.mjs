@@ -99,8 +99,11 @@ const swipe = async (fingers, steps = 8) => {
   for (let k = 1; k <= steps; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k) }); await drawn(1); }
   await drawn(2); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await drawn(3); await cdp.detach();
 };
+/** The main menu's buttons, from top to bottom. */
+const button = { play: 656, garage: 732, records: 801, settings: 871 };
+const open = (name, frames) => tap(220, button[name], frames);
 /** Play, and then the map (0 = the town, 1 = the flat one). */
-const play = async (map, frames) => { await tap(220, 674, 5); await tap(220, 147 + 140 * map, frames); };
+const play = async (map, frames) => { await open("play", 5); await tap(220, 147 + 140 * map, frames); };
 /** A thumb on the steering bar, held at one place for a while. */
 const steer = async (x, frames, name) => {
   const cdp = await context.newCDPSession(page), at = (px) => [{ id: 0, x: px, y: 765 }];
@@ -131,7 +134,7 @@ try {
     await steer(120, 40, "test-left"); await steer(222, 60, "test-later");
     await tap(40, 37, 5); await look("test-pause"); await tap(220, 593, 14); await look("test-menu");
   } else if (what === "screens") {
-    await tap(220, 750, 12); const parked = await look("garage"); await drawn(8);
+    await open("garage", 12); const parked = await look("garage"); await drawn(8);
     if (moved(parked, await look("garage-later"))) errors.push("the car in the garage does not stand still");
     let side = parked;
     for (const [name, ...fingers] of [["garage-side", [120, 420, 240, 420]], ["garage-back", [100, 420, 300, 420]], ["garage-above", [220, 300, 220, 480]]]) {
@@ -142,10 +145,9 @@ try {
     await swipe([[220, 480, 220, 300]]); await swipe([[190, 380, 90, 380], [250, 380, 350, 380]]); await look("garage-near");
     await tap(346, 825, 6); await look("garage-black"); await tap(220, 894, 8);
     await look("menu-after-garage");
-    await tap(220, 889, 6); await look("settings"); await tap(65, 37, 5);
-    await tap(220, 820, 6); await look("records"); await tap(65, 37, 5);
-    await tap(300, 594, 4); await look("menu-sprint"); await tap(140, 594, 4);
-    await tap(220, 674, 5); await look("maps"); await tap(65, 37, 5); await play(0, 9); await look("countdown");
+    await open("settings", 6); await look("settings"); await tap(65, 37, 5);
+    await open("records", 6); await look("records"); await tap(65, 37, 5);
+    await open("play", 5); await look("maps"); await tap(65, 37, 5); await play(0, 9); await look("countdown");
     await drawn(20); await tap(40, 37, 5); await look("pause"); await tap(220, 470, 3);
     for (let i = 0; i < 9; i++) { await drawn(8); await look("unsteered-" + i); } // nobody steers: into the first wall
   } else if (what === "menu") {

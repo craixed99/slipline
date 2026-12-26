@@ -3,7 +3,7 @@ using System;
 namespace Slipline.Core
 {
     /// <summary>
-    /// One-shot effects: score chimes, the multiplier tick, fail, close call, countdown, finish and crash. Generated in code like the loops; all mono at <see cref="Rate"/>.
+    /// One-shot effects: score chimes, the multiplier tick, fail, close call, countdown and crash. Generated in code like the loops; all mono at <see cref="Rate"/>.
     /// </summary>
     public static partial class SynthBank
     {
@@ -100,19 +100,6 @@ namespace Slipline.Core
             }
             FadeTail(buf);
             Normalize(buf, 0.55f);
-            return buf;
-        }
-
-        /// <summary>Finish line: a short fanfare.</summary>
-        public static float[] Fanfare()
-        {
-            var buf = new float[(int)(Rate * 1.8f)];
-            int[] seq = { 3, 7, 10, 15, 10, 15 };
-            float[] at = { 0f, 0.1f, 0.2f, 0.3f, 0.55f, 0.65f };
-            for (int k = 0; k < seq.Length; k++) Note(buf, at[k], Hz(seq[k]), 0.7f, k >= 4 ? 0.7f : 0.25f);
-            Note(buf, 0.65f, Hz(7), 0.5f, 0.7f); Note(buf, 0.65f, Hz(-9), 0.5f, 0.8f);
-            FadeTail(buf);
-            Normalize(buf, 0.75f);
             return buf;
         }
 

@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace Slipline
 {
     /// <summary>
-    /// All screens: main menu (mode select, play), choice of map, garage (car, paint, stats), settings, records
-    /// (top 10 per mode), pause and results, plus the in-run HUD (HudView). Screens are built once
+    /// All screens: main menu, choice of map, garage (car, paint, stats), settings, records
+    /// (top 10), pause and results, plus the in-run HUD (HudView). Screens are built once
     /// at startup and shown or hidden as the GameManager changes state.
     /// </summary>
     public class GameUI : MonoBehaviour
@@ -119,71 +119,37 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // Main menu
 
-        Text modeBest;
-        UIKit.Btn endlessCard, sprintCard;
-
         void BuildMenu()
         {
             menu = MakeScreen("Menu");
-            const float logo = 350f; // width; the drawing (tools/title) is 732 x 158
-            UIKit.Place(UIKit.Picture(menu, "Title", "Slipline/UI/title"), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(logo, logo * 158f / 732f));
+            // the title as far from the top as the buttons are from the bottom; the car drifts in the middle between them
+            const float edge = 50f, logo = 350f; // the title's width; the drawing (tools/title) is 732 x 158
+            UIKit.Place(UIKit.Picture(menu, "Title", "Slipline/UI/title"), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -edge), new Vector2(logo, logo * 158f / 732f));
 
-            // the button stack, bottom up
-            const float w = 256f;
-            var st = UIKit.Primary(menu, "Settings", 19, () => ShowSettings(menu));
-            UIKit.Place(st.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(w, 50f));
-            var r = UIKit.Primary(menu, "Records", 19, () => ShowRecords(gm.mode));
-            UIKit.Place(r.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(w, 50f));
-            var g = UIKit.Primary(menu, "Garage", 19, ShowGarage);
-            UIKit.Place(g.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 158f), new Vector2(w, 50f));
-            var play = UIKit.Primary(menu, "Play", 23, ShowMaps);
-            UIKit.Place(play.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 220f), new Vector2(w, 60f));
-
-            // mode: a segmented pill
-            var seg = UIKit.Image(menu, "Mode", new Color(0.1f, 0.06f, 0.18f, 0.7f), UIKit.PillSprite).rectTransform;
-            seg.gameObject.AddComponent<Pill>();
-            UIKit.Place(seg, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 300f), new Vector2(w + 30f, 42f));
-            endlessCard = UIKit.Button(seg, "Endless", Color.clear, UIKit.Text, 15, () => SelectMode(GameMode.Endless));
-            UIKit.Place(endlessCard.rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2((w + 30f) / 2f - 4f, 34f));
-            sprintCard = UIKit.Button(seg, "Start to finish", Color.clear, UIKit.Text, 15, () => SelectMode(GameMode.Sprint));
-            UIKit.Place(sprintCard.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2((w + 30f) / 2f - 4f, 34f));
-            modeBest = UIKit.Label(menu, "", 12, UIKit.Muted, TextAnchor.MiddleCenter, FontStyle.Normal);
-            UIKit.Place(modeBest.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 350f), new Vector2(340f, 18f));
+            float y = edge; // the buttons, bottom up
+            void Add(string label, int size, float high, Action open)
+            {
+                UIKit.Place(UIKit.Primary(menu, label, size, open).rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, y), new Vector2(256f, high));
+                y += high + 12f;
+            }
+            Add("Settings", 19, 50f, () => ShowSettings(menu));
+            Add("Records", 19, 50f, ShowRecords);
+            Add("Garage", 19, 50f, ShowGarage);
+            Add("Play", 23, 60f, ShowMaps);
         }
 
-        static string MapName => Map.Town.name.ToUpperInvariant(); // the only one with modes and records
-
-        void SelectMode(GameMode m)
-        {
-            gm.SelectMode(m);
-            RefreshMenu();
-        }
+        static string MapName => Map.Town.name.ToUpperInvariant(); // the only one with records
 
         void ShowMenu()
         {
             ShowOnly(menu, false);
             gm.Chase.SetMenuFraming(new ChaseCamera.Framing { height = 2.9f, distance = 8.2f, fov = 60f, carScreenY = 0.1f });
-            RefreshMenu();
-        }
-
-        void RefreshMenu()
-        {
-            bool sprint = gm.mode == GameMode.Sprint;
-            long best = SaveSystem.Records(gm.mode).Best;
-            modeBest.text = MapName + "  \u00b7  " + (best > 0 ? "BEST  " + UIKit.Score(best)
-                : sprint ? "One lap of " + UIKit.Km(gm.LapLength) : "Lap after lap until you crash");
-            foreach (var (card, m) in new[] { (endlessCard, GameMode.Endless), (sprintCard, GameMode.Sprint) })
-            {
-                bool on = gm.mode == m;
-                card.bg.color = on ? UIKit.Accent : Color.clear;
-                card.label.color = on ? UIKit.Text : UIKit.Muted;
-            }
         }
 
         // ------------------------------------------------------------------------------------
         // Choice of map (after Play)
 
-        Text mapMode, mapBest;
+        Text mapBest;
 
         void BuildMaps()
         {
@@ -201,11 +167,11 @@ namespace Slipline
                 UIKit.Place(stripe.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(5f, 80f));
                 var name = UIKit.Label(card.rt, map.name, 24, UIKit.Text, TextAnchor.UpperLeft);
                 UIKit.Row(name.rectTransform, true, 16f, 30f, 30f);
-                var about = UIKit.Label(card.rt, "A plain, flat surface in every direction", 13, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Normal);
+                var about = UIKit.Label(card.rt, map.plain ? "A plain, flat surface in every direction" : "Lap after lap until you crash", 13, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Normal);
                 UIKit.Row(about.rectTransform, true, 50f, 20f, 30f);
                 var best = UIKit.Label(card.rt, "Drive about as long as you like", 13, tint, TextAnchor.LowerLeft, FontStyle.Normal);
                 UIKit.Row(best.rectTransform, false, 16f, 20f, 30f);
-                if (!map.plain) { mapMode = about; mapBest = best; }
+                if (!map.plain) mapBest = best;
                 var go = UIKit.Label(card.rt, "\u203a", 34, tint, TextAnchor.MiddleRight, FontStyle.Normal);
                 UIKit.Stretch(go.rectTransform, 0f, 0f, 20f, 6f);
             }
@@ -214,11 +180,8 @@ namespace Slipline
         void ShowMaps()
         {
             ShowOnly(maps, false);
-            bool sprint = gm.mode == GameMode.Sprint;
-            var rec = SaveSystem.Records(gm.mode);
-            mapMode.text = sprint ? "Start to finish  \u00b7  one lap of " + UIKit.Km(gm.LapLength) : "Endless  \u00b7  lap after lap until you crash";
-            mapBest.text = rec.Best <= 0 ? "No runs yet"
-                : "Best  " + UIKit.Score(rec.Best) + (sprint && rec.bestTime > 0f ? "   \u00b7   " + UIKit.Time(rec.bestTime) : "");
+            long best = SaveSystem.Records.Best;
+            mapBest.text = best <= 0 ? "No runs yet" : "Best  " + UIKit.Score(best);
         }
 
         // ------------------------------------------------------------------------------------
@@ -358,7 +321,7 @@ namespace Slipline
             bool unlocked = SaveSystem.IsUnlocked(e);
             selectBtn.button.interactable = unlocked;
             selectBtn.label.text = unlocked ? (SaveSystem.Data.car == e.id ? "Selected" : "Select") : "Locked";
-            lockLabel.text = unlocked ? "" : "Score " + UIKit.Score(e.unlockScore) + " in one run to unlock  ·  your best " + UIKit.Score(SaveSystem.BestAnyMode);
+            lockLabel.text = unlocked ? "" : "Score " + UIKit.Score(e.unlockScore) + " in one run to unlock  ·  your best " + UIKit.Score(SaveSystem.Records.Best);
         }
 
         void ShowStats(CarEntry e)
@@ -424,7 +387,7 @@ namespace Slipline
                 "STEER  Slide a thumb sideways on the lower screen: the further from the centre, the faster the car turns.\n" +
                 "BRAKE  There is none. A deep drift slows the car, so start sliding before a tight corner.\n" +
                 "SCORE  Points count up while you drift, times the multiplier, which climbs the longer you keep going. " +
-                "Scraping along a wall loses the drift. In endless mode, a crash ends the run.",
+                "Scraping along a wall loses the drift. A crash ends the run.",
                 11, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Italic);
             help.fontStyle = FontStyle.Normal;
             help.lineSpacing = 1.1f;
@@ -473,7 +436,6 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // Records
 
-        UIKit.Btn tabEndless, tabSprint;
         Text recordsHeader;
         readonly List<Text[]> recordRows = new List<Text[]>();
 
@@ -481,21 +443,14 @@ namespace Slipline
         {
             records = MakeScreen("Records");
             Title(records, "RECORDS", ShowMenu);
-            var seg = UIKit.Image(records, "Tabs", new Color(0.1f, 0.06f, 0.18f, 0.7f), UIKit.PillSprite).rectTransform;
-            seg.gameObject.AddComponent<Pill>();
-            UIKit.Place(seg, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(330f, 42f));
-            tabEndless = UIKit.Button(seg, "Endless", Color.clear, UIKit.Text, 15, () => ShowRecords(GameMode.Endless));
-            UIKit.Place(tabEndless.rt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(161f, 34f));
-            tabSprint = UIKit.Button(seg, "Start to finish", Color.clear, UIKit.Text, 15, () => ShowRecords(GameMode.Sprint));
-            UIKit.Place(tabSprint.rt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-4f, 0f), new Vector2(161f, 34f));
             recordsHeader = UIKit.Label(records, "", 13, UIKit.Muted, TextAnchor.MiddleCenter);
-            UIKit.Row(recordsHeader.rectTransform, true, 122f, 22f);
+            UIKit.Row(recordsHeader.rectTransform, true, 68f, 22f);
 
             for (int i = 0; i < SaveSystem.MaxEntries; i++)
             {
                 var bg = UIKit.Image(records, "Row", new Color(1f, 1f, 1f, i % 2 == 0 ? 0.07f : 0.04f), UIKit.PillSprite);
                 bg.gameObject.AddComponent<Pill>();
-                UIKit.Row(bg.rectTransform, true, 156f + i * 46f, 42f, 16f);
+                UIKit.Row(bg.rectTransform, true, 102f + i * 46f, 42f, 16f);
                 var r = bg.rectTransform;
                 var rank = UIKit.Label(r, "", 16, UIKit.Accent, TextAnchor.MiddleLeft);
                 UIKit.Stretch(rank.rectTransform, 20f, 0f, 0f, 0f);
@@ -509,16 +464,11 @@ namespace Slipline
             }
         }
 
-        void ShowRecords(GameMode m)
+        void ShowRecords()
         {
             ShowOnly(records, false);
-            tabEndless.bg.color = m == GameMode.Endless ? UIKit.Accent : Color.clear;
-            tabEndless.label.color = m == GameMode.Endless ? UIKit.Text : UIKit.Muted;
-            tabSprint.bg.color = m == GameMode.Sprint ? UIKit.Accent : Color.clear;
-            tabSprint.label.color = m == GameMode.Sprint ? UIKit.Text : UIKit.Muted;
-            var rec = SaveSystem.Records(m);
-            recordsHeader.text = MapName + "  ·  " + (rec.entries.Count == 0 ? "No runs yet. Go drift!"
-                : (rec.runs == 1 ? "1 run" : rec.runs + " runs") + (rec.bestTime > 0f ? "  ·  fastest lap " + UIKit.Time(rec.bestTime) : ""));
+            var rec = SaveSystem.Records;
+            recordsHeader.text = MapName + "  ·  " + (rec.entries.Count == 0 ? "No runs yet. Go drift!" : rec.runs == 1 ? "1 run" : rec.runs + " runs");
             for (int i = 0; i < recordRows.Count; i++)
             {
                 var row = recordRows[i];
@@ -529,7 +479,7 @@ namespace Slipline
                 row[0].text = (i + 1).ToString();
                 row[1].text = UIKit.Score(e.score);
                 row[2].text = (e.car ?? "").ToUpperInvariant();
-                row[3].text = (m == GameMode.Sprint ? UIKit.Time(e.time) : UIKit.Km(e.distance)) + "  ·  \u00d7" + e.bestMult + "  ·  " + e.date;
+                row[3].text = UIKit.Km(e.distance) + "  ·  \u00d7" + e.bestMult + "  ·  " + e.date;
             }
         }
 
@@ -553,7 +503,7 @@ namespace Slipline
         // ------------------------------------------------------------------------------------
         // Results
 
-        Text resHeader, resReason, resScore, resBest, resRank, resUnlock;
+        Text resReason, resScore, resBest, resRank, resUnlock;
         readonly List<Text[]> resStats = new List<Text[]>();
 
         void BuildResults()
@@ -563,9 +513,9 @@ namespace Slipline
             panelImg.pixelsPerUnitMultiplier = 0.8f;
             var panel = panelImg.rectTransform;
             UIKit.Place(panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(350f, 500f));
-            resHeader = UIKit.Label(panel, "", 21, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Italic);
-            resHeader.fontStyle = FontStyle.Normal;
-            UIKit.Row(resHeader.rectTransform, true, 18f, 28f);
+            var header = UIKit.Label(panel, UIKit.Spaced("RUN OVER", 3), 21, UIKit.Accent, TextAnchor.MiddleCenter, FontStyle.Italic);
+            header.fontStyle = FontStyle.Normal;
+            UIKit.Row(header.rectTransform, true, 18f, 28f);
             resReason = UIKit.Label(panel, "", 12, UIKit.Muted, TextAnchor.MiddleCenter);
             UIKit.Row(resReason.rectTransform, true, 46f, 18f);
             resScore = UIKit.Label(panel, "", 54, UIKit.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -600,10 +550,7 @@ namespace Slipline
         {
             ShowOnly(results, true);
             if (r == null) return;
-            bool sprint = r.mode == GameMode.Sprint;
-            resHeader.text = UIKit.Spaced(sprint && r.finished ? "FINISHED" : "RUN OVER", 3);
-            resHeader.color = UIKit.Accent;
-            resReason.text = MapName + "  \u00b7  " + (sprint ? "START TO FINISH" : "ENDLESS") + (r.finished ? "" : "  \u00b7  " + r.reason);
+            resReason.text = MapName + "  \u00b7  " + r.reason;
             resScore.text = UIKit.Score(r.score);
             bool newBest = r.rank == 1 && r.score > r.previousBest;
             resBest.text = newBest ? "NEW BEST!" : r.score == 0 && r.previousBest == 0 ? "Drift through corners to score" : "BEST " + UIKit.Score(Math.Max(r.previousBest, r.score));
@@ -612,12 +559,12 @@ namespace Slipline
 
             var cells = new List<(string v, string l)>
             {
-                (sprint ? UIKit.Time(r.time) : UIKit.Km(r.distance), sprint ? (r.newBestTime ? "TIME  ·  NEW BEST" : "TIME  ·  BEST " + UIKit.Time(r.bestTime)) : "DISTANCE"),
+                (UIKit.Km(r.distance), "DISTANCE"),
                 (r.drifts.ToString(), "DRIFTS"),
                 (r.longestDrift.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s", "LONGEST DRIFT"),
                 ("\u00d7" + r.bestMult, "BEST MULTIPLIER"),
                 (Mathf.RoundToInt(r.topSpeed * 3.6f) + " km/h", "TOP SPEED"),
-                (sprint ? r.resets.ToString() : UIKit.Time(r.time), sprint ? "RESETS" : "TIME"),
+                (UIKit.Time(r.time), "TIME"),
             };
             for (int i = 0; i < resStats.Count; i++) { resStats[i][0].text = cells[i].v; resStats[i][1].text = cells[i].l; }
             resUnlock.text = r.unlocked != null ? "NEW CAR UNLOCKED: " + r.unlocked.ToUpperInvariant() : "";

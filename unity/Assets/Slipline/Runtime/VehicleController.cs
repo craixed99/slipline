@@ -52,7 +52,7 @@ namespace Slipline
         /// <summary>The car from the catalogue now fitted (null for the default rig).</summary>
         public CarEntry Entry { get; private set; }
 
-        readonly SteerBot bot = new SteerBot { style = 0.35f }; // any road: run-out after the finish, developer overlay
+        readonly SteerBot bot = new SteerBot { style = 0.35f }; // any road: developer overlay, checks
         readonly ShowDriver show = new ShowDriver();            // the menu
         bool ownsTuning, parked;
         float wheelSpin, rearSpin;
