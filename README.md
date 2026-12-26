@@ -152,7 +152,11 @@ Each car has 6 paints (PBR clear-coat), 4 rim designs and 5 rim finishes.
 The front wheels show the real steering angle, all wheels spin with road speed,
 and the body rolls and pitches on a spring-damper.
 
-**Adding a car:** add a `makeCar(...)` entry in `src/cars/cars.ts` (metadata +
+**Adding a car to the Unity game:** put the model into `unity/Assets/Slipline/Resources/Slipline/Cars/<id>.glb` (how its parts
+have to be named: `tools/build-car/README.md`), add an entry to `HANDMADE` in `src/cars/cars.ts` and run
+`node tools/export-cars/run.mjs`, which writes the game's car catalogue.
+
+**Adding a car to the web game:** add a `makeCar(...)` entry in `src/cars/cars.ts` (metadata +
 `CarDesign` + tuning), then check it with
 `npx vite` → `/tools/showroom.html?car=<id>&view=0..7`.
 
