@@ -313,12 +313,12 @@ static class SoundTests
         var bad = Effects.Select(x => (x.name, buf: x.make())).Where(x => !Sane(x.buf, 0.9f) || x.buf.Skip(x.buf.Length - 200).Any(v => MathF.Abs(v) > 0.05f)).Select(x => x.name).ToList();
         check("effects are in range and fade out", bad.Count == 0, $"{Effects.Length} effects {string.Join(", ", bad)}");
 
-        // music: loops of whole bars, seamless, in range; and how long generating them takes
+        // the menu's music: whole bars, seamless, in range; and how long generating it takes
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var music = new[] { ("menu", SynthBank.MenuMusic()), ("race", SynthBank.RaceMusic()) };
+        var music = SynthBank.MenuMusic();
         long ms = sw.ElapsedMilliseconds;
-        check("music loops are clean and seamless", music.All(x => Sane(x.Item2, 0.85f) && Seamless(x.Item2) && Rms(x.Item2) > 0.05f),
-            string.Join(", ", music.Select(x => $"{x.Item1} {x.Item2.Length / (float)SynthBank.MusicRate:F1} s, rms {Rms(x.Item2):F2}")) + $", generated in {ms} ms");
+        check("the menu's music is clean and seamless", Sane(music, 0.85f) && Seamless(music) && Rms(music) > 0.05f,
+            $"{music.Length / (float)SynthBank.MusicRate:F1} s, rms {Rms(music):F2}, generated in {ms} ms");
         var clicks = Enumerable.Range(0, 3).Select(i => SynthBank.UiClick(i)).ToArray();
         check("button clicks are short and clean", clicks.All(c => c.Length < Rate / 4 && MathF.Abs(c[^1]) < 0.01f && Sane(c, 0.5f)), string.Join(", ", clicks.Select(c => $"{c.Length * 1000 / Rate} ms")));
     }
@@ -343,8 +343,7 @@ static class SoundTests
         Add("whoosh", 0.5f, 1f, 0.4f); Add("fanfare", 0.75f, 1f, 0.4f); Add("crash", 1f, 1f, 0.5f);
         WriteWav(path, sound);
         var music = new List<float>();
-        foreach (var part in new[] { SynthBank.MenuMusic(), SynthBank.RaceMusic() })
-            for (int r = 0; r < 2; r++) foreach (float x in part) { music.Add(x * 0.7f); music.Add(x * 0.7f); }
+        for (int r = 0; r < 2; r++) foreach (float x in SynthBank.MenuMusic()) { music.Add(x * 0.7f); music.Add(x * 0.7f); }
         WriteWav(path.Replace(".wav", "-music.wav"), music);
         Console.WriteLine($"rendered {sound.Count / (float)Rate:F0} s to {path}, and the music");
     }
