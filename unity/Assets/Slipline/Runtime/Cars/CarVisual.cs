@@ -11,7 +11,7 @@ namespace Slipline
     /// The model comes from the web game's parametric builder (tools/export-cars) or, for the Audi A4 B5, from
     /// its own build scripts (tools/build-car). Part names:
     /// Body (rolls and pitches), WheelFL / WheelFR / WheelRL / WheelRR (steer), each with a child Spin
-    /// (rolls); material names: Paint, Rim, TailLight. The model's origin is the physics centre of mass
+    /// (rolls); material names: Paint, TailLight. The model's origin is the physics centre of mass
     /// on the ground, facing +Z.
     ///
     /// Rotation axes are measured once against the car root rather than assumed, because the glTF
@@ -91,8 +91,10 @@ namespace Slipline
                     if (src == null) continue;
                     if (!converted.TryGetValue(src, out var m))
                     {
-                        m = MaterialLibrary.FromGltf(src);
+                        m = MaterialLibrary.FromGltf(src, entry.ModelPath + "-");
                         converted[src] = m;
+                        // too small to show in the car's shadow
+                        if (src.name == "Plate" || src.name == "LampGlass") m.SetShaderPassEnabled("ShadowCaster", false);
                         if (src.name.StartsWith("Paint") && paintMat == null)
                         {
                             paintMat = m;
@@ -108,7 +110,8 @@ namespace Slipline
                 }
                 r.sharedMaterials = mats;
                 bool blob = r.name.Contains("ShadowBlob");
-                r.shadowCastingMode = blob ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+                bool inside = r.name == "Caliper"; // of a wheel
+                r.shadowCastingMode = blob || inside ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                 r.receiveShadows = !blob;
                 // the models' soft shadow blob is off: in the game its quad showed as a faint rectangle under
                 // the car, and the sun already casts the car's real shadow

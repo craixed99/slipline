@@ -44,7 +44,9 @@ Updated with every milestone. Newest first within each section.
   in `tools/build-car/kit.py`, build the car again and rename it in `src/cars/cars.ts`.
 - **Rear window (26 Dec 2026).** Its edges used to follow the bulge of the body and looked bent from behind (up to 10 cm off a
   straight line). It is now a pane of its own with straight edges, as on the real car (within 3 cm).
-- Heavier than the web game's cars (35k triangles) but with fewer draw calls. Unmeasured on a phone.
+- Heavier than the web game's cars (35k triangles). It is drawn as 18 parts instead of 45 since 26 Dec 2026, and its four
+  pictures are compressed files of their own (they took 30 MB of the build inside the model, half of everything). Unmeasured
+  on a phone.
 - The rim, exhaust and lowered ride height are this car's own; the cabin is simplified (no instruments).
 
 ## Fixed (first Unity build, 22 Dec 2026)

@@ -5,6 +5,7 @@ Shader "Slipline/Car"
     {
         [MainTexture] [NoScaleOffset] _BaseMap("Texture", 2D) = "white" {}
         [MainColor] _BaseColor("Colour (alpha: how much glass is tinted)", Color) = (1, 1, 1, 1)
+        [NoScaleOffset] _SurfaceMap("Roughness (green) and metal (blue)", 2D) = "white" {}
         _Metallic("Metal", Range(0, 1)) = 0
         _Smoothness("Smoothness", Range(0, 1)) = 0.5
         _Coat("Clear coat over the paint", Range(0, 1)) = 0

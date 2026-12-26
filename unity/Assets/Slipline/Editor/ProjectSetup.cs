@@ -113,8 +113,9 @@ namespace Slipline.EditorTools
         }
 
         /// <summary>
-        /// Stops the build if a car of the garage lacks its model or a part the game moves or paints. Large textures get
-        /// smaller copies (mipmaps): without them thin panel gaps would flicker while the car is small on screen.
+        /// Stops the build if a car of the garage lacks its model or a part the game moves or paints, or if a picture file next
+        /// to the model (id-Material.png, see MaterialLibrary.FromGltf) belongs to none of its materials. Large textures inside
+        /// a model get smaller copies (mipmaps): without them thin panel gaps would flicker while the car is small on screen.
         /// </summary>
         static void CheckCars()
         {
@@ -127,6 +128,15 @@ namespace Slipline.EditorTools
                 foreach (var t in model.GetComponentsInChildren<Transform>(true)) parts.Add(t.name);
                 foreach (var part in new[] { "Body", "WheelFL", "WheelFR", "WheelRL", "WheelRR" })
                     if (!parts.Contains(part)) throw new System.InvalidOperationException($"Slipline: {car.id} has no part named {part}.");
+
+                var materials = new System.Collections.Generic.HashSet<string>();
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true)) foreach (var m in r.sharedMaterials) if (m != null) materials.Add(m.name);
+                foreach (var file in Directory.GetFiles(ResourcesDir + "/Cars", car.id + "-*.png"))
+                {
+                    string material = Path.GetFileNameWithoutExtension(file).Substring(car.id.Length + 1).Replace("-glow", "");
+                    if (!materials.Contains(material)) throw new System.InvalidOperationException($"Slipline: {car.id} has no material named {material} ({string.Join(", ", materials)}).");
+                    GameTextures.Check(file.Replace('\\', '/'));
+                }
 
                 if (LacksMipmaps(path))
                 {
@@ -145,18 +155,14 @@ namespace Slipline.EditorTools
         /// <summary>Stops the build if a file of the town is missing, was imported wrongly, or a shader has an error.</summary>
         static void CheckTown()
         {
-            string dir = TownTextures.Folder;
+            string dir = GameTextures.Town;
             var data = AssetDatabase.LoadAssetAtPath<TextAsset>(dir + "town.bytes");
             if (data == null || data.bytes.Length < 1000000) throw new System.InvalidOperationException("Slipline: no town in " + dir + "town.bytes");
             var town = new Slipline.Core.TownFile(data.bytes);
             foreach (var name in Slipline.Core.TownFile.Materials)
             {
                 if (name == "barrier") continue; // painted with the atlas
-                string path = dir + name + ".png";
-                if (!TownTextures.Fits(path)) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                if (!TownTextures.Fits(path)) throw new System.InvalidOperationException("Slipline: " + path + " is missing or has the wrong import settings.");
-                var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                Debug.Log($"Slipline: town texture {name} {t.width}x{t.height} {t.format}, {t.mipmapCount} mip level(s)");
+                GameTextures.Check(dir + name + ".png");
             }
             foreach (var name in new[] { "Town/Town", "Town/TownBarrier", "Town/TownLeaf", "Town/Horizon", "Studio/StudioWall", "Studio/StudioFloor", "Car/Car" })
             {

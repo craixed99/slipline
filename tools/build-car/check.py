@@ -31,7 +31,7 @@ for m in j["meshes"]:
         bad = (q <= 0) & (ar > 1e-9)
         mat = j["materials"][p["material"]]
         uv = acc(p["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in p["attributes"] else None
-        needs = "baseColorTexture" in mat["pbrMetallicRoughness"]
+        needs = "baseColorTexture" in mat["pbrMetallicRoughness"] or mat["name"] in ("Paint", "TailLight", "Plate", "Tire")
         e = []
         if T.max() >= len(V):
             e.append("index out of range")

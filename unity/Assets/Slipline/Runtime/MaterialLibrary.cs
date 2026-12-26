@@ -11,7 +11,7 @@ namespace Slipline
     {
         public const string ShaderPath = "Slipline/Car/Car";
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseColor = Shader.PropertyToID("_BaseColor"),
-            Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"),
+            SurfaceMap = Shader.PropertyToID("_SurfaceMap"), Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"),
             EmissionMap = Shader.PropertyToID("_EmissionMap"), EmissionColor = Shader.PropertyToID("_EmissionColor");
         static Shader shader;
 
@@ -49,22 +49,25 @@ namespace Slipline
         /// The game's version of a material that glTFast imported: base colour and texture, metallic and roughness,
         /// emission, transparency and whether both sides are drawn.
         /// </summary>
-        public static Material FromGltf(Material src)
+        /// <param name="pictures">
+        /// How the names of the model's picture files in Resources begin. A file named after the material is its texture, one
+        /// that ends in "-glow" its light. They are not inside the model because Unity compresses only files of their own.
+        /// </param>
+        public static Material FromGltf(Material src, string pictures)
         {
             bool glass = src.renderQueue >= 2500 || src.GetTag("RenderType", false) == "Transparent";
             bool unlit = src.shader != null && src.shader.name.ToLowerInvariant().Contains("unlit");
             var m = New(src.name, glass);
             m.SetColor(BaseColor, GetColor(src, Color.white, "baseColorFactor", "_BaseColor", "_Color"));
-            var baseTex = GetTexture(src, "baseColorTexture", "_BaseMap", "_MainTex");
-            if (baseTex != null) m.SetTexture(BaseMap, baseTex);
+            SetTexture(m, BaseMap, pictures + src.name, src, "baseColorTexture", "_BaseMap", "_MainTex");
+            SetTexture(m, SurfaceMap, null, src, "metallicRoughnessTexture", "_MetallicGlossMap");
 
             float roughness = GetFloat(src, src.HasProperty("_Smoothness") ? 1f - src.GetFloat("_Smoothness") : 0.5f, "roughnessFactor");
             m.SetFloat(Metallic, unlit ? 0f : GetFloat(src, 0f, "metallicFactor", "_Metallic"));
             m.SetFloat(Smoothness, unlit ? 0f : Mathf.Clamp01(1f - roughness));
 
             m.SetColor(EmissionColor, GetColor(src, Color.black, "emissiveFactor", "_EmissionColor"));
-            var emissionTex = GetTexture(src, "emissiveTexture", "_EmissionMap");
-            if (emissionTex != null) m.SetTexture(EmissionMap, emissionTex);
+            SetTexture(m, EmissionMap, pictures + src.name + "-glow", src, "emissiveTexture", "_EmissionMap");
 
             if (GetFloat(src, 2f, "_CullMode", "_Cull", "_BUILTIN_CullMode") < 0.5f) m.SetFloat("_Cull", (float)CullMode.Off);
             if (glass && src.renderQueue >= 2500) m.renderQueue = src.renderQueue;
@@ -83,17 +86,14 @@ namespace Slipline
             return fallback;
         }
 
-        static Texture GetTexture(Material m, params string[] props)
+        static void SetTexture(Material m, int slot, string file, Material src, params string[] props)
         {
-            foreach (var p in props)
-            {
-                var t = m.HasProperty(p) ? m.GetTexture(p) : null;
-                if (t == null) continue;
-                t.filterMode = FilterMode.Trilinear; // stays sharp and calm on surfaces seen at a shallow angle
-                t.anisoLevel = 4;
-                return t;
-            }
-            return null;
+            Texture t = file != null ? Resources.Load<Texture2D>(file) : null;
+            foreach (var p in props) if (t == null && src.HasProperty(p)) t = src.GetTexture(p);
+            if (t == null) return;
+            t.filterMode = FilterMode.Trilinear; // stays sharp and calm on surfaces seen at a shallow angle
+            t.anisoLevel = 4;
+            m.SetTexture(slot, t);
         }
     }
 }

@@ -59,6 +59,7 @@ class Glb:
         rough=0.5,
         alpha=1.0,
         tex=None,
+        surface=None,
         emit=None,
         etex=None,
         strength=1.0,
@@ -72,6 +73,8 @@ class Glb:
         )
         if tex is not None:
             m["pbrMetallicRoughness"]["baseColorTexture"] = dict(index=tex)
+        if surface is not None:  # roughness in green, metal in blue
+            m["pbrMetallicRoughness"]["metallicRoughnessTexture"] = dict(index=surface)
         if emit is not None:
             m["emissiveFactor"] = list(map(float, emit))
         if etex is not None:

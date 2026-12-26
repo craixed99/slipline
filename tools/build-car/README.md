@@ -4,7 +4,7 @@ Scripts that build the car model `osprey-95.glb`. The other six cars come from t
 builder (`npm run export-cars`); this one has its own shape, interior, lamps and wheels.
 
 ```bash
-tools/build-car/build.sh          # writes unity/Assets/Slipline/Resources/Slipline/Cars/osprey-95.glb
+tools/build-car/build.sh          # writes osprey-95.glb and its pictures to unity/Assets/Slipline/Resources/Slipline/Cars
 ```
 
 **The shape** is in `shape.json`: smooth surfaces and the outlines of windows, lamps and panel gaps, in metres.
@@ -25,11 +25,17 @@ store, set `BADGES = False` in `kit.py`, build the model again, and give the car
 | `front.py`, `rear.py`, `sides.py`, `inside.py` | lamps and grille, tail and exhaust, windows and mirrors, cabin |
 | `wheel.py` | tyre, rim, brake disc, caliper |
 | `textures.py`, `glb.py` | tail lamp, plate and tyre pictures; the .glb writer |
-| `assemble.py` | joins everything, bakes panel gaps and soft shading into the paint texture, writes the model |
+| `assemble.py` | joins everything, bakes panel gaps and soft shading into the paint texture, writes the model and its pictures |
 | `check.py` | checks the finished file (normals, winding, texture positions) |
 
 **What the game expects:** nodes `Body` and `WheelFL/FR/RL/RR`, each wheel with a child `Spin`; a material whose name
-starts with `Paint` (garage colours) and one that starts with `TailLight` (brighter when braking). The origin is on the
+starts with `Paint` (garage colours) and one that starts with `TailLight` (brighter when braking). Pictures are files of
+their own next to the model, named after it and the material (`osprey-95-Paint.png`; `-glow` at the end for its light),
+because Unity compresses only those. To open the complete car in another program, build it with the pictures inside:
+`cd work && python ../assemble.py osprey-95 car.glb 2048 embed`.
+
+**Few parts, few draw calls:** all materials without a picture (chrome, trim, lamps, rims, cabin) are one material, `Parts`,
+with three tiny tables for colour, surface and light. The whole car is 18 parts; as separate materials it was 45. The origin is on the
 ground below the centre of mass, 46 % of the wheelbase behind the front axle; this must match `frontWeight: 0.54` in
 `src/cars/cars.ts`.
 

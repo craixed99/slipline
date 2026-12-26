@@ -1,4 +1,7 @@
-# joins all parts, unwraps and bakes the paint texture, writes the game model
+# joins all parts, unwraps and bakes the paint texture, writes the game model and its pictures
+#   assemble.py <id> <model.glb> <size of the paint texture> [embed] [fast]
+# The pictures of the paint, tail lamps, plate and tyres become files of their own next to the model, named after it and the
+# material (osprey-95-Paint.png), so that Unity can compress them. "embed" puts them into the model instead, for other programs.
 import sys, time, os
 
 ARG = sys.argv[1:]
@@ -9,7 +12,8 @@ from glb import Glb
 from PIL import Image
 
 FAST = "fast" in ARG
-ARG = [a for a in ARG if a != "fast"]
+EMBED = "embed" in ARG
+ARG = [a for a in ARG if a not in ("fast", "embed")]
 ID = ARG[0] if ARG else "osprey-95"
 OUT = ARG[1] if len(ARG) > 1 else ID + ".glb"
 TEX = int(ARG[2]) if len(ARG) > 2 else 2048
@@ -301,29 +305,78 @@ print("paint texture %.1fs" % (time.time() - t0))
 # ---- write the model
 g = Glb()
 mt = g.material
-big = Image.fromarray(np.repeat(S8[..., None], 3, 2))
+
+
+def picture(name, im):
+    if EMBED:
+        return g.texture(im)
+    f = "%s-%s.png" % (os.path.splitext(OUT)[0], name)
+    im.save(f, optimize=True)
+    print("   picture", os.path.basename(f), im.size, os.path.getsize(f) // 1024, "KB")
+
+
+# Materials without a picture: colour, metal, roughness, light of its own. They are drawn in one go, as the material "Parts":
+# every part points at its field in three tiny colour tables.
+GLOW = 2.2
+PLAIN = dict(
+    Trim=((0.0100, 0.0103, 0.0112), 0.0, 0.58),
+    GlossBlack=((0.0022, 0.0022, 0.0026), 0.2, 0.10),
+    Chrome=((0.69, 0.71, 0.745), 1.0, 0.10),
+    Alu=((0.56, 0.575, 0.60), 1.0, 0.27),
+    LampBody=((0.150, 0.156, 0.168), 0.80, 0.36),
+    Projector=((0.055, 0.075, 0.110), 0.55, 0.04),
+    LampGlow=((1, 1, 1), 0.0, 0.4, (1, 0.95, 0.86)),
+    Amber=((0.62, 0.16, 0.010), 0.0, 0.18, (0.10 / GLOW, 0.022 / GLOW, 0.0)),
+    MirrorGlass=((0.62, 0.66, 0.70), 1.0, 0.03),
+    Interior=((0.0200, 0.0200, 0.0215), 0.0, 0.78),
+    Lining=((0.11, 0.108, 0.10), 0.0, 0.9),
+    Under=((0.0026, 0.0026, 0.0028), 0.0, 0.92),
+    Rim=((0.584, 0.604, 0.644), 1.0, 0.26),
+    Disc=((0.205, 0.216, 0.235), 0.85, 0.42),
+    Caliper=((0.50, 0.016, 0.012), 0.15, 0.32),
+)
+FIELD = 4  # pixels: a field is larger than one, so that neighbours never mix
+
+
+def table(colour):
+    a = np.array([colour(*q) if len(q) > 3 else colour(*q, (0, 0, 0)) for q in PLAIN.values()], float)
+    a = np.concatenate([a, np.zeros((16 - len(a), 3))])
+    return g.texture(Image.fromarray(np.tile((a * 255 + 0.5).astype(np.uint8).repeat(FIELD, 0), (FIELD, 1, 1))))
+
+
+def join(parts):
+    "all plain materials of a mesh become its part 'Parts'"
+    out, L, n = {}, [], 0
+    for m, (V, T, N, uv) in parts.items():
+        if m in PLAIN:
+            u = np.tile([(list(PLAIN).index(m) + 0.5) / 16, 0.5], (len(V), 1))
+            L.append((V, T + n, N, u))
+            n += len(V)
+        else:
+            assert m in g.mat, "no material " + m
+            out[m] = (V, T, N, uv)
+    if L:
+        out["Parts"] = tuple(np.concatenate(q) for q in zip(*L))
+    return {m: out[m] for m in g.mat if m in out}
+
+
 a_, e_ = X.tail(TS0, TS1, TZ0, TZ1, tailO)
-mt("Paint", (0.0137, 0.147, 0.107), 0.55, 0.30, tex=g.texture(big))
+mt("Paint", (0.0137, 0.147, 0.107), 0.55, 0.30, tex=picture("Paint", Image.fromarray(S8)))
+mt(
+    "Parts",
+    metal=1.0,
+    rough=1.0,
+    tex=table(lambda c, me, ro, em: X.srgb(np.array(c, float))),
+    surface=table(lambda c, me, ro, em: (0, ro, me)),
+    emit=(1, 1, 1),
+    etex=table(lambda c, me, ro, em: X.srgb(np.array(em, float))),
+    strength=GLOW,
+)
+mt("TailLight", (1, 1, 1), 0.0, 0.10, tex=picture("TailLight", a_), emit=(1, 1, 1), etex=picture("TailLight-glow", e_), strength=0.7)
+mt("Plate", (1, 1, 1), 0.0, 0.6, tex=picture("Plate", X.plate()))
+mt("Tire", (1, 1, 1), 0.0, 0.84, tex=picture("Tire", X.tyre(0.40)))
 mt("Glass", (0.010, 0.013, 0.016), 0.0, 0.03, alpha=0.72)
 mt("LampGlass", (0.80, 0.86, 0.92), 0.0, 0.02, alpha=0.14)
-mt("Trim", (0.0100, 0.0103, 0.0112), 0.0, 0.58)
-mt("GlossBlack", (0.0022, 0.0022, 0.0026), 0.2, 0.10)
-mt("Chrome", (0.69, 0.71, 0.745), 1.0, 0.10)
-mt("Alu", (0.56, 0.575, 0.60), 1.0, 0.27)
-mt("LampBody", (0.150, 0.156, 0.168), 0.80, 0.36)
-mt("Projector", (0.055, 0.075, 0.110), 0.55, 0.04)
-mt("LampGlow", (1, 1, 1), 0.0, 0.4, emit=(1, 0.95, 0.86), strength=2.2)
-mt("Amber", (0.62, 0.16, 0.010), 0.0, 0.18, emit=(0.10, 0.022, 0.0))
-mt("TailLight", (1, 1, 1), 0.0, 0.10, tex=g.texture(a_), emit=(1, 1, 1), etex=g.texture(e_), strength=0.7)
-mt("Plate", (1, 1, 1), 0.0, 0.6, tex=g.texture(X.plate()))
-mt("MirrorGlass", (0.62, 0.66, 0.70), 1.0, 0.03)
-mt("Interior", (0.0200, 0.0200, 0.0215), 0.0, 0.78)
-mt("Lining", (0.11, 0.108, 0.10), 0.0, 0.9)
-mt("Under", (0.0026, 0.0026, 0.0028), 0.0, 0.92)
-mt("Tire", (1, 1, 1), 0.0, 0.84, tex=g.texture(X.tyre(0.40)))
-mt("Rim", (0.584, 0.604, 0.644), 1.0, 0.26)
-mt("Disc", (0.205, 0.216, 0.235), 0.85, 0.42)
-mt("Caliper", (0.50, 0.016, 0.012), 0.15, 0.32)
 K2 = Kit()
 for m, L_ in K.P.items():
     if m != "Paint":
@@ -331,22 +384,23 @@ for m, L_ in K.P.items():
 K2.P["Paint"] = newP + edge
 off = np.array([0, 0, CGF])
 mg = K2.merged()
-order = [m for m in g.mat if m in mg]
-bodyparts = {m: (to_gl(pose(mg[m][0])) + off, mg[m][1], to_gl(mg[m][2]), mg[m][3]) for m in order}
+bodyparts = {m: (to_gl(pose(V)) + off, T, to_gl(N), uv) for m, (V, T, N, uv) in mg.items()}
 root = g.node(ID)
-g.node("Body", root, g.mesh("Body", bodyparts))
+g.node("Body", root, g.mesh("Body", join(bodyparts)))
 
 
 def wheel(kit, s):
-    return {
-        m: (
-            to_gl(V * [1, s, 1]),
-            T if s > 0 else T[:, ::-1],
-            to_gl(N * [1, s, 1]),
-            uv if uv is None or s > 0 else uv * [-1, 1],
-        )
-        for m, (V, T, N, uv) in sorted(kit.merged().items(), key=lambda q: list(g.mat).index(q[0]))
-    }
+    return join(
+        {
+            m: (
+                to_gl(V * [1, s, 1]),
+                T if s > 0 else T[:, ::-1],
+                to_gl(N * [1, s, 1]),
+                uv if uv is None or s > 0 else uv * [-1, 1],
+            )
+            for m, (V, T, N, uv) in kit.merged().items()
+        }
+    )
 
 
 def both(a, b):
@@ -357,16 +411,11 @@ def both(a, b):
     return k
 
 
-sp = {s: g.mesh("Wheel" + ("L" if s > 0 else "R"), wheel(WH["spin"], s)) for s in (1, -1)}
 for nm, s, x, y in (("WheelFL", 1, 0, TF), ("WheelFR", -1, 0, TF), ("WheelRL", 1, -WB, TR), ("WheelRR", -1, -WB, TR)):
     w = nm[5]
     pv = g.node(nm, root, None, (s * y, ZW, x + CGF))
-    q = g.node("Spin", pv, sp[s])
-    if (w, s) not in sp:
-        sp[(w, s)] = g.mesh("Disc" + w, wheel(WH["disc" + w], s))
-        sp[("c" + w, s)] = g.mesh("Caliper" + w, wheel(WH["cal" + w], s))
-    g.node("Disc", q, sp[(w, s)])
-    g.node("Caliper", pv, sp[("c" + w, s)])
+    g.node("Spin", pv, g.mesh(nm, wheel(both(WH["spin"], WH["disc" + w]), s)))
+    g.node("Caliper", pv, g.mesh("Caliper" + nm[5:], wheel(WH["cal" + w], s)))
 size = g.save(OUT)
 tri = sum(len(v[1]) for v in bodyparts.values())
 wt = sum(WH[k].count()[m] for k in ("spin", "discF", "calF") for m in WH[k].count())
