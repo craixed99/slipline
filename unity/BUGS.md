@@ -52,8 +52,9 @@ Updated with every milestone. Newest first within each section.
 ## Sound of the Audi (26 Dec 2026)
 
 - **The engine, its pops and bangs are real recordings now** (a tuned RS4 with a V6 biturbo; sources and licences in
-  `tools/build-sound/README.md`), played as loops at 15 speeds that stay in step with each other. The turbo's whistle, valve and
-  flutter are still made from noise: no free recording was found that has them without an engine on top.
+  `tools/build-sound/README.md`), played as loops at 15 speeds that stay in step with each other. So is the
+  hiss and whistle of the blow-off valve (an HKS valve on another car; the air below 1.5 kHz is added, the car covers it there).
+  The turbo's whistle and flutter are still made from noise: no free recording was found that has them without an engine on top.
 - The driving is unchanged. The game holds the throttle open all the time, so the sound lifts where a driver would: flicking the
   car into a slide, swinging it over, catching it (`CarSoundModel`).
 - Judged by measurements only (loudness, tone, timing against the RS4 recording), never by ear, and not on a phone.

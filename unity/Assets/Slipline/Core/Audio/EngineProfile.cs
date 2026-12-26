@@ -21,7 +21,7 @@ namespace Slipline.Core
         public static readonly EngineProfile Default = new EngineProfile
         {
             name = "Tuned twin-turbo V6", sounds = "biturbo-v6",
-            credits = "Engine sound made from a recording of an Audi RS4 by RAUDI TT Racing (CC BY 3.0, changed)",
+            credits = "Sounds made from recordings by RAUDI TT Racing (Audi RS4) and nick7100 (blow-off valve), CC BY 3.0, changed",
             idleRpm = 780, redlineRpm = 6800, turbo = 1f, pops = 1f,
         };
 

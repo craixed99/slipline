@@ -86,7 +86,7 @@ namespace Slipline
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
             probe.resolution = 128;
             probe.hdr = true;
-            probe.size = new Vector3(20000f, 2000f, 20000f);
+            probe.size = new Vector3(1e6f, 1e4f, 1e6f); // on the flat map one can drive as far as one likes
             probe.boxProjection = false;
             probe.importance = 0;
             probe.nearClipPlane = 1f;

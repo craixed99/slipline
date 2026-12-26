@@ -1,16 +1,17 @@
 """
-The two turbochargers: their whistle, the blow-off valve and the flutter of the compressors. The recordings of the engine
-hold none of this, so it is made from what it is in a real car as well: rushing air, through the ladder of resonances of a
-short pipe. A real valve and a real compressor served as the yardstick, nothing of them is in here.
+The two turbochargers: their whistle, the blow-off valve and the flutter of the compressors.
+
+The valve is a real one, recorded beside a passing car. Whistle and flutter are in none of the recordings, so they are made from
+what they are in a real car as well: rushing air, through the ladder of resonances of a short pipe.
 """
 import numpy as np
-from scipy.signal import butter, iirpeak, lfilter, sosfilt
+from scipy.ndimage import gaussian_filter
+from scipy.signal import butter, iirpeak, istft, lfilter, sosfilt, stft
 
-from filters import RATE, drive, fade_out, full, low_pass, tone
+from filters import RATE, drive, fade_out, full, high_pass, low_pass, tone
 
-# valve: first resonance (Hz), how long it stands open, how fast the pressure dies, how fast it chatters, length (s)
-VALVES = [(560, 0.17, 0.10, 0.075, 0.62), (520, 0.12, 0.09, 0.066, 0.52), (600, 0.21, 0.11, 0.080, 0.70),
-          (545, 0.09, 0.07, 0.060, 0.42)]
+# where the valve opens in the recording, and how long it is heard (s)
+VALVES = [(9.822, 0.42), (32.278, 0.42), (41.966, 0.36), (66.430, 0.40), (68.022, 0.38)]
 # flutter: first resonance (Hz), beats, time between them, length (s)
 FLUTTERS = [(540, 9, 0.040, 0.62), (570, 7, 0.046, 0.56), (515, 11, 0.035, 0.66)]
 
@@ -57,25 +58,29 @@ def chirp(since, hz, rng):
     return np.sin(2 * np.pi * np.cumsum(hz * (1 - 0.25 * np.clip(since / 0.06, 0, 1))) / RATE + rng.random() * 6)
 
 
-def blow_off(seed, first, hold, fall, chatter, length):
-    """The valve snaps open, the air rushes out, and the valve chatters while the pressure runs down."""
-    rng, n = np.random.default_rng(seed), int(length * RATE)
-    t, x = np.arange(n) / RATE, rng.standard_normal(n)
-    y = tone(ladder(x, first, 26, 34, 0.985, rng) + 0.33 * x,
-             [(100, -20), (300, 2), (450, 12), (900, 11), (1600, 6), (3000, 3), (7000, 0), (13000, -6), (19000, -14)])
-    loud = np.where(t < 0.004, t / 0.004, 1) * np.where(t < hold, 1 - 0.25 * t / hold, 0.75 * np.exp(-(t - hold) / fall))
-    beats, chirps, at, gap = np.zeros(n), np.zeros(n), hold * 0.55, chatter * 0.72
-    while at < length - 0.05:  # slower and slower
-        since = np.maximum(t - at, 0)
-        beat = np.where(t > at, np.exp(-since / (gap * 0.42)), 0) * np.clip(since / 0.004, 0, 1)
-        beats += beat
-        chirps += beat * chirp(since, first * 2.3, rng)
-        at, gap = at + gap, gap * 1.13
-    late = np.clip((t - hold * 0.5) / 0.08, 0, 1)
-    y = (y / y.std() * ((1 - late) + late * (0.62 + 0.75 * np.clip(beats, 0, 1.2))) + 0.9 * late * chirps) * loud
-    wheel = 2 * np.pi * np.cumsum(8600 * (1 - 0.35 * t / length)) / RATE  # the compressors, let go at full speed
-    y += 0.5 * np.sin(wheel) * np.exp(-t / 0.045) + 0.35 * np.sin(wheel * 0.37) * np.exp(-t / 0.10)
-    return full(fade_out(drive(full(y), 1.9), length * 0.6, length), 0.95)
+def alone(recording, at, length, before=0.004):
+    """One release of the valve without the car around it: what is louder than half a second before and after it stays."""
+    pad, size, step = 0.5, 512, 64
+    x = recording[int((at - pad) * RATE):int((at + length + pad) * RATE)]
+    f, t, cells = stft(x, RATE, nperseg=size, noverlap=size - step)
+    power, t = np.abs(cells) ** 2, t - pad
+    quiet = ((t < -0.03) & (t > -0.35)) | ((t > length + 0.02) & (t < length + 0.35))
+    around = 1.25 * np.percentile(power[:, quiet], 70, axis=1)
+    above = np.maximum(gaussian_filter(power, (1.0, 2.0)) / around[:, None] - 1, 0)  # smooth, or single cells would twinkle
+    share = np.maximum(above / (above + 1), 0.02) * np.clip((f - 1500) / 1100, 0, 1)[:, None]  # deeper down there is only the car
+    _, y = istft(cells * share, RATE, nperseg=size, noverlap=size - step)
+    return y[int((pad - before) * RATE):int((pad + length) * RATE)]
+
+
+def blow_off(recording, seed, at, length):
+    """The valve lets go. The recording has its hiss and its whistle; the air below them, which the car covered, is made to go with it."""
+    y, rng = alone(recording, at, length), np.random.default_rng(seed)
+    n = len(y)
+    loud = np.sqrt(np.maximum(low_pass(y ** 2, 25, 1), 0))
+    air = ladder(high_pass(rng.standard_normal(n), 500), 540 + 25 * (seed % 4), 14, 8, 0.86, rng) + 0.5 * rng.standard_normal(n)
+    air = tone(air, [(250, -24), (600, 0), (1400, 0), (2600, -8), (5000, -22), (9000, -30)])
+    y = y + 0.55 * air / air.std() * loud
+    return full(fade_out(drive(full(y), 1.6), length * 0.7, length), 0.95)
 
 
 def flutter(seed, first, beats, gap, length):
@@ -94,10 +99,11 @@ def flutter(seed, first, beats, gap, length):
     return full(fade_out(drive(full(y), 1.6), length * 0.7, length), 0.95)
 
 
-def build():
+def build(valve):
+    """valve: the recording of the blow-off valve."""
     out = {"spool": spool()}
     for k, v in enumerate(VALVES):
-        out[f"blowoff {k}"] = blow_off(30 + k, *v)
+        out[f"blowoff {k}"] = blow_off(valve, 30 + k, *v)
     for k, f in enumerate(FLUTTERS):
         out[f"flutter {k}"] = flutter(50 + k, *f)
     return out
