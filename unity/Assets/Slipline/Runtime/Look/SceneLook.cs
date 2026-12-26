@@ -8,12 +8,11 @@ namespace Slipline
 {
     /// <summary>
     /// Light and air over the town, set up from code: a clear morning with the sun in the south-east, soft
-    /// shadows, a procedural sky (Resources/Slipline/Sky material), matching haze and light from the sky, a
-    /// reflection probe so paint and glass reflect the street, and a post-processing stack (ACES tonemapping,
-    /// bloom on the lights, colour grading, light vignette).
+    /// shadows, a procedural sky (Resources/Slipline/Sky material), matching haze and light from the sky, and a
+    /// reflection probe so paint and glass reflect the street.
     ///
-    /// Mobile budget: one directional light, one shadow cascade pair, the probe renders once at start,
-    /// and the post effects are the cheap URP mobile set.
+    /// Mobile budget: one directional light, one shadow cascade pair, the probe renders once at start, and no
+    /// effects over the finished picture: what the shaders put out is what the screen shows.
     /// </summary>
     public class SceneLook : MonoBehaviour
     {
@@ -95,7 +94,6 @@ namespace Slipline
             probe.clearFlags = ReflectionProbeClearFlags.Skybox;
 
             this.cam = cam;
-            if (cam != null) SetUpPostProcessing(cam);
         }
 
         /// <summary>The morning over the town: at the start, and after the garage, which has its own light.</summary>
@@ -145,7 +143,7 @@ namespace Slipline
         public int Quality { get; private set; } = 2;
 
         /// <summary>
-        /// 0 low (no shadows or post-processing, 65% resolution), 1 balanced (80%), 2 high. Phones report
+        /// 0 low (no shadows, 65% resolution), 1 balanced (80%), 2 high. Phones report
         /// 3x pixel ratios, so the resolution is first capped at about 1700 px tall.
         /// </summary>
         public void SetQuality(int q)
@@ -164,53 +162,7 @@ namespace Slipline
                 TownShadows();
             }
             if (cam != null)
-            {
-                var data = cam.GetUniversalAdditionalCameraData();
-                data.renderPostProcessing = Quality > 0;
-                data.renderShadows = Quality > 0;
-            }
-#endif
-        }
-
-        void SetUpPostProcessing(Camera cam)
-        {
-#if SLIPLINE_URP
-            var data = cam.GetUniversalAdditionalCameraData();
-            data.renderPostProcessing = true;
-            data.antialiasing = AntialiasingMode.None; // MSAA from the pipeline asset
-            data.renderShadows = true;
-
-            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.ACES);
-
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.1f);
-            bloom.intensity.Override(0.55f);
-            bloom.scatter.Override(0.6f);
-            bloom.highQualityFiltering.Override(false);
-
-            var grade = profile.Add<ColorAdjustments>(true);
-            grade.postExposure.Override(0.35f);
-            grade.contrast.Override(14f);
-            grade.saturation.Override(10f);
-
-            var wb = profile.Add<WhiteBalance>(true);
-            wb.temperature.Override(6f);
-
-            var lgg = profile.Add<LiftGammaGain>(true);
-            lgg.lift.Override(new Vector4(0.98f, 1f, 1.04f, 0f));
-            lgg.gain.Override(new Vector4(1.03f, 1f, 0.97f, 0f));
-
-            var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.2f);
-            vig.smoothness.Override(0.45f);
-
-            var volume = new GameObject("PostProcessing").AddComponent<Volume>();
-            volume.transform.SetParent(transform, false);
-            volume.isGlobal = true;
-            volume.priority = 1f;
-            volume.sharedProfile = profile;
+                cam.GetUniversalAdditionalCameraData().renderShadows = Quality > 0;
 #endif
         }
     }

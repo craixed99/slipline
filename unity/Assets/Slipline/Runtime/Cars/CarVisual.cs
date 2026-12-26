@@ -79,7 +79,7 @@ namespace Slipline
                     if (t.name == "Spin") (front ? frontSpin : rearSpin).Add(MakePart(t, Vector3.right, Vector3.right));
             }
 
-            // Convert every glTF material to URP Lit (MaterialLibrary.FromGltf), once per source material.
+            // Convert every glTF material to the game's own (MaterialLibrary.FromGltf), once per source material.
             // "Paint" and "TailLight" stay single shared instances so the garage and brakes can drive them.
             var converted = new Dictionary<Material, Material>();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
@@ -93,7 +93,11 @@ namespace Slipline
                     {
                         m = MaterialLibrary.FromGltf(src);
                         converted[src] = m;
-                        if (src.name.StartsWith("Paint") && paintMat == null) paintMat = m;
+                        if (src.name.StartsWith("Paint") && paintMat == null)
+                        {
+                            paintMat = m;
+                            m.SetFloat("_Coat", 1f);
+                        }
                         if (src.name.StartsWith("TailLight") && tailMat == null)
                         {
                             tailMat = m;

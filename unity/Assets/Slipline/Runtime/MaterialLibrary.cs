@@ -1,98 +1,73 @@
-using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Slipline
 {
     /// <summary>
-    /// Creates materials at runtime from URP Lit templates saved under Resources by the editor setup
-    /// (Slipline → Set Up Project): opaque, transparent, emissive and emissive-transparent. Each template
-    /// carries its keywords, so runtime copies use shader variants that are guaranteed to be in the
-    /// build; Shader.Find alone can return a shader whose variants were stripped.
+    /// Makes the car's materials, all with the car's own shader (Resources/Slipline/Car/Car.shader): metal, rubber, glass,
+    /// lamps and clear-coated paint. It has no switches (keywords) of its own, so nothing can be missing from a build.
     /// </summary>
     public static class MaterialLibrary
     {
-        public const string LitTemplatePath = "Slipline/LitTemplate";
-        static readonly Dictionary<string, Material> templates = new Dictionary<string, Material>();
+        public const string ShaderPath = "Slipline/Car/Car";
+        static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseColor = Shader.PropertyToID("_BaseColor"),
+            Metallic = Shader.PropertyToID("_Metallic"), Smoothness = Shader.PropertyToID("_Smoothness"),
+            EmissionMap = Shader.PropertyToID("_EmissionMap"), EmissionColor = Shader.PropertyToID("_EmissionColor");
+        static Shader shader;
 
-        static Material Template(bool transparent = false, bool emissive = false)
+        static Material New(string name, bool glass = false)
         {
-            string name = emissive ? (transparent ? "LitEmissiveTransparentTemplate" : "LitEmissiveTemplate")
-                                   : (transparent ? "LitTransparentTemplate" : "LitTemplate");
-            if (templates.TryGetValue(name, out var t) && t != null) return t;
-            t = Resources.Load<Material>("Slipline/" + name);
-            if (t == null)
+            if (shader == null) shader = Resources.Load<Shader>(ShaderPath);
+            var m = new Material(shader) { name = name };
+            if (glass)
             {
-                var shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null) shader = Shader.Find("Standard");
-                t = new Material(shader);
-                Debug.LogWarning($"Slipline: Resources/Slipline/{name} missing; run Slipline → Set Up Project.");
+                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0f);
+                m.renderQueue = (int)RenderQueue.Transparent;
             }
-            templates[name] = t;
-            return t;
-        }
-
-        public static Material Lit(Color color, float smoothness = 0.3f, float metallic = 0f, Texture tex = null)
-        {
-            var m = new Material(Template());
-            m.color = color;
-            if (tex != null) m.mainTexture = tex;
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smoothness);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
             return m;
         }
 
-        /// <summary>Self-lit colour (lights, emissive markers).</summary>
+        public static Material Lit(Color color, float smoothness = 0.3f, float metallic = 0f)
+        {
+            var m = New("Plain");
+            m.SetColor(BaseColor, color);
+            m.SetFloat(Smoothness, smoothness);
+            m.SetFloat(Metallic, metallic);
+            return m;
+        }
+
+        /// <summary>Something that gives light of its own.</summary>
         public static Material Emissive(Color color, float intensity = 2f)
         {
-            var m = new Material(Template(false, true));
-            m.color = color * 0.2f;
-            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", color * intensity);
+            var m = Lit(color * 0.2f);
+            m.SetColor(EmissionColor, color * intensity);
             return m;
         }
 
         /// <summary>
-        /// A URP Lit copy of a material imported by glTFast: base colour and texture, metallic and
-        /// roughness, emission, transparency and double-sidedness. Used for the car models, so they
-        /// render with the same shader as the rest of the scene on every platform.
+        /// The game's version of a material that glTFast imported: base colour and texture, metallic and roughness,
+        /// emission, transparency and whether both sides are drawn.
         /// </summary>
         public static Material FromGltf(Material src)
         {
-            bool transparent = src.renderQueue >= 2500 || src.GetTag("RenderType", false) == "Transparent";
-            Color emission = GetColor(src, Color.black, "emissiveFactor", "_EmissionColor");
-            var emissionTex = GetTexture(src, "emissiveTexture", "_EmissionMap");
-            bool emissive = emission.maxColorComponent > 0.001f;
+            bool glass = src.renderQueue >= 2500 || src.GetTag("RenderType", false) == "Transparent";
             bool unlit = src.shader != null && src.shader.name.ToLowerInvariant().Contains("unlit");
-
-            var m = new Material(Template(transparent, emissive)) { name = src.name };
-            var baseColor = GetColor(src, Color.white, "baseColorFactor", "_BaseColor", "_Color");
+            var m = New(src.name, glass);
+            m.SetColor(BaseColor, GetColor(src, Color.white, "baseColorFactor", "_BaseColor", "_Color"));
             var baseTex = GetTexture(src, "baseColorTexture", "_BaseMap", "_MainTex");
-            if (unlit)
-            {
-                // only the shadow blob is unlit: keep its look by making it non-reflective
-                m.SetFloat("_Smoothness", 0f);
-                m.SetFloat("_Metallic", 0f);
-                m.SetFloat("_SpecularHighlights", 0f);
-                m.SetFloat("_EnvironmentReflections", 0f);
-            }
-            else
-            {
-                float metallic = GetFloat(src, 0f, "metallicFactor", "_Metallic");
-                float roughness = GetFloat(src, 0.5f, "roughnessFactor");
-                if (!src.HasProperty("roughnessFactor") && src.HasProperty("_Smoothness")) roughness = 1f - src.GetFloat("_Smoothness");
-                m.SetFloat("_Metallic", metallic);
-                m.SetFloat("_Smoothness", Mathf.Clamp01(1f - roughness));
-            }
-            m.SetColor("_BaseColor", baseColor);
-            if (baseTex != null) m.SetTexture("_BaseMap", baseTex);
-            if (emissive)
-            {
-                m.SetColor("_EmissionColor", emission);
-                if (emissionTex != null) m.SetTexture("_EmissionMap", emissionTex);
-            }
-            // glTF double-sided → no culling
-            if (GetFloat(src, 2f, "_CullMode", "_Cull", "_BUILTIN_CullMode") < 0.5f) m.SetFloat("_Cull", 0f);
-            if (transparent) m.renderQueue = src.renderQueue >= 2500 ? src.renderQueue : 3000;
+            if (baseTex != null) m.SetTexture(BaseMap, baseTex);
+
+            float roughness = GetFloat(src, src.HasProperty("_Smoothness") ? 1f - src.GetFloat("_Smoothness") : 0.5f, "roughnessFactor");
+            m.SetFloat(Metallic, unlit ? 0f : GetFloat(src, 0f, "metallicFactor", "_Metallic"));
+            m.SetFloat(Smoothness, unlit ? 0f : Mathf.Clamp01(1f - roughness));
+
+            m.SetColor(EmissionColor, GetColor(src, Color.black, "emissiveFactor", "_EmissionColor"));
+            var emissionTex = GetTexture(src, "emissiveTexture", "_EmissionMap");
+            if (emissionTex != null) m.SetTexture(EmissionMap, emissionTex);
+
+            if (GetFloat(src, 2f, "_CullMode", "_Cull", "_BUILTIN_CullMode") < 0.5f) m.SetFloat("_Cull", (float)CullMode.Off);
+            if (glass && src.renderQueue >= 2500) m.renderQueue = src.renderQueue;
             return m;
         }
 

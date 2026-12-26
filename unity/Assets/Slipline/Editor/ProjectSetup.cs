@@ -16,7 +16,7 @@ namespace Slipline.EditorTools
     /// hand-edited settings files:
     ///  - portrait-only, iPhone-only, full-screen iOS player settings, linear colour;
     ///  - a mobile URP pipeline asset (MSAA 4x, HDR, 100 m shadows);
-    ///  - the Lit material template under Resources (keeps the shader in device builds);
+    ///  - the materials of sky, smoke and skid marks under Resources (keeps their shaders in device builds);
     ///  - the vehicle tuning asset and the physics test scene, registered in Build Settings.
     /// Runs automatically the first time the project is opened, and from Slipline → Set Up Project.
     /// </summary>
@@ -40,13 +40,11 @@ namespace Slipline.EditorTools
         {
             ConfigurePlayer();
             ConfigureRenderPipeline();
-            EnsureMaterialTemplate();
             EnsureSkyMaterial();
             EnsureEffectMaterials();
             var tuning = EnsureTuning();
             EnsureScene(tuning);
             AssetDatabase.SaveAssets();
-            CheckGlow();
             CheckCars();
             CheckTown();
             Debug.Log("Slipline: project set up (portrait, URP mobile, physics test scene).");
@@ -94,7 +92,7 @@ namespace Slipline.EditorTools
             urp.shadowDistance = 100f;
             urp.shadowCascadeCount = 2;
             urp.msaaSampleCount = 4;
-            urp.supportsHDR = true; // needed for ACES tonemapping and bloom on the lights
+            urp.supportsHDR = true; // flames add up to more than white
             urp.renderScale = 1f;
             // soft edges of shadows: switched off in a new asset, and there is no public setting for it
             var settings = new SerializedObject(urp);
@@ -112,72 +110,6 @@ namespace Slipline.EditorTools
 #else
             Debug.LogWarning("Slipline: URP package not found; using the built-in pipeline.");
 #endif
-        }
-
-        /// <summary>
-        /// URP Lit templates under Resources, one per keyword set the game uses at runtime (opaque,
-        /// transparent, emissive, emissive transparent). Materials made from them at runtime share their
-        /// shader variants, and saving them as assets keeps exactly those variants in device builds.
-        /// </summary>
-        static void EnsureMaterialTemplate()
-        {
-            Directory.CreateDirectory(ResourcesDir);
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            Template("LitTemplate", shader, false, false);
-            Template("LitTransparentTemplate", shader, true, false);
-            Template("LitEmissiveTemplate", shader, false, true);
-            Template("LitEmissiveTransparentTemplate", shader, true, true);
-        }
-
-        static void Template(string name, Shader shader, bool transparent, bool emissive)
-        {
-            string path = ResourcesDir + "/" + name + ".mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (mat == null)
-            {
-                mat = new Material(shader) { name = name };
-                AssetDatabase.CreateAsset(mat, path);
-            }
-            if (transparent)
-            {
-                mat.SetFloat("_Surface", 1f);
-                mat.SetFloat("_Blend", 0f);
-                // glass: only the tint fades with alpha, reflections keep their full strength
-                mat.SetFloat("_BlendModePreserveSpecular", 1f);
-                mat.SetFloat("_SrcBlend", (float)BlendMode.One);
-                mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-                mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-                mat.SetFloat("_ZWrite", 0f);
-                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-                mat.SetOverrideTag("RenderType", "Transparent");
-                mat.renderQueue = (int)RenderQueue.Transparent;
-            }
-            if (emissive)
-            {
-                mat.EnableKeyword("_EMISSION");
-                // URP switches _EMISSION off again when it loads a material without one of these flags (the first
-                // is new in Unity 6.7, the second is what URP looked at before that)
-                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission
-                                            | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
-                mat.SetColor("_EmissionColor", Color.white);
-            }
-            EditorUtility.SetDirty(mat);
-        }
-
-        /// <summary>Stops the build if the glowing templates lost their glow: lamps and lights would just be dark.</summary>
-        static void CheckGlow()
-        {
-            foreach (var name in new[] { "LitEmissiveTemplate", "LitEmissiveTransparentTemplate" })
-            {
-                string path = ResourcesDir + "/" + name + ".mat";
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate); // load it afresh, as the build will
-                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-                if (mat == null || !mat.IsKeywordEnabled("_EMISSION"))
-                    throw new System.InvalidOperationException($"Slipline: {name} has no _EMISSION keyword, so nothing would glow.");
-            }
         }
 
         /// <summary>
@@ -226,7 +158,7 @@ namespace Slipline.EditorTools
                 var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 Debug.Log($"Slipline: town texture {name} {t.width}x{t.height} {t.format}, {t.mipmapCount} mip level(s)");
             }
-            foreach (var name in new[] { "Town/Town", "Town/TownBarrier", "Town/TownLeaf", "Town/Horizon", "Studio/StudioWall", "Studio/StudioFloor" })
+            foreach (var name in new[] { "Town/Town", "Town/TownBarrier", "Town/TownLeaf", "Town/Horizon", "Studio/StudioWall", "Studio/StudioFloor", "Car/Car" })
             {
                 var shader = AssetDatabase.LoadAssetAtPath<Shader>(ResourcesDir + "/" + name + ".shader");
                 if (shader == null) throw new System.InvalidOperationException("Slipline: no shader " + name);

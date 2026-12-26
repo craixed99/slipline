@@ -26,15 +26,13 @@ Updated with every milestone. Newest first within each section.
 
 - **The garage holds one car, the Audi A4 B5** (owner's request, 25 Dec 2026). The six parametric cars of the web
   game were in it before; to bring one back, add it to `GARAGE` in `tools/export-cars/export.ts` and run
-  `npm run export-cars`. Models are glTF, imported by glTFast. At load time every glTF material is converted to URP Lit (`MaterialLibrary.FromGltf`): glTFast's own
-  shaders drew nothing in the first web build. Not converted: clear-coat (URP Lit has none), so paint
-  reflections are a single smooth layer.
+  `npm run export-cars`. Models are glTF, imported by glTFast. At load time every glTF material is converted to the car's own shader (`MaterialLibrary.FromGltf`,
+  see "Car material"): glTFast's own shaders drew nothing in the first web build.
 - **Rim styles and rim finishes from the web garage are not in Unity yet.** The model has one rim. Paint colours
   work (dev HUD: Paint).
 - **Smoke and skid marks use URP Particles/Unlit** (transparent, vertex-coloured) from Resources materials.
   Unverified on a phone.
-- **Post-processing and HDR on WebGL** are capped to ~1700 px render height for phones. Real-device FPS is
-  unmeasured.
+- The picture is drawn at most about 1700 px high on phones and enlarged from there. Real-device FPS is unmeasured.
 
 ## Audi A4 B5, id `osprey-95` (25 Dec 2026)
 
@@ -173,7 +171,22 @@ Updated with every milestone. Newest first within each section.
   whole car is in the picture from every side.
 - The town is switched off meanwhile. The studio has lamps that only the paint reflects, a light and shadow of its own, and a floor
   with a faint mirror image (a second copy of the car, upside down: twice the triangles of the car, but nothing else is drawn).
-- Black paint was 70 % metal and looked grey; it is lacquer now.
+- Black paint was 70 % metal and looked grey; it is lacquer now. Silver was 85 % metal and looked dark; it is 60 % now.
+
+## Car material (26 Dec 2026)
+
+- **White dots and jagged edges on chrome** (wheels, rings, exhaust tips, bumper edges), all over the game: Unity's Lit shader
+  gives a thin curved part a highlight so narrow that it changes from pixel to pixel between lamp-white and black. The car has
+  its own shader now (`Shaders/Car.hlsl`): the same light formulas, but highlights get wider where a surface turns quickly within
+  a pixel, and nothing gets much brighter than white. It also gives the paint a clear coat and lights the mirror image in the
+  garage like the car itself.
+- It has no switches (keywords) of its own, so the material templates that kept Lit's variants in the build are gone, and with
+  them the reason why nothing glowed (see "Nothing glowed in builds").
+- **Tone mapping, colour grading and bloom never ran in any build.** A renderer made by a script has no post-process data
+  (`UniversalRendererData.postProcessData`), and Unity then skips all of it without a message. All colours were judged on
+  pictures from real builds, so they are right as they are; the settings that did nothing are removed. Switching such effects on
+  would cost time per picture on the phone and would mean balancing all colours again.
+- The garage's lamps fade out towards their edges: windows showed the old, evenly bright ones as flat grey plates.
 
 ## Shadows (26 Dec 2026)
 

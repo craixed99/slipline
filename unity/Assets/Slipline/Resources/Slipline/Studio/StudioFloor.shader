@@ -14,7 +14,7 @@ Shader "Slipline/Studio Floor"
         {
             Name "Forward"
             Tags { "LightMode" = "UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
             ZWrite Off
             HLSLPROGRAM
             #pragma target 3.0

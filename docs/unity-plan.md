@@ -39,7 +39,7 @@ unity/
       Audio/             CarAudio, GameSfx, MusicPlayer, SoundOut
       ChaseCamera        portrait framing presets, follows the car's nose
       DevHud             telemetry, slider visual, toggles, live tuning sliders (safe-area aware)
-      MaterialLibrary    runtime materials from a Resources template
+      MaterialLibrary    the car's materials, all with its own shader (Shaders/Car.hlsl)
     Shaders/             Town.hlsl, Studio.hlsl (shared by the shaders in Resources)
     Resources/Slipline/  car model, town map and textures, studio, fonts, material templates
     Editor/        ProjectSetup (portrait, iOS, URP, icon, scene, checks), TownTextures (import settings), BuildScript (CI builds)

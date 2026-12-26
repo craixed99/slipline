@@ -6,8 +6,8 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-static const half3 StudioTop = half3(0.0093, 0.0060, 0.0285), StudioWall = half3(0.0208, 0.0123, 0.0583), StudioGlow = half3(0.316, 0.079, 0.153);
-static const half3 StudioFloor = half3(0.0783, 0.0684, 0.1128), StudioRing = half3(0.755, 0.092, 0.0985), StudioAir = half3(0.233, 0.223, 0.319);
+static const half3 StudioTop = half3(0.0022, 0.0013, 0.0110), StudioWall = half3(0.0042, 0.0025, 0.0216), StudioGlow = half3(0.263, 0.0412, 0.112);
+static const half3 StudioFloor = half3(0.0430, 0.0315, 0.0680), StudioRing = half3(0.755, 0.092, 0.0985), StudioAir = half3(0.233, 0.223, 0.319);
 
 // The wall in a direction; behind: how much of the glow is there.
 half3 StudioBack(float3 d, float behind)
@@ -20,6 +20,7 @@ half3 StudioBack(float3 d, float behind)
 // A little unevenness hides the steps between the few dark colours that a screen has.
 half3 StudioGrain(half3 c, float2 pixel)
 {
-    return c * half(0.98 + 0.04 * frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715)))));
+    half n = half(frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715)))));
+    return c + (n - 0.5h) * 0.008h * sqrt(c);
 }
 #endif

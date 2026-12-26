@@ -14,7 +14,7 @@ namespace Slipline
         const string Folder = "Slipline/Studio/";
         /// <summary>Layer of the lamps: the paint reflects them, the camera does not see them.</summary>
         const int OnlyReflected = 2;
-        static readonly int CarId = Shader.PropertyToID("_Car"), LightId = Shader.PropertyToID("_Light"), SolidId = Shader.PropertyToID("_Solid");
+        static readonly int CarId = Shader.PropertyToID("_Car"), LightId = Shader.PropertyToID("_Light"), SoftId = Shader.PropertyToID("_Soft");
 
         /// <summary>Whether a finger has turned the car: from then on nobody has to be told how.</summary>
         public bool Touched { get; private set; }
@@ -53,20 +53,23 @@ namespace Slipline
             // the mirror image is drawn before the floor, and the floor before the car's windows
             Plate("Floor", floor, Vector3.zero, Vector3.up, 160f, 160f, 0).sortingOrder = -1;
 
-            // what the paint reflects: a large lamp above, one on the left, a dim one behind the camera and a red strip on the right
-            void Lamp(string name, Vector3 at, float width, float height, Color color, float strength)
+            // what the paint reflects: a large lamp above, and long low ones behind the camera, on the left and, reddish, on the
+            // right, which draw the lines of the body. All fade out towards their edges: windows would show those as hard plates.
+            void Lamp(string name, Vector3 at, float width, float height, Color color, float strength, Vector2 soft)
             {
-                var m = new Material(paint) { name = name, renderQueue = (int)RenderQueue.Geometry };
+                // drawn after the wall, which counts as the sky, except for the floor, which hides the wall
+                var m = new Material(paint) { name = name, renderQueue = (int)RenderQueue.Transparent + (at.y > 0f ? 1 : 0) };
                 Color c = color.linear * strength;
                 m.SetVector(LightId, new Vector4(c.r, c.g, c.b, 1f));
-                m.SetFloat(SolidId, 1f);
+                m.SetVector(SoftId, soft);
                 Plate(name, m, at, at.y > 0f ? new Vector3(0f, 0.7f, 0f) - at : Vector3.up, width, height, OnlyReflected);
             }
-            Lamp("Lamp above", new Vector3(0f, 5.2f, -0.6f), 3f, 9f, new Color(1f, 0.98f, 0.96f), 3.4f);
-            Lamp("Lamp on the left", new Vector3(-7.5f, 2.6f, -2.5f), 5.5f, 2.2f, new Color(1f, 0.97f, 0.94f), 3.6f);
-            Lamp("Strip on the right", new Vector3(7.5f, 2.4f, 1.5f), 5.5f, 1.2f, new Color(1f, 0.616f, 0.58f), 2.6f);
-            Lamp("Lamp behind the camera", new Vector3(0f, 4.6f, -8.6f), 15f, 6.4f, new Color(0.95f, 0.97f, 1f), 1.7f);
-            Lamp("Reflected floor", Vector3.zero, 120f, 120f, new Color(0.27f, 0.24f, 0.30f), 1f);
+            Color white = new Color(1f, 0.98f, 0.96f), cool = new Color(0.95f, 0.97f, 1f), red = new Color(1f, 0.616f, 0.58f);
+            Lamp("Reflected floor", Vector3.zero, 120f, 120f, new Color(0.27f, 0.24f, 0.30f), 1f, Vector2.zero);
+            Lamp("Lamp above", new Vector3(0f, 5.2f, -0.6f), 3.2f, 10f, white, 3.6f, new Vector2(0.5f, 0.5f));
+            Lamp("Lamp behind the camera", new Vector3(0f, 3.9f, -9f), 18f, 3f, cool, 4.2f, new Vector2(0.3f, 0.5f));
+            Lamp("Lamp on the left", new Vector3(-8f, 2.6f, -1f), 10f, 2f, white, 5f, new Vector2(0.3f, 0.5f));
+            Lamp("Lamp on the right", new Vector3(8f, 2.4f, 1f), 10f, 1.8f, red, 4.6f, new Vector2(0.3f, 0.5f));
             cam.cullingMask &= ~(1 << OnlyReflected);
 
             probe = new GameObject("Studio reflections").AddComponent<ReflectionProbe>();
@@ -111,9 +114,9 @@ namespace Slipline
             look.Sun.intensity = 1.25f;
             RenderSettings.skybox = wall;
             // the light of the lamps and of the room on dull surfaces, from above, from the side of the viewer and from below
-            RenderSettings.ambientSkyColor = new Color(1.24f, 1.19f, 1.24f).gamma;
-            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.57f, 0.64f).gamma;
-            RenderSettings.ambientGroundColor = new Color(0.107f, 0.079f, 0.124f).gamma;
+            RenderSettings.ambientSkyColor = new Color(0.87f, 0.83f, 0.87f).gamma;
+            RenderSettings.ambientEquatorColor = new Color(0.42f, 0.40f, 0.45f).gamma;
+            RenderSettings.ambientGroundColor = new Color(0.075f, 0.055f, 0.087f).gamma;
             RenderSettings.fogStartDistance = 1000f;
             RenderSettings.fogEndDistance = 2000f;
             ShowCar();
