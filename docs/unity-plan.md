@@ -117,7 +117,7 @@ Two changes came out of testing:
 iPhone → Claude Code cloud session → edit + dotnet CoreTests → push to GitHub
         → GitHub Actions: tests, web build, Unity WebGL build (unity-cli, Ubuntu runner)
         → a browser plays the build (tools/check-build.mjs); errors stop it from being published
-        → GitHub Pages: https://craixed99.github.io/slipline/unity/  ← play in iPhone Safari
+        → GitHub Pages: https://poisoneleven.github.io/slipline/unity/  ← play in iPhone Safari
         → (later) Unity iOS build → Xcode on a macOS runner → TestFlight → install on iPhone
 ```
 
