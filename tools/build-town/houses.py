@@ -195,7 +195,8 @@ class Builder:
             gable = level >= plan["floors"]
             if gable:
                 top = z + FLOOR
-            under = 0.72 if level == plan["floors"] - 1 and top > plan["eaves"] - 0.3 else 1.0
+            # the shadow of the roof's edge; a gable has none, there the wall goes on above
+            under = 0.72 if level == plan["floors"] - 1 and top > plan["eaves"] - 0.3 and hi < plan["eaves"] + 0.6 else 1.0
             low = foot + 0.2 if level == 0 else 1.0
             for b in range(bays):
                 a0, a1 = b * w, (b + 1) * w
