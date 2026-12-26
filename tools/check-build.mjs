@@ -37,8 +37,9 @@ const browser = await chromium.launch(process.env.CHECK_CHANNEL ? { ...options, 
 const context = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
 const page = await context.newPage(), errors = [], notes = new Set();
 // a computer's screen cannot be turned, so its browser refuses to lock the orientation; the page tells nobody
-page.on("pageerror", (e) => { if (!/orientation\.lock/.test(String(e))) errors.push(String(e).slice(0, 400)); });
-page.on("console", (m) => { const t = m.text(); if (m.type() === "error" && !/favicon/.test(t)) errors.push(t.slice(0, 400)); else if (/exception|slipline:|shader error/i.test(t)) notes.add(t.slice(0, 300)); });
+const harmless = /favicon|orientation\.lock/;
+page.on("pageerror", (e) => { if (!harmless.test(String(e))) errors.push(String(e).slice(0, 400)); });
+page.on("console", (m) => { const t = m.text(); if (m.type() === "error" && !harmless.test(t)) errors.push(t.slice(0, 400)); else if (/exception|slipline:|shader error/i.test(t)) notes.add(t.slice(0, 300)); });
 page.on("response", (r) => { if (r.status() >= 400) errors.push(`${r.status()} for ${new URL(r.url()).pathname}`); });
 await page.addInitScript(() => { // what the game asks the graphics card to draw, frame by frame
   const c = { calls: 0, triangles: 0 }, frames = (window.__frames = []), P = WebGL2RenderingContext.prototype;
