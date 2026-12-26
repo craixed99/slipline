@@ -1,17 +1,21 @@
-"""Downloads the state survey's heights (DGM1) and aerial photos (DOP20) of the place: python fetch_official.py [dgm1] [dop]
+"""Downloads the state survey's houses (LoD2), heights (DGM1) and aerial photos (DOP20) of the place:
 
-The surveys offer both as web coverage services (WCS 2.0), which cut any box out of the whole state. The addresses of the
-state's services are in place.json. What is already in work/dgm1/ or work/dop/ is not downloaded again, so the script can
-simply be started once more after an interruption.
+    python fetch_official.py [lod2] [dgm1] [dop]
+
+The surveys offer heights and photos as web coverage services (WCS 2.0), which cut any box out of the whole state, and the
+houses as one ZIP file per municipality. The addresses of the state's services are in place.json. What is already in work/
+is not downloaded again, so the script can simply be started once more after an interruption.
 """
 import io
+import json
 import os
 import re
 import sys
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urljoin
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
@@ -20,8 +24,10 @@ from PIL import Image
 
 from common import E0, N0, PLACE, WORK, local
 
-SURVEY = PLACE.get("survey", {})  # address and name (or a part of it) of the coverages with the heights and the photos
-SIZES = dict(dgm1=(1.0, 1000), dop=(0.4, 500))  # metres per pixel wanted, metres per picture
+# address and name (or a part of it) of the coverages with the heights and the photos; address of the list of ZIP files
+# with houses, and the names of those that are wanted
+SURVEY = PLACE.get("survey", {})
+SIZES = dict(dgm1=(1.0, 1000), dom1=(1.0, 1000), dop=(0.4, 500))  # metres per pixel wanted, metres per picture
 AROUND = 700  # metres on all sides of the lap
 AT_ONCE = 3  # the services are for everybody
 
@@ -29,7 +35,7 @@ AT_ONCE = 3  # the services are for everybody
 def ask(url, tries=4, **query):
     """The answer of a service, and its kind."""
     # brackets and commas stay as they are: not every server understands them encoded
-    address = url + "?" + urlencode([(k, v) for k, vs in query.items() for v in (vs if isinstance(vs, list) else [vs])], safe="(),:/")
+    address = url + ("?" + urlencode([(k, v) for k, vs in query.items() for v in (vs if isinstance(vs, list) else [vs])], safe="(),:/") if query else "")
     for i in range(tries):
         try:
             with urlopen(Request(address, headers={"User-Agent": "town-builder"}), timeout=120) as r:
@@ -82,7 +88,31 @@ class Coverage:
         return data
 
 
+def houses():
+    """The ZIP files with the houses; their links change every day, so they are looked up in the list."""
+    url, *names = SURVEY["lod2"]
+    folder = os.path.join(WORK, "lod2")
+    os.makedirs(folder, exist_ok=True)
+    todo = [n for n in names if not os.path.isdir(os.path.join(folder, n))]
+    print(f"lod2: {len(names)} files, {len(todo)} to download")
+    if not todo:
+        return
+    links = {d["name"]: d["downloadLink"]["uri"] for d in json.loads(ask(url)[0])["searchresult"]["downloads"]}
+    for n in todo:
+        with urlopen(Request(urljoin(url, quote(links[n])), headers={"User-Agent": "town-builder"}), timeout=300) as r:
+            data = r.read()
+        part = os.path.join(folder, n + ".part")
+        os.makedirs(part, exist_ok=True)
+        for i, f in enumerate(f for f in zipfile.ZipFile(io.BytesIO(data)).infolist() if f.filename.lower().endswith((".gml", ".xml"))):
+            with open(os.path.join(part, f"{i:03d}.gml"), "wb") as out:  # never a name from the file as a path
+                out.write(zipfile.ZipFile(io.BytesIO(data)).read(f))
+        os.replace(part, os.path.join(folder, n))
+        print(f"   {len(data) // 1024} KB, {len(os.listdir(os.path.join(folder, n)))} files", flush=True)
+
+
 def fetch(kind):
+    if kind == "lod2":
+        return houses()
     (url, name), (step, size) = SURVEY[kind], SIZES[kind]
     folder = os.path.join(WORK, kind)
     os.makedirs(folder, exist_ok=True)

@@ -51,12 +51,12 @@ def picture(path):
 READ = {".xyz": lines, ".txt": lines, ".csv": lines, ".asc": grid, ".tif": picture, ".tiff": picture}
 
 
-def read(box):
+def read(box, folder=FOLDER):
     """The heights under a box of local metres, one per metre: (array [x][y], x of its first column, y of its first row)."""
     x0, y0 = np.floor(box[0]), np.floor(box[1])
     out = np.full((int(box[2] - x0) + 2, int(box[3] - y0) + 2), np.nan)
     half = None
-    for path in sorted(glob.glob(os.path.join(FOLDER, "**", "*"), recursive=True)):
+    for path in sorted(glob.glob(os.path.join(folder, "**", "*"), recursive=True)):
         way = READ.get(os.path.splitext(path)[1].lower())
         if way is None:
             continue
@@ -71,7 +71,7 @@ def read(box):
         out[i[ok], j[ok]] = h[ok]
         print(f"   {os.path.basename(path)}: {ok.sum()} heights")
     if half is None:
-        raise SystemExit("no heights in " + FOLDER)
+        raise SystemExit("no heights in " + folder)
     return out, x0 + half[0], y0 + half[1]
 
 

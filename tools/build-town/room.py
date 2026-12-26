@@ -4,6 +4,7 @@ import shapely
 from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 from shapely import STRtree
 
+import trees
 from terrain import KERB_H
 
 SIGHT = 12.0  # the camera never goes further than this beyond the asphalt (m)
@@ -16,11 +17,12 @@ def left_of(heading):
     return np.stack([-np.sin(heading), np.cos(heading)], -1)
 
 
-def crowns(trees, width):
-    """Tree crowns the driving camera (4 m up) could end up in."""
-    for x, y, _, h, _, kind, *_ in trees:
-        if h > 3.4:
-            yield shapely.Point(x, y).buffer(0.45 * width[int(kind)] * h if h < 15 else 0.4, 8)
+def crowns(planted):
+    """Tree crowns the driving camera could end up in."""
+    for x, y, _, h, _, kind, *_ in planted:
+        r = trees.reach(trees.KINDS[int(kind) % len(trees.KINDS)], h)
+        if r > 0:
+            yield shapely.Point(x, y).buffer(r, 8)
 
 
 def room(loop, solid, gates=(), most=MOST):

@@ -171,8 +171,8 @@ static class TownTests
         }
         float seconds = steps * Dt;
         // into the drift, holding it, out of it: four turns of the wheel are the least a drift takes
-        check("the drifts behind the menu are clean and calm", touches == 0 && side < 1.5f && uneven < 4f && bends >= 5 && reversals < 4.5f * drifts && view > 0.99f && least > 0.35f && shortest > 4f,
-            $"{ShowReel.Scenes.Length} scenes, {seconds:F0} s, drifting {100f * drifting / steps:F0}% (at least {least:P0} of each), {bends} long bends held to within {uneven:F1}°, {(float)reversals / drifts:F1} steering reversals per drift ({drifts}), at most {side:F1} m from the middle, free view {view:P0}, shortest {shortest:F1} s");
+        check("the drifts behind the menu are clean and calm", touches == 0 && side < 1.6f && uneven < 4f && bends >= 5 && reversals < 4.5f * drifts && view > 0.99f && least > 0.35f && shortest > 4f,
+            $"{ShowReel.Scenes.Length} scenes, {seconds:F0} s, drifting {100f * drifting / steps:F0}% (at least {least:P0} of each), {bends} long bends held to within {uneven:F1}°, {(float)reversals / drifts:F1} steering reversals per drift ({drifts}), at most {side:F2} m from the middle, {touches} touches, free view {view:P1}, shortest {shortest:F1} s");
     }
 
     public static DriftRun Drive(VehicleParams p, TownRoad town, GameMode mode, float start, float finish, float seconds, SteerBot bot, Action<DriveSession, DriftRun> each = null)

@@ -17,7 +17,7 @@ from regions import polygons
 
 FOLDER = os.path.join(WORK, "lod2")  # the .gml or .xml files
 # what a building is used for (ALKIS, the land register's numbers), by the longest matching beginning
-KINDS = {"2463": "garage", "2461": "garage", "2465": "garage", "2723": "shed", "2724": "shed", "1313": "shed", "3041": "church", "3043": "church", "3044": "church", "3046": "church",
+KINDS = {"246": "garage", "2723": "shed", "2724": "shed", "1313": "shed", "3041": "church", "3043": "church", "3044": "church", "3046": "church",
          "2000": "office", "2010": "office", "2020": "office", "2030": "office", "2050": "hall", "2054": "hall", "2055": "hall", "2100": "hall", "211": "hall", "212": "hall", "214": "hall",
          "25": "shed", "26": "hall", "272": "hall", "273": "hall", "274": "hall", "30": "office", "303": "hall", "305": "office", "307": "hall", "321": "hall", "324": "shed"}
 
@@ -43,7 +43,7 @@ def ring(polygon):
 
 def building(e):
     """One bldg:Building or bldg:BuildingPart, without the parts inside it."""
-    b = dict(use="", floors=0, height=0.0, ground=[], walls=[], roofs=[])
+    b = dict(use="", floors=0, height=0.0, ground=[], walls=[], roofs=[], open=[])  # open: closures, sides without a wall
     todo = list(e)
     while todo:
         c = todo.pop()
@@ -52,7 +52,7 @@ def building(e):
             continue  # parts come on their own; the solid only repeats the surfaces
         if t in ("GroundSurface", "WallSurface", "RoofSurface", "ClosureSurface", "OuterCeilingSurface", "OuterFloorSurface"):
             rings = [r for r in (ring(p) for p in c.iter() if tag(p) == "Polygon") if len(r) > 2]
-            b["ground" if t == "GroundSurface" else "roofs" if t == "RoofSurface" else "walls"] += rings
+            b[{"GroundSurface": "ground", "RoofSurface": "roofs", "ClosureSurface": "open"}.get(t, "walls")] += rings
         elif t == "function":
             b["use"] = (c.text or "").strip().rsplit("_", 1)[-1]
         elif t == "storeysAboveGround":
@@ -93,7 +93,7 @@ def read(wanted=lambda shape: True):
 def move(d, by):
     """The same building with by(points (n, 2)) applied to every corner."""
     turn = lambda rings: [np.c_[by(r[:, :2]), r[:, 2]] for r in rings]
-    return {**d, "ground": turn(d["ground"]), "walls": turn(d["walls"]), "roofs": turn(d["roofs"])}
+    return {**d, **{k: turn(d[k]) for k in ("ground", "walls", "roofs", "open")}}
 
 
 def kind(d, area, height):
@@ -107,13 +107,16 @@ def kind(d, area, height):
 def solids(buildings, terrain):
     """buildings: (outline, data of read() or move())."""
     out = []
-    for g, d in buildings:
+    near = shapely.STRtree([g for g, _ in buildings])
+    for i, (g, d) in enumerate(buildings):
         base = min(float(r[:, 2].min()) for r in d["ground"] or d["walls"] or d["roofs"])
         c = np.asarray(g.exterior.coords)[:-1]
         z = terrain.ground(c[:, 0], c[:, 1])
         up = float(z.min()) - base  # on the game's ground, which is smoother beside streets than the real one
         walls = []
-        for r in d["walls"]:
+        # an open side towards the air becomes a wall, or one could look into a shell; between two parts nobody sees it
+        shut = [r for r in d["open"] if not set(near.query(sg.Point(*(r[:, :2].min(0) + r[:, :2].max(0)) / 2), predicate="dwithin", distance=0.15)) - {i}]
+        for r in d["walls"] + shut:
             r = r + (0, 0, up)
             r[r[:, 2] < base + up + 0.05, 2] -= 0.7  # into the ground
             walls.append(r)
@@ -124,5 +127,5 @@ def solids(buildings, terrain):
         eaves = float(low[order][np.searchsorted(np.cumsum(areas[order]), areas.sum() / 2)])  # of the main roof, not of a porch
         ground = float(np.median(z))
         k = kind(d, g.area, eaves - ground)
-        out.append(Solid(g, walls, roofs, ground, eaves, k, 0 if k in ("hall", "church") else d["floors"], roof_colour=d.get("roof_colour")))
+        out.append(Solid(g, walls, roofs, ground, eaves, k, 0 if k in ("hall", "church") else d["floors"], roof_colour=d.get("roof_colour"), flat_colour=d.get("flat_colour")))
     return out

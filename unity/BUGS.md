@@ -160,19 +160,24 @@ Updated with every milestone. Newest first within each section.
 
 ## The town map (26 Dec 2026)
 
-- A closed lap of 6.1 km through a real town, rebuilt from open map data by `tools/build-town` (read its README for
-  what is real and what is made up). It replaced the four generated levels at the owner's request; their code is in the history up to
+- A closed lap of 6.1 km through a real town, rebuilt from open map data and official survey data by `tools/build-town` (read its
+  README for what is real and what is made up): 6,700 houses with their measured walls, heights and roofs, the colours of the roofs,
+  the ground, and 6,800 trees where they really stand. Windows, doors and the colours of the walls are made up. It replaced the four generated levels at the owner's request; their code is in the history up to
   `ff5e317`.
 - Endless: laps until a crash. Start to finish: one lap. Records start afresh; the old ones stay in the save file, unseen.
 - **Walls stop the car.** Every metre of the lap knows the distance to the first wall, hedge, post or house on both sides
   (`roomL/R`, at most 6 m). Brushing along one costs speed and the current drift; hitting one hard (`DriveSession.CrashSpeed`) is a crash: the end of an endless
   run, or back on the road on the way to the finish.
-- Stretches used twice by the lap look different each time: 22 barriers open and close behind the player's back (`TownWorld.LookFrom`).
+- Stretches used twice by the lap look different each time: 21 barriers open and close behind the player's back (`TownWorld.LookFrom`).
 - The camera swings out less where a house or tree is in the way (`CameraArm`). It never goes into a house in the tests. Barriers and
   leaves dissolve where they stand between the camera and the car.
-- The town is one file (12 MB) and one mesh per 128 m tile and layer. The tiles near the car are built first, the rest in the background over the next seconds.
+- The town is one file (15 MB) and one mesh per 128 m tile and layer. The tiles near the car are built first, the rest in the background over the next seconds.
 - `CoreTests` drives six whole laps, two of them with a driver who reacts in 0.18 s.
-- Unmeasured on a phone: frame rate, memory, and how the walls feel in the hand.
+- Trees beside the lap keep their crowns out of the camera's way (`yards.real_trees`): with the smallest change that is enough they
+  step back, are slimmer, or stand above or below the camera. Without that it was turned aside for 31 % of a wild lap, now 23 %
+  (22 % with the made-up trees before).
+- **Open:** the owner reports less than 60 FPS on an iPhone 16 Pro Max (26 Dec 2026, no number yet). Not measured: memory, and how the
+  walls feel in the hand.
 
 ## The map "Test" (26 Dec 2026)
 

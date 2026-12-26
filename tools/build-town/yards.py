@@ -12,11 +12,12 @@ import atlas
 import props
 from ground import noise
 from regions import polygons
-from trees import WIDTH, Planter
+from trees import CAMERA, WIDTH, Planter, reach
 
 PLAIN = atlas.uv("hall", 11)[:2]
 EDGE = 0.34  # hedges and fences stand this far outside of the pavement (m)
 DETAIL = 60.0  # and only this close to the loop
+BESIDE = (4.0, 3.0, 2.2, 1.6)  # room between the asphalt and a crown at the height of the camera: the first that can be had (m)
 HEDGES = [(0.30, 0.42, 0.18), (0.36, 0.47, 0.20), (0.26, 0.38, 0.19), (0.42, 0.50, 0.24), (0.33, 0.42, 0.24), (0.45, 0.27, 0.22)]
 WOOD = [(0.62, 0.48, 0.34), (0.50, 0.36, 0.24), (0.78, 0.74, 0.68), (0.40, 0.42, 0.40), (0.34, 0.24, 0.18), (0.92, 0.91, 0.88)]
 METAL = [(0.20, 0.30, 0.24), (0.24, 0.26, 0.28), (0.60, 0.62, 0.63), (0.12, 0.13, 0.14)]
@@ -191,7 +192,10 @@ class Yards:
                 plan.add(x, y, kind, h, 0.42 * WIDTH[kind] * h if clear is None else clear, apart)
 
         u = rng.uniform
-        for g, p in town["land"]:
+        real = town.get("trees")
+        if real is not None:
+            self.real_trees(plan, real, rng)
+        for g, p in town["land"] if real is None else ():
             c = p.get("class")
             if c == "tree":
                 put(g.x, g.y, rng.choice(["round", "round", "oval"]), u(9, 15), 0.8)
@@ -204,7 +208,7 @@ class Yards:
                    "orchard": (9.5, ["small"], (4.0, 6.0)), "allotments": (12.0, ["small", "small", "bush", "conifer", "blossom"], (2.4, 5.5)), "park": (19.0, ["round", "round", "oval", "conifer"], (9, 17)),
                    "village_green": (13.0, ["round", "small", "blossom"], (6, 11)), "cemetery": (12.0, ["round", "conifer", "column", "column", "oval"], (5, 13)), "playground": (12.0, ["round", "small"], (6, 11)),
                    "garden": (12.0, ["round", "small"], (6, 11)), "plant_nursery": (9.0, ["small", "bush"], (2, 4)), "school": (18.0, ["round", "oval"], (9, 14)), "kindergarten": (14.0, ["round", "small"], (6, 12))}
-        for g, p in town["land"] + town["land_use"]:
+        for g, p in town["land"] + town["land_use"] if real is None else ():
             if p.get("class") not in spacing:
                 continue
             gap, kinds, (h0, h1) = spacing[p["class"]]
@@ -224,7 +228,7 @@ class Yards:
                         k = kinds[rng.integers(len(kinds))]
                         h = u(h0, h1) * (0.35 if k == "bush" and h1 > 6 else 1)
                         put(x, y, k, h, min(3.0, 0.4 * WIDTH[k] * h), gap * far * 0.8)
-        for g, p in town["water"]:  # alders along the streams
+        for g, p in town["water"] if real is None else ():  # alders along the streams
             if g.geom_type == "LineString" and self.line.distance(g) < 500:
                 for s in np.arange(3, g.length, 7.0):
                     if rng.random() < 0.7:
@@ -241,9 +245,11 @@ class Yards:
             r = math.sqrt(s.outline.area / math.pi)
             old = self.old_town.intersects(s.outline)
             many = (13 if d < 45 else 7 if d < 120 else 3 if d < 330 else 2) * (0.6 if old else 1)
+            if real is not None:  # only what is too low for the surface model
+                many = 7 if d < 45 else 3 if d < 120 else 0
             for _ in range(int(many)):
                 a, b = u(0, 6.283), r + u(1.0, 11.0)
-                k = rng.choice(["small", "round", "conifer", "column", "blossom", "bush", "oval"], p=[0.22, 0.10, 0.07, 0.10, 0.03, 0.40, 0.08] if d < 120 else [0.34, 0.24, 0.12, 0.05, 0.04, 0.05, 0.16])
+                k = "bush" if real is not None else rng.choice(["small", "round", "conifer", "column", "blossom", "bush", "oval"], p=[0.22, 0.10, 0.07, 0.10, 0.03, 0.40, 0.08] if d < 120 else [0.34, 0.24, 0.12, 0.05, 0.04, 0.05, 0.16])
                 h = {"small": u(3.4, 6.2), "round": u(7, 12), "oval": u(8, 13), "conifer": u(5, 14), "column": u(2.4, 4.6), "blossom": u(3.5, 5.5), "bush": u(0.9, 2.1)}[k]
                 q = sg.Point(x + math.cos(a) * b, y + math.sin(a) * b)
                 if len(public.query(q, predicate="within")):
@@ -255,6 +261,48 @@ class Yards:
         trunk = [sg.Point(x, y).buffer(0.25, 2) for x, y, k, a in zip(t[:, 0], t[:, 1], t[:, 4], shapely.distance(self.line, shapely.points(t[:, :2]))) if a < 14 and k < 6]
         self.solid += trunk
         return self.trees
+
+
+    def real_trees(self, plan, real, rng):
+        """Trees where the surface model shows them. One that would stand in the widened street or on a path steps aside, and
+        one beside the road keeps its crown out of the camera's way with the smallest change that is enough: a few steps
+        back, a slimmer crown, or a height that brings the crown above the camera or below it."""
+        away = shapely.distance(self.line, shapely.points(real[:, :2]))
+        half = self.town["loop"]["half"]
+        steps = np.array([(0.0, 0.0)] + [(r, a) for r in (0.8, 1.6, 2.6, 3.8, 5.0) for a in (0, 0.6, -0.6, 1.3, -1.3, 2.2, -2.2, 3.14)])
+        low, high = CAMERA[0] - 0.1, 14.3  # crowns of such trees are below the camera, or above it
+        lost = 0
+
+        def place(x, y, k, h, out, near):
+            q = np.c_[x + np.cos(out + steps[:, 1]) * steps[:, 0], y + np.sin(out + steps[:, 1]) * steps[:, 0]]
+            clear = lambda kind, tall: min(1.5, 0.3 * WIDTH[kind] * tall)
+            if not near:
+                return any(plan.add(*q[i], k, h, clear(k, h), 1.0) for i in range(9))
+            dots = shapely.points(q)
+            free = ~shapely.dwithin(self.street, dots, 0.95)
+            edge = shapely.distance(self.line, dots) - half[shapely.line_locate_point(self.line, dots).astype(int) % len(half)]
+            kinds = [k] + (["oval"] if k in ("round", "small", "blossom") else [])
+            talls = [h, 0.8 * h] + ([low] if h < 7 else []) + ([high] if 10.5 < h < high else [])
+            ways = [(steps[i, 0] + 0.7 * (kind != k) + 5 * abs(math.log(t / h)), edge[i] - reach(kind, t), i, kind, t)
+                    for i in np.flatnonzero(free) for kind in kinds for t in talls]
+            ways.sort(key=lambda w: w[0])
+            for room in BESIDE:
+                for _, r, i, kind, t in ways:
+                    if r > room and plan.add(*q[i], kind, t, clear(kind, t), 1.0):
+                        return True
+            return False
+
+        for (x, y, h, crown, needles), d in zip(real, away):
+            r = crown / h
+            if needles:
+                k = "conifer" if r > 0.3 or h > 7 else "column"
+            elif h < 6.5:
+                k = "column" if r < 0.36 else "blossom" if rng.random() < 0.05 else "small"
+            else:
+                k = "round" if r > 0.63 else "oval"
+            q = self.line.interpolate(self.line.project(sg.Point(x, y)))
+            lost += not place(x, y, k, h, math.atan2(y - q.y, x - q.x), d < 40)
+        print(f"   {len(real) - lost} real trees planted, no room for {lost}")
 
 
 def props_tint(rng, c, spread=0.05):

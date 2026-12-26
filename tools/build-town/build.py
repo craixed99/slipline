@@ -94,7 +94,7 @@ def main():
     p = loop["p"]
     lp = dict(x=p[:, 0], y=p[:, 1], heading=loop["heading"], k=loop["k"], half=loop["half"], z=terrain.ground(p[:, 0], p[:, 1]))
     lp["roomL"], lp["roomR"] = room.room(loop, solid, street.gates)
-    tall = [s.outline for s in solids if town["line"].distance(s.outline) < 20] + list(room.crowns(yards.trees, [trees.WIDTH[k] for k in trees.KINDS] * 2))
+    tall = [s.outline for s in solids if town["line"].distance(s.outline) < 20] + list(room.crowns(yards.trees))
     lp["tallL"], lp["tallR"] = room.sight(loop, tall)
     lp["hardL"], lp["hardR"] = np.maximum(street.reach - loop["half"], 0.35)
     for name in ("roomL", "roomR", "tallL", "tallR"):

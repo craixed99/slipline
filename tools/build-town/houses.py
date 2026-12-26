@@ -40,7 +40,8 @@ class Solid:
     kind: str = ""  # house, block, garage, shed, office, shop, hall, church, or "" to be guessed
     floors: int = 0
     shops: list = field(default_factory=list)
-    roof_colour: tuple = None
+    roof_colour: tuple = None  # of what slopes
+    flat_colour: tuple = None  # of what is flat
 
 
 def pick(rng, table):
@@ -257,8 +258,9 @@ class Builder:
     # ---------------------------------------------------------------- roofs
     def roof(self, i, s, plan, area):
         rng = plan["rng"]
-        col = tint(rng, s.roof_colour or pick(rng, ROOFS), 0.08)
+        col = tint(rng, pick(rng, ROOFS), 0.08)
         grey = tint(rng, rng.choice([(0.55, 0.55, 0.54), (0.42, 0.42, 0.43), (0.62, 0.60, 0.57)]))
+        col, grey = s.roof_colour or col, s.flat_colour or grey
         trim = rng.choice([(0.92, 0.92, 0.90), (0.92, 0.92, 0.90), (0.36, 0.25, 0.18), (0.45, 0.46, 0.48)])
         edge = s.outline.exterior
         best = None

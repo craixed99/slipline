@@ -26,6 +26,25 @@ GREENS = {  # colours of the leaves (they multiply the light texture)
 BARK = {"round": (0.36, 0.31, 0.26), "oval": (0.70, 0.68, 0.64), "small": (0.38, 0.31, 0.25), "blossom": (0.34, 0.27, 0.24), "conifer": (0.36, 0.27, 0.20), "column": (0.36, 0.28, 0.20)}
 
 
+CROWN = {"round": (0.67, 0.36), "oval": (0.625, 0.405), "small": (0.68, 0.35), "blossom": (0.68, 0.35)}  # its middle and half its height
+CAMERA = (3.4, 4.4)  # how high the driving camera flies (m)
+
+
+def reach(kind, h):
+    """How far a tree reaches out at the height of the driving camera (m)."""
+    lo, hi = CAMERA
+    if h < lo:
+        return 0.0
+    wide = WIDTH[kind] / 2 * h
+    if kind in CROWN:
+        mid, half = CROWN[kind]
+        q = 1 - ((min(max(mid * h, lo), hi) / h - mid) / half) ** 2
+        return max(0.3, wide * math.sqrt(max(q, 0)))
+    if kind == "conifer":
+        return max(0.3, wide * min(1.0, 1.18 * (1 - lo / h)))
+    return wide
+
+
 def cards(bag, at, size, facing, uv, middle, rng, low=0.62):
     """Square leaf cards at the given points; facing: the direction each looks to."""
     n = len(at)
@@ -67,7 +86,7 @@ def model(kind, detail=1.0, seed=3):
     grow = detail ** -0.45
     sides = 6 if detail > 0.6 else 4
     if kind in ("round", "oval", "small", "blossom"):
-        low, wide, tall = {"round": (0.30, 0.34, 0.36), "oval": (0.26, 0.235, 0.375), "small": (0.36, 0.38, 0.32), "blossom": (0.36, 0.38, 0.32)}[kind]
+        low, wide, tall = {"round": (0.34, 0.34, 0.33), "oval": (0.26, 0.235, 0.375), "small": (0.36, 0.38, 0.32), "blossom": (0.36, 0.38, 0.32)}[kind]
         c = np.array([0.0, 0.0, 1 - tall])
         r = {"round": 0.022, "oval": 0.014, "small": 0.026, "blossom": 0.026}[kind]
         tube(b, [(0, 0, -0.03), (0, 0, 0.03), (0.006, 0.004, low), (0.0, 0.0, 0.72)], [r * 1.5, r * 1.05, r * 0.85, r * 0.3], BARK[kind], sides, cap=False)
