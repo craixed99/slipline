@@ -1,4 +1,4 @@
-"""Paints the house atlas: 12 x 12 cells of windows, doors, shops, timber frames, offices, signs.
+"""Paints the house atlas: 12 x 12 cells of windows, doors, shops, timber frames, offices, signs, the start banner.
 
 A cell shows one window bay of one floor: about 3.0 m wide and 2.85 m high. The alpha channel says what a pixel is:
   255  wall: takes the colour of the house     128  frames, doors, signs: keep their own colour     ~16  glass: reflects
@@ -11,7 +11,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from common import HERE
+from common import HERE, PLACE
 
 N, CELL, SS = 12, 170, 3  # cells per side, pixels per cell, supersampling
 SIZE = 2048
@@ -468,8 +468,31 @@ def sign(i):
     return c
 
 
-ROWS = [lambda i: modern(i, False), lambda i: modern(i, True), old, timber, attic, door, shop, office, block, hall, sign, lambda i: modern(i + 3, False)]
-ROW = {n: i for i, n in enumerate("modern ground old timber attic door shop office block hall sign extra".split())}
+def wide(i):
+    """Pictures over several cells: 0-5 the banner above the start line, 6-7 the yellow sign at the entrance to the town."""
+    title = PLACE.get("title", "")
+    c = Cell((20, 23, 31) if i < 6 else (252, 200, 32), OWN, 0, 3)
+    if i < 6:
+        x = lambda v: v - 3.0 * i  # the banner is 18 of these metres long, a cell shows three
+        for q in range(48):  # chequers at both ends
+            a, b = divmod(q, 6)
+            for left in (0.0, 15.75):
+                if a < 4 and (a + b) % 2 == 0:
+                    c.rect(x(left + 0.0 + b * 0.375 * 1.0), a * 0.7125, x(left + (b + 1) * 0.375), (a + 1) * 0.7125, (244, 244, 242))
+        for y in (0.0, 2.7):
+            c.rect(x(2.25), y, x(15.75), y + 0.15, (255, 176, 33))
+        c.text("START  ·  FINISH" if title else "START", x(9), 0.72 if title else 1.42, 0.62 if title else 1.5, (255, 176, 33) if title else (246, 246, 244))
+        c.text(title, x(9), 1.82, 1.42, (246, 246, 244))
+    elif i < 8:
+        x = lambda v: v - 3.0 * (i - 6)
+        for a, b, col in ((0.0, 0.0, (28, 28, 28)), (0.09, 0.09, (252, 200, 32))):
+            c.rect(x(a), b, x(6 - a), 2.85 - b, col)
+        c.text(title.title(), x(3), 1.45, 1.12, (22, 22, 22))
+    return c
+
+
+ROWS = [lambda i: modern(i, False), lambda i: modern(i, True), old, timber, attic, door, shop, office, block, hall, sign, wide]
+ROW = {n: i for i, n in enumerate("modern ground old timber attic door shop office block hall sign wide".split())}
 
 
 def uv(row, col):
@@ -477,6 +500,11 @@ def uv(row, col):
     r = ROW[row] if isinstance(row, str) else row
     e = 1.6 / SIZE
     return col % N * CELL / SIZE + e, 1 - (r + 1) * CELL / SIZE + e, (col % N + 1) * CELL / SIZE - e, 1 - r * CELL / SIZE - e
+
+
+def span(row, a, b):
+    """Texture rectangle over the cells a to b of a row."""
+    return (*uv(row, a)[:2], *uv(row, b)[2:])
 
 
 def paint(path):

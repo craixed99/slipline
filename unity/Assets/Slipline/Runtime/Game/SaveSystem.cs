@@ -42,7 +42,7 @@ namespace Slipline
         public long Best => entries.Count > 0 ? entries[0].score : 0;
     }
 
-    /// <summary>Records of one level other than the countryside (which keeps the original fields).</summary>
+    /// <summary>Records of one map.</summary>
     [Serializable]
     public class LevelRecords
     {
@@ -57,12 +57,12 @@ namespace Slipline
         public const int CurrentVersion = 3;
         public int version = CurrentVersion;
         public GameSettings settings = new GameSettings();
+        // records of the very first road: no longer shown, like those of the other earlier maps in the list below
         public ModeRecords endless = new ModeRecords();
         public ModeRecords sprint = new ModeRecords();
         public string car = CarCatalog.All[0].id;
         public List<string> paints = new List<string>(); // "carId=index"
         public int mode;
-        public int level;
         public List<LevelRecords> levels = new List<LevelRecords>();
     }
 
@@ -115,29 +115,20 @@ namespace Slipline
             PlayerPrefs.Save();
         }
 
-        /// <summary>Records of a mode on a level (the countryside's are the original endless/sprint fields).</summary>
-        public static ModeRecords Records(GameMode m, LevelId level)
+        /// <summary>Records of a mode on the map.</summary>
+        public static ModeRecords Records(GameMode m)
         {
-            if (level == LevelId.Countryside) return m == GameMode.Sprint ? Data.sprint : Data.endless;
-            var lr = Data.levels.Find(l => l.level == (int)level);
-            if (lr == null) { lr = new LevelRecords { level = (int)level }; Data.levels.Add(lr); }
+            var lr = Data.levels.Find(l => l.level == Map.Id);
+            if (lr == null) { lr = new LevelRecords { level = Map.Id }; Data.levels.Add(lr); }
             if (lr.endless == null) lr.endless = new ModeRecords();
             if (lr.sprint == null) lr.sprint = new ModeRecords();
             return m == GameMode.Sprint ? lr.sprint : lr.endless;
         }
 
-        /// <summary>Best score of a mode over all levels.</summary>
-        public static long BestOf(GameMode m)
-        {
-            long b = 0;
-            foreach (var l in Levels.All) b = Math.Max(b, Records(m, l.id).Best);
-            return b;
-        }
-
         /// <summary>Adds a run; returns its rank (1 = new best) or 0 if it is outside the top 10.</summary>
-        public static int AddRun(GameMode m, LevelId level, ScoreEntry e, bool finished)
+        public static int AddRun(GameMode m, ScoreEntry e, bool finished)
         {
-            var r = Records(m, level);
+            var r = Records(m);
             r.runs++;
             if (m == GameMode.Sprint && finished && (r.bestTime <= 0f || e.time < r.bestTime)) r.bestTime = e.time;
             int rank = 0;
@@ -156,7 +147,7 @@ namespace Slipline
             return rank;
         }
 
-        public static long BestAnyMode => Math.Max(BestOf(GameMode.Endless), BestOf(GameMode.Sprint));
+        public static long BestAnyMode => Math.Max(Records(GameMode.Endless).Best, Records(GameMode.Sprint).Best);
 
         public static bool IsUnlocked(CarEntry car) => car.unlockScore <= 0 || BestAnyMode >= car.unlockScore;
 

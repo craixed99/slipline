@@ -77,5 +77,6 @@ namespace Slipline
         public void ResetCountdown() => lastCount = -1;
         public void Crash() => Play(crash, 1f);
         public void Finish() => Play(fanfare, 0.75f);
+        public void Lap() => Play(bankBig, 0.75f, 1.12f);
     }
 }

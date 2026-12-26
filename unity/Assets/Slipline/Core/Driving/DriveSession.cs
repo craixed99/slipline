@@ -24,6 +24,8 @@ namespace Slipline.Core
         public float offRoadLimit = 4.2f;
         /// <summary>Multiplies all grip. Hook for a difficulty grip drop-off (1 = none).</summary>
         public float gripScale = 1f;
+        /// <summary>Size of the car body (m): walls beside the road stop it, not the middle of the car.</summary>
+        public float bodyLength = 4.6f, bodyWidth = 1.8f;
         /// <summary>How much of gravity along a sloping road acts on the car (downhill level).</summary>
         public float slopeGravity = 0.85f;
 
@@ -32,6 +34,13 @@ namespace Slipline.Core
         public TrackQuery q;
         public float time;
         public bool onGrass, offRoad;
+        /// <summary>Whether the car crashed into something beside the road (until it is clear of it again).</summary>
+        public bool hitWall;
+        /// <summary>Scraping along a wall right now, for how long (s, falls again afterwards), and how hard it began (m/s).</summary>
+        public bool touching;
+        public float scrapeTime, impact;
+        /// <summary>Metres between the car body and the nearest wall beside the road.</summary>
+        public float wallDistance = 99f;
         /// <summary>Called after every physics step taken by <see cref="Advance"/> (game rules hook in here).</summary>
         public Action AfterStep;
 
@@ -56,8 +65,85 @@ namespace Slipline.Core
             car.Reset(p.x, p.y, p.heading, speed);
             q = track.Query(car.x, car.y, (int)s);
             hint = q.index;
-            offRoad = false; onGrass = false;
+            offRoad = onGrass = hitWall = touching = false; scrapeTime = 0f; wallDistance = 99f;
             SavePrev();
+        }
+
+        // places round the car body, as shares of its half length and half width
+        static readonly float[] Outline = { 1f, 0f, 1f, 0.8f, 1f, -0.8f, 0.55f, 1f, 0.55f, -1f, 0f, 1f, 0f, -1f, -0.55f, 1f, -0.55f, -1f, -1f, 0.8f, -1f, -0.8f, -1f, 0f };
+
+        /// <summary>
+        /// Metres between the car body and the nearest wall, hedge or post beside the road (negative = into it), and the
+        /// direction away from it. Every place round the body is compared with the room at its own metre of the road.
+        /// </summary>
+        /// <param name="lever">How much a push there turns the car (m, + = to the left).</param>
+        /// <param name="open">Nothing stands there: the road just ends.</param>
+        public float WallDistance(out float nx, out float ny, out float lever, out bool open)
+        {
+            float c = MathF.Cos(car.theta), sn = MathF.Sin(car.theta), best = float.MaxValue;
+            nx = ny = lever = 0f; open = false;
+            for (int k = 0; k < Outline.Length; k += 2)
+            {
+                float a = Outline[k] * bodyLength * 0.5f, b = Outline[k + 1] * bodyWidth * 0.5f;
+                float px = car.x + c * a - sn * b, py = car.y + sn * a + c * b;
+                int i = q.index;
+                TrackSample r = default; float hc = 1f, hs = 0f;
+                for (int step = 0; step < 3; step++)
+                {
+                    r = track.Get(i); hc = MathF.Cos(r.heading); hs = MathF.Sin(r.heading);
+                    int d = (int)MathF.Round((px - r.x) * hc + (py - r.y) * hs);
+                    if (d == 0) break;
+                    i = Math.Max(track.BaseIndex, Math.Min(track.EndIndex - 1, i + d));
+                }
+                float lat = (py - r.y) * hc - (px - r.x) * hs, room = lat > 0f ? r.roomLeft : r.roomRight;
+                float gap = r.half + room - MathF.Abs(lat);
+                if (gap >= best) continue;
+                best = gap; open = room >= OpenRoom;
+                nx = lat > 0f ? hs : -hs; ny = lat > 0f ? -hc : hc;
+                lever = (px - car.x) * ny - (py - car.y) * nx;
+            }
+            return best;
+        }
+
+        /// <summary>As much room as this means that nothing stands there: the road just ends (m).</summary>
+        const float OpenRoom = 5.95f;
+        /// <summary>A hit crashes the car when it goes into the wall faster than this (m/s) ...</summary>
+        public const float CrashSpeed = 8f;
+        /// <summary>... or when the wall is suddenly this deep in the car: it drove against the end of one (m).</summary>
+        const float WallEnd = 0.45f;
+        const float Bounce = 0.15f, WallFriction = 0.35f;
+        /// <summary>How fast a hit turns the car (rad/s per m/s and metre of lever), and the most it does.</summary>
+        const float Knock = 0.2f, MostKnock = 2.2f;
+
+        /// <summary>
+        /// Light touches scrape along the wall and cost speed; hard ones are a crash. Either way the car bounces off,
+        /// loses speed to the friction, and is turned round the place where it was hit.
+        /// </summary>
+        void TouchWalls()
+        {
+            float gap = WallDistance(out float nx, out float ny, out float lever, out bool open);
+            wallDistance = gap;
+            if (gap >= 0f) { offRoad = hitWall = false; scrapeTime = MathF.Max(0f, scrapeTime - 4f * Dt); touching = false; return; }
+            float into = -(car.vx * nx + car.vy * ny);
+            bool againstEnd = !open && !touching && gap < -WallEnd;
+            hitWall |= !open && (into > CrashSpeed || againstEnd);
+            offRoad = open || hitWall;
+            if (!touching) impact = againstEnd ? car.speed : into;
+            touching = true;
+            if (open) return;
+            scrapeTime += Dt;
+            if (againstEnd) { car.vx *= 0.2f; car.vy *= 0.2f; } // it stands in the way: that stops the car
+            else if (into > 0f)
+            {
+                float push = into * (1f + Bounce);
+                car.vx += nx * push; car.vy += ny * push;
+                float v = MathF.Sqrt(car.vx * car.vx + car.vy * car.vy);
+                float keep = MathF.Max(0f, 1f - WallFriction * push / MathF.Max(v, 0.1f));
+                car.vx *= keep; car.vy *= keep;
+                car.knock = MathF.Max(-MostKnock, MathF.Min(MostKnock, car.knock + Knock * push * lever));
+            }
+            float back = -gap * MathF.Min(1f, 20f * Dt);
+            car.x += nx * back; car.y += ny * back;
         }
 
         void SavePrev() { prevX = car.x; prevY = car.y; prevTheta = car.theta; }
@@ -88,8 +174,9 @@ namespace Slipline.Core
             track.Ensure(q.s + 500f);
             track.Trim(q.s);
 
-            float absLat = MathF.Abs(q.lateral);
-            onGrass = absLat > q.half + grassMargin;
+            float absLat = MathF.Abs(q.lateral), firm = grassMargin;
+            if (track.HasWalls) { var road = track.Get(q.index); firm = q.lateral > 0f ? road.hardLeft : road.hardRight; }
+            onGrass = absLat > q.half + firm;
             car.surfaceGrip = (onGrass ? grassGrip : 1f) * gripScale;
             car.surfaceDrag = onGrass ? grassDrag : 0f;
             car.Step(inp, Dt);
@@ -101,7 +188,8 @@ namespace Slipline.Core
                 car.vy += MathF.Sin(q.heading) * a * Dt;
             }
             time += Dt;
-            offRoad = absLat > q.half + offRoadLimit;
+            if (track.HasWalls) TouchWalls();
+            else offRoad = absLat > q.half + offRoadLimit;
         }
     }
 }

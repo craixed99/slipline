@@ -5,7 +5,7 @@ namespace Slipline
     /// <summary>
     /// Tyre smoke and skid marks from the rear wheels, driven by how hard the rear tyres slide.
     ///  - Smoke: one world-space particle system, emitted per wheel (billowing, rising, fading puffs).
-    ///    Brown dust instead when the car is on the grass.
+    ///    Brown dust instead when the car is on the grass, and grey dust while it scrapes along a wall.
     ///  - Skid marks: one ring-buffer mesh of quads laid along each rear wheel's path; the oldest
     ///    marks are overwritten, so the cost is fixed (one draw call, fixed vertex count).
     /// Materials come from Resources (Smoke, Skid), made by Slipline → Set Up Project.
@@ -20,6 +20,7 @@ namespace Slipline
         public float smokeRate = 38f;
         public Color smokeColor = new Color(0.9f, 0.9f, 0.92f, 0.6f);
         public Color dustColor = new Color(0.55f, 0.47f, 0.34f, 0.55f);
+        public Color plasterColor = new Color(0.74f, 0.72f, 0.68f, 0.6f);
 
         [Header("Skid marks")]
         public int maxSegments = 1600;
@@ -138,7 +139,7 @@ namespace Slipline
             if (car == null || car.Sim == null) return;
             var sim = car.Sim;
             float dt = Time.deltaTime;
-            bool grass = car.Session.onGrass;
+            bool grass = car.Session.onGrass, scraping = car.Session.touching;
             // slide intensity from the drift angle (Drifto's smoke starts at 5–6°) and the speed
             float slide = Mathf.Clamp01((sim.DriftDeg - 5f) / 25f);
             float speedK = Mathf.Clamp01((sim.speed - 4f) / 10f);
@@ -148,7 +149,7 @@ namespace Slipline
             for (int w = 0; w < 2; w++)
             {
                 var p = RearWheel(w);
-                float rate = grass ? speedK * 22f : intensity * smokeRate;
+                float rate = scraping ? 30f * Mathf.Clamp01(sim.speed / 8f) : grass ? speedK * 22f : intensity * smokeRate;
                 emitAcc[w] += rate * dt;
                 while (emitAcc[w] >= 1f)
                 {
@@ -157,7 +158,7 @@ namespace Slipline
                     {
                         position = p + new Vector3(Random.Range(-0.2f, 0.2f), 0.35f, Random.Range(-0.2f, 0.2f)),
                         velocity = vel * 0.18f + new Vector3(Random.Range(-0.8f, 0.8f), Random.Range(0.3f, 0.9f), Random.Range(-0.8f, 0.8f)),
-                        startColor = grass ? dustColor : smokeColor,
+                        startColor = scraping ? plasterColor : grass ? dustColor : smokeColor,
                         applyShapeToPosition = false,
                     };
                     smoke.Emit(ep, 1);
@@ -202,6 +203,7 @@ namespace Slipline
             }
             var d = p - lastPos[w];
             if (d.sqrMagnitude < segmentLength * segmentLength) return;
+            if (d.sqrMagnitude > 16f) { marking[w] = false; return; } // put back on the road after a crash
             Edges(p, d.normalized, out var l, out var r);
             int v = nextSeg * 4;
             sv[v] = lastL[w]; sv[v + 1] = lastR[w]; sv[v + 2] = l; sv[v + 3] = r;

@@ -233,6 +233,28 @@ namespace Slipline.Core
             return buf;
         }
 
+        /// <summary>A wheel over a kerb, or the car nudging a wall: a short thump with a rattle.</summary>
+        public static float[] Thud(int seed = 27)
+        {
+            int n = (int)(Rate * 0.26f);
+            var rng = new Rng(seed);
+            var buf = new float[n];
+            var rattle = Biquad.BandPass(780f, 1.5f);
+            float ph = 0f, lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate, w = rng.Next() * 2f - 1f;
+                ph += (62f + 70f * MathF.Exp(-t / 0.018f)) / Rate;
+                lp += (w - lp) * 0.12f;
+                buf[i] = MathF.Sin(2f * MathF.PI * ph) * MathF.Exp(-t / 0.05f)
+                       + lp * MathF.Exp(-t / 0.02f) * 1.6f
+                       + rattle.Process(w) * MathF.Exp(-t / 0.045f) * 0.35f;
+            }
+            FadeTail(buf);
+            Normalize(buf, 0.8f);
+            return buf;
+        }
+
         /// <summary>Crash: a deep body thump, a crunch of noise, metal ringing, and debris settling.</summary>
         public static float[] Crash(int seed = 24)
         {

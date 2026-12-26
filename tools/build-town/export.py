@@ -5,6 +5,7 @@ models (trees near and far, barriers), the list of barriers; then all tiles and 
 deflate) so the game can unpack them one by one. Inside, numbers are stored as differences to their predecessor, low bytes
 first and then high bytes, which roughly halves the file.
 """
+import multiprocessing
 import struct
 import zlib
 
@@ -16,7 +17,7 @@ TILE = 128.0
 STEP = 1 / 200  # positions (m)
 UV = {"atlas": 65535.0, "leaf": 16384.0}  # steps per texture
 UV_WRAP = 640.0
-VERSION = 2
+VERSION = 3
 
 
 def _delta(v):
@@ -55,9 +56,10 @@ def _part(tri, mat, origin, step=STEP):
     return key[first[order]], rank[inv.ravel()]
 
 
-def _pack(parts, origin, step, stats, trees=()):
-    """The parts of a tile or model as (compressed, raw size)."""
-    out, n = [b""], 0
+def _pack(job):
+    """The parts of a tile or model as (compressed, raw size, vertices and triangles per material)."""
+    parts, origin, step, trees = job
+    out, n, stats = [b""], 0, {m: [0, 0] for m in MATERIALS}
     for m, tri in parts.items():
         for a in range(0, len(tri), 20000):  # at most 60000 vertices each
             v, idx = _part(tri[a : a + 20000], MATERIALS[m], origin, step)
@@ -72,11 +74,11 @@ def _pack(parts, origin, step, stats, trees=()):
         out.append(struct.pack("<fffffB3B", *r[:5], int(r[5]), *(int(np.clip(c, 0, 1) * 255) for c in r[6:9])))
     raw = b"".join(out)
     z = zlib.compressobj(9, zlib.DEFLATED, -15)
-    return z.compress(raw) + z.flush(), len(raw)
+    return z.compress(raw) + z.flush(), len(raw), stats
 
 
 def write(path, bag, loop, trees=(), models=(), gates=(), profile=None, notes=None):
-    """loop: dict of arrays of equal length; trees: (x, y, z, height, turn, kind, r, g, b); models: list of Bags;
+    """loop: dict of arrays of equal length; trees: (x, y, z, height, turn, model, r, g, b); models: list of Bags;
     gates: (model, x, y, z, yaw, from, to) shown while the car is between two places of the loop;
     profile: heights across the road (rows of small whole numbers)."""
     tiles = {}
@@ -92,7 +94,7 @@ def write(path, bag, loop, trees=(), models=(), gates=(), profile=None, notes=No
     tk = np.floor(trees[:, :2] / TILE).astype(int)
     for key in np.unique(tk, axis=0) if len(trees) else []:
         tiles.setdefault(tuple(key), {})
-    blobs, table, stats = [], [], {m: [0, 0] for m in MATERIALS}
+    table, jobs = [], []  # table: what is known about each block; jobs: what goes into it
     for key in sorted(tiles):
         parts = tiles[key]
         own = trees[(tk == key).all(1)] if len(trees) else trees
@@ -101,18 +103,20 @@ def write(path, bag, loop, trees=(), models=(), gates=(), profile=None, notes=No
         if len(own):
             hi = max(hi, (own[:, 2] + own[:, 3]).max())
         origin = np.array([key[0] * TILE - 64, key[1] * TILE - 64, np.floor(lo) - 1])
-        blob, raw = _pack(parts, origin, STEP, stats, own)
-        table.append(struct.pack("<fffffii", *origin, lo, hi, len(blob), raw))
-        blobs.append(blob)
-    ground = {k: list(v) for k, v in stats.items()}
+        table.append((*origin, lo, hi))
+        jobs.append((parts, origin, STEP, own))
     for b in models:
         parts = {m: b.triangles(mat) for m, mat in enumerate(MATERIALS) if b.parts[mat]}
         P = np.concatenate([t.reshape(-1, 12)[:, :3] for t in parts.values()])
         lo, size = P.min(0), np.ptp(P, 0).max()
         step = max(size, 1e-3) / 65000
-        blob, raw = _pack(parts, lo, step, stats)
-        table.append(struct.pack("<fffffii", *lo, step, np.linalg.norm(P, axis=1).max(), len(blob), raw))
-        blobs.append(blob)
+        table.append((*lo, step, np.linalg.norm(P, axis=1).max()))
+        jobs.append((parts, lo, step, ()))
+    with multiprocessing.get_context("fork").Pool() as pool:
+        packed = pool.map(_pack, jobs, chunksize=4)
+    blobs = [p[0] for p in packed]
+    table = [struct.pack("<fffffii", *t, len(p[0]), p[1]) for t, p in zip(table, packed)]
+    ground = {m: np.sum([p[2][m] for p in packed[: len(tiles)]], 0) for m in MATERIALS}
     if profile is not None:  # heights across the road: a last entry in the table
         raw = b"".join(_delta8(profile[:, j]) for j in range(profile.shape[1]))
         z = zlib.compressobj(9, zlib.DEFLATED, -15)

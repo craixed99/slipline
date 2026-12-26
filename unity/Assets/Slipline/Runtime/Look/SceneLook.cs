@@ -7,10 +7,10 @@ using UnityEngine.Rendering.Universal;
 namespace Slipline
 {
     /// <summary>
-    /// Lighting and atmosphere for the driving scenes, set up from code so every scene looks the same:
-    /// a late-afternoon sun with soft shadows, a procedural sky (Resources/Slipline/Sky material),
-    /// matching fog and ambient light, a reflection probe so paint and glass reflect the sky, and a
-    /// post-processing stack (ACES tonemapping, bloom on the lights, colour grading, light vignette).
+    /// Light and air over the town, set up from code: a clear morning with the sun in the south-east, soft
+    /// shadows, a procedural sky (Resources/Slipline/Sky material), matching haze and light from the sky, a
+    /// reflection probe so paint and glass reflect the street, and a post-processing stack (ACES tonemapping,
+    /// bloom on the lights, colour grading, light vignette).
     ///
     /// Mobile budget: one directional light, one shadow cascade pair, the probe renders once at start,
     /// and the post effects are the cheap URP mobile set.
@@ -20,16 +20,20 @@ namespace Slipline
         public const string SkyMaterialPath = "Slipline/Sky";
 
         [Header("Sun")]
-        public Vector3 sunEuler = new Vector3(36f, -42f, 0f);
-        public Color sunColor = new Color(1f, 0.93f, 0.82f);
-        public float sunIntensity = 2.1f;
+        [Tooltip("38° high, in the direction 128° (from north, clockwise). North is +z.")]
+        public Vector3 sunEuler = new Vector3(38f, 128f - 180f, 0f);
+        public Color sunColor = new Color(1f, 0.95f, 0.86f);
+        public float sunIntensity = 2.2f;
 
         [Header("Sky and fog")]
         public Color horizon = new Color(0.78f, 0.84f, 0.9f);
-        public Color skyAmbient = new Color(0.55f, 0.66f, 0.82f);
-        public Color equatorAmbient = new Color(0.52f, 0.54f, 0.5f);
-        public Color groundAmbient = new Color(0.24f, 0.25f, 0.18f);
-        public float fogStart = 140f, fogEnd = 460f;
+        [Tooltip("The sky straight above, as windows reflect it.")]
+        public Color zenith = new Color(0.44f, 0.61f, 0.83f);
+        [Tooltip("Light from above, from the sides and from below.")]
+        public Color skyAmbient = new Color(0.72f, 0.80f, 0.92f);
+        public Color equatorAmbient = new Color(0.66f, 0.69f, 0.72f);
+        public Color groundAmbient = new Color(0.46f, 0.44f, 0.40f);
+        public float fogStart = 150f, fogEnd = 620f;
 
         public Light Sun { get; private set; }
         ReflectionProbe probe;
@@ -70,6 +74,11 @@ namespace Slipline
             RenderSettings.ambientEquatorColor = equatorAmbient;
             RenderSettings.ambientGroundColor = groundAmbient;
             RenderSettings.ambientIntensity = 1f;
+            // the town's own shader (Shaders/Town.hlsl) takes the same colours directly
+            Shader.SetGlobalVector("_TownSky", skyAmbient.linear);
+            Shader.SetGlobalVector("_TownSide", equatorAmbient.linear);
+            Shader.SetGlobalVector("_TownGround", groundAmbient.linear);
+            Shader.SetGlobalVector("_TownZenith", zenith.linear);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
@@ -77,7 +86,7 @@ namespace Slipline
             RenderSettings.fogStartDistance = fogStart;
             RenderSettings.fogEndDistance = fogEnd;
 
-            // reflections: one realtime probe covering the whole world, rendered once the road exists
+            // reflections: one realtime probe covering the whole world, rendered once by Reflect()
             probe = new GameObject("SkyReflections").AddComponent<ReflectionProbe>();
             probe.transform.SetParent(transform, false);
             probe.mode = ReflectionProbeMode.Realtime;
@@ -91,78 +100,17 @@ namespace Slipline
             probe.nearClipPlane = 1f;
             probe.farClipPlane = 800f;
             probe.clearFlags = ReflectionProbeClearFlags.Skybox;
-            probe.transform.position = new Vector3(0f, 1.5f, 0f);
-            probeFrames = 3; // render after the road and scenery have been built
 
             this.cam = cam;
             if (cam != null) SetUpPostProcessing(cam);
         }
 
-        struct Mood
+        /// <summary>Takes the picture that paint, glass and chrome reflect: from here, in a few frames.</summary>
+        public void Reflect(Vector3 at)
         {
-            public Vector3 sun; public Color sunColor; public float intensity;
-            public Color horizon, sky, equator, groundAmb; public float fogStart, fogEnd;
-        }
-
-        Mood? countryside;
-
-        /// <summary>
-        /// Light for a level: countryside keeps the late-afternoon look; the city gets a low golden-hour sun
-        /// and warm haze between the buildings; the downhill pass gets a higher, crisp alpine sun and long
-        /// blue-grey distance haze over the valley.
-        /// </summary>
-        public void SetLevel(LevelId level)
-        {
-            if (countryside == null)
-                countryside = new Mood { sun = sunEuler, sunColor = sunColor, intensity = sunIntensity, horizon = horizon, sky = skyAmbient, equator = equatorAmbient, groundAmb = groundAmbient, fogStart = fogStart, fogEnd = fogEnd };
-            var m = countryside.Value;
-            if (level == LevelId.City)
-                m = new Mood
-                {
-                    sun = new Vector3(22f, -64f, 0f), sunColor = new Color(1f, 0.8f, 0.6f), intensity = 2f,
-                    horizon = new Color(0.9f, 0.78f, 0.66f), sky = new Color(0.62f, 0.64f, 0.78f), equator = new Color(0.6f, 0.52f, 0.46f), groundAmb = new Color(0.26f, 0.24f, 0.22f),
-                    fogStart = 120f, fogEnd = 430f,
-                };
-            else if (level == LevelId.Downhill)
-                m = new Mood
-                {
-                    sun = new Vector3(50f, 28f, 0f), sunColor = new Color(1f, 0.97f, 0.92f), intensity = 2.25f,
-                    horizon = new Color(0.74f, 0.82f, 0.92f), sky = new Color(0.5f, 0.64f, 0.86f), equator = new Color(0.5f, 0.56f, 0.56f), groundAmb = new Color(0.2f, 0.24f, 0.18f),
-                    fogStart = 170f, fogEnd = 640f,
-                };
-            else if (level == LevelId.CarPark)
-                m = new Mood
-                {
-                    // indoors: soft light from above (the ceiling lights), dark haze down the aisles
-                    sun = new Vector3(78f, 25f, 0f), sunColor = new Color(0.88f, 0.92f, 1f), intensity = 1f,
-                    horizon = new Color(0.09f, 0.095f, 0.11f), sky = new Color(0.5f, 0.52f, 0.56f), equator = new Color(0.36f, 0.37f, 0.4f), groundAmb = new Color(0.2f, 0.2f, 0.22f),
-                    fogStart = 25f, fogEnd = 150f,
-                };
-            bool indoor = level == LevelId.CarPark;
-            if (cam != null)
-            {
-                bool hasSky = RenderSettings.skybox != null;
-                cam.clearFlags = indoor || !hasSky ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
-            }
-            if (probe != null)
-            {
-                probe.clearFlags = indoor ? ReflectionProbeClearFlags.SolidColor : ReflectionProbeClearFlags.Skybox;
-                probe.backgroundColor = m.horizon;
-            }
-            if (Sun != null)
-            {
-                Sun.transform.rotation = Quaternion.Euler(m.sun);
-                Sun.color = m.sunColor;
-                Sun.intensity = m.intensity;
-            }
-            RenderSettings.ambientSkyColor = m.sky;
-            RenderSettings.ambientEquatorColor = m.equator;
-            RenderSettings.ambientGroundColor = m.groundAmb;
-            RenderSettings.fogColor = m.horizon;
-            RenderSettings.fogStartDistance = m.fogStart;
-            RenderSettings.fogEndDistance = m.fogEnd;
-            if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = m.horizon;
-            probeFrames = 3; // re-render the reflections with the new light
+            if (probe == null) return;
+            probe.transform.position = at;
+            probeFrames = 3;
         }
 
         void LateUpdate()
@@ -189,7 +137,7 @@ namespace Slipline
                 cap = Mathf.Clamp(1700f / Mathf.Max(1, Screen.height), 0.5f, 1f);
 #endif
                 urp.renderScale = cap * (Quality == 2 ? 1f : Quality == 1 ? 0.8f : 0.65f);
-                urp.shadowDistance = Quality == 2 ? 70f : 45f;
+                urp.shadowDistance = Quality == 2 ? 100f : 60f; // far enough for the houses down the street
             }
             if (cam != null)
             {

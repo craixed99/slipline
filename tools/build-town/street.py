@@ -21,6 +21,7 @@ PLAIN = atlas.uv("hall", 11)[:2]
 WHITE = (0.90, 0.90, 0.88)
 CLOSE = WALK + 0.36  # side streets are closed this far from the asphalt of the loop (m)
 ZEBRA = ("zebra", "yes", "marked")
+LINE = 7.5  # metre of the lap where it starts and ends; TownRoad.Line in the game
 
 
 def tags(p):
@@ -199,8 +200,8 @@ class Street:
         for _ in range(210):  # mended places
             s = rng.randrange(self.n)
             if first(s) and not busy[s]:
-                a, w, o = rng.uniform(2, 14), rng.choice((0.7, 1.0, 1.6, 2.2)), rng.uniform(-2.4, 2.4)
-                self.stripe(s, s + int(a) + 2, o, w, tuple(v * rng.uniform(0.80, 0.90) for v in (0.475, 0.478, 0.485)) if rng.random() < 0.6 else (0.53, 0.53, 0.52))
+                a, w, o, dark = rng.uniform(2, 14), rng.choice((0.7, 1.0, 1.6, 2.2)), rng.uniform(-2.4, 2.4), rng.uniform(0.80, 0.90)
+                self.stripe(s, s + int(a) + 2, o, w, tuple(v * dark for v in (0.475, 0.478, 0.485)) if rng.random() < 0.6 else (0.53, 0.53, 0.525))
 
     def passes(self, g, within):
         """Places along the lap that pass the geometry closer than within, one per pass."""
@@ -262,8 +263,30 @@ class Street:
                 return q
         return None
 
+    def start(self):
+        """The line where the lap starts and ends, and the gantry above it."""
+        i = int(LINE)
+        t = LINE - i
+        at = self.p[i] * (1 - t) + self.p[i + 1] * t
+        d = np.array([math.cos(self.h[i]), math.sin(self.h[i])])
+        half, a = self.half[i] - 0.1, self.left[i]
+        k = round(half * 2 / 0.5)
+        w = half * 2 / k
+        for r in range(2):
+            for q in range(k):
+                c = at + d * (r - 1) * 0.5 + a * (half - (q + 1) * w)
+                self.paint(sg.Polygon([c, c + d * 0.5, c + d * 0.5 + a * w, c + a * w]), WHITE if (r + q) % 2 else (0.07, 0.07, 0.075), 0.018)
+        z = self.z(*at)
+        side = [min(self.reach[j][i] - 0.35, self.half[i] + 3.2) for j in (0, 1)]
+        foot = [at + a * side[0], at - a * side[1]]
+        props.stamp(self.bag, props.gantry(*side, *(self.z(*f) + 0.1 - z for f in foot)), (*at, z), self.h[i])
+        for f in foot:
+            self.solid.append(sg.Point(f).buffer(0.36, 3))
+            self.taken.append((*f, 4.0))
+
     def furniture(self):
         L, rng = self.loop, self.rng
+        self.start()
         # the level crossings
         for s, g in self.rails:
             i = s % self.n

@@ -120,6 +120,31 @@ namespace Slipline.Core
             return buf;
         }
 
+        /// <summary>Bodywork along a wall: rough noise that makes the panels ring, in uneven gusts.</summary>
+        public static float[] Scrape(int seed = 6)
+        {
+            int n = Rate * 2, fade = Rate / 4;
+            var raw = new float[n + fade];
+            var rng = new Rng(seed);
+            float[] hz = { 340f, 610f, 1130f, 1870f, 2950f }, gain = { 1.2f, 1f, 0.9f, 0.6f, 0.35f };
+            var ring = new Biquad[hz.Length];
+            for (int k = 0; k < hz.Length; k++) ring[k] = Biquad.BandPass(hz[k], 5f + k);
+            float gust = 0.6f, aim = 0.6f, lp = 0f;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (i % (Rate / 45) == 0) aim = 0.25f + 0.75f * rng.Next();
+                gust += (aim - gust) * 0.004f;
+                float w = rng.Next() * 2f - 1f;
+                lp += (w - lp) * 0.35f;
+                float rough = lp * gust, sum = rough * 0.5f;
+                for (int k = 0; k < ring.Length; k++) sum += ring[k].Process(rough) * gain[k];
+                raw[i] = sum;
+            }
+            var buf = Loop(raw, n, fade);
+            Normalize(buf, 0.8f);
+            return buf;
+        }
+
         /// <summary>Tyre roar and wind: low-passed noise with a slow swell.</summary>
         public static float[] Road(int seed = 5)
         {

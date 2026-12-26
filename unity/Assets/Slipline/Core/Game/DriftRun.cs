@@ -8,15 +8,17 @@ namespace Slipline.Core
 
     /// <summary>
     /// The rules of one run, engine-free so the tests can play whole runs with a bot:
-    ///  - Endless: drive as far and score as much as you can. Leaving the road or stalling ends the run.
-    ///  - Sprint (start to finish): a fixed course with a finish line. Leaving the road resets you on
-    ///    it (the drift in progress is lost and the clock keeps running); the run ends at the line.
-    /// In both, running on the grass for a moment or spinning out loses the drift in progress.
+    ///  - Endless: drive as far and score as much as you can, lap after lap. A crash or stalling ends the run.
+    ///  - Sprint (start to finish): one lap, against the clock. A crash puts you back on the road
+    ///    (the drift in progress is lost and the clock keeps running); the run ends at the line.
+    /// In both, scraping along a wall, running on the grass for a moment or spinning out loses the drift in progress.
     /// </summary>
     public sealed class DriftRun
     {
         public const float CountdownTime = 3f;
         public const float GrassFailTime = 0.35f;
+        /// <summary>Scraping along a wall for this long (s) loses the drift; a short touch does not.</summary>
+        public const float ScrapeFailTime = 0.3f;
         public const float SpinDeg = 100f;
         public const float StallSpeed = 2.5f, StallTime = 1.2f;
 
@@ -26,6 +28,12 @@ namespace Slipline.Core
         /// <summary>Distance of the finish line along the road (Sprint), 0 for Endless.</summary>
         public readonly float finishS;
         public readonly float startS;
+        /// <summary>On a closed road: its length (0 = it never comes round again), and where the line across it is.</summary>
+        public float lapLength, lineS;
+        /// <summary>Laps completed, and the time of the last one (s).</summary>
+        public int laps;
+        public float lapTime;
+        float lapStart;
 
         public RunPhase phase = RunPhase.Countdown;
         public float countdown = CountdownTime;
@@ -38,15 +46,17 @@ namespace Slipline.Core
         float grassTime, stallTime;
         bool spinFlag;
         float halfLength = 2.3f, halfWidth = 0.95f;
-        /// <summary>Car park: pillars that end the run (or reset the car in start-to-finish) when hit.</summary>
-        public PillarField pillars;
 
         public DriftRun(GameMode mode, DriveSession session, float startS, float finishS)
         {
             this.mode = mode; this.session = session; this.startS = startS; this.finishS = finishS;
         }
 
-        public void SetBody(float length, float width) { halfLength = length * 0.5f; halfWidth = width * 0.5f; }
+        public void SetBody(float length, float width)
+        {
+            halfLength = length * 0.5f; halfWidth = width * 0.5f;
+            session.bodyLength = length; session.bodyWidth = width;
+        }
 
         public float Distance => MathF.Max(0f, session.q.s - startS);
         /// <summary>0..1 along the course (Sprint).</summary>
@@ -77,10 +87,12 @@ namespace Slipline.Core
 
             time += dt;
             topSpeed = MathF.Max(topSpeed, car.speed);
-            scorer.Update(dt, car.DriftDeg, car.speed, EdgeDistance(), !session.onGrass);
+            if (lapLength > 0f && session.q.s >= lineS + (laps + 1) * lapLength) { laps++; lapTime = time - lapStart; lapStart = time; }
+            scorer.Update(dt, car.DriftDeg, car.speed, EdgeDistance(), !session.onGrass && !session.touching);
 
             if (session.onGrass) { grassTime += dt; if (grassTime > GrassFailTime) scorer.Fail("OFF TRACK"); }
             else grassTime = 0f;
+            if (session.touching && session.scrapeTime > ScrapeFailTime) scorer.Fail("SCRAPED");
 
             if (car.DriftDeg > SpinDeg && car.speed > 5f)
             {
@@ -91,17 +103,9 @@ namespace Slipline.Core
             stallTime = car.speed < StallSpeed && Distance > 40f ? stallTime + dt : 0f;
             bool stalled = stallTime > StallTime;
 
-            bool hitPillar = false;
-            if (pillars != null)
+            if (session.offRoad || stalled)
             {
-                pillars.Ensure(session.q.s + 60f);
-                pillars.Trim(session.q.s);
-                hitPillar = pillars.Hit(car.x, car.y, car.theta, halfLength, halfWidth, session.q.s);
-            }
-
-            if (session.offRoad || stalled || hitPillar)
-            {
-                string reason = hitPillar ? "HIT A PILLAR" : session.offRoad ? "OFF ROAD" : "STALLED";
+                string reason = session.hitWall ? "CRASHED" : session.offRoad ? "OFF ROAD" : "STALLED";
                 if (mode == GameMode.Endless)
                 {
                     scorer.Fail(reason);

@@ -162,6 +162,10 @@ def sign(kind):
         T = [[(uv[0], uv[1]), (uv[2], uv[1]), (uv[2], uv[3]), (uv[0], uv[3])]]
         b.quads("atlas", *[[p] for p in P], T, (1, 1, 1), None, (-1, 0, 0))
         b.quads("atlas", *[[p + (0.02, 0, 0)] for p in P[::-1]], [[PLAIN[:2]] * 4], (0.55, 0.56, 0.58), None, (1, 0, 0))
+    elif kind == "town":  # the yellow sign with the name of the town
+        for y in (-0.42, 0.42):
+            tube(b, [(0.05, y, 0), (0.05, y, 2.75)], 0.03, STEEL, 6)
+        board(b, (0, 0, 2.35), (1.1, 0.72), atlas.span("wide", 6, 7))
     elif kind == "giveway":
         _pole(b, 2.6)
         triangle(b, (0, 0, 2.4), 0.78, atlas.uv("sign", 6))
@@ -202,6 +206,39 @@ def sign(kind):
         for k in range(8):
             z = 1.0 + k * 0.6
             tube(b, [(0, 0.02 * k, z), (0, 0.02 * (k + 1), z + 0.6)], 0.055, (0.80, 0.12, 0.13) if k % 2 else (0.95, 0.95, 0.94), 6, cap=k == 7)
+    return b
+
+
+def truss(bag, a, b, col, size=0.34, step=0.5):
+    """A square lattice beam between two points: four bars and the zigzag between them."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    d = (b - a) / np.linalg.norm(b - a)
+    u = np.cross(d, (1.0, 0, 0))
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    k = size / 2
+    corners = [u * k + v * k, -u * k + v * k, -u * k - v * k, u * k - v * k]
+    for c in corners:
+        tube(bag, [a + c, b + c], 0.026, col, 5)
+    n = max(2, round(np.linalg.norm(b - a) / step))
+    t = [a + (b - a) * i / n for i in range(n + 1)]
+    for j in range(4):
+        p, q = corners[j], corners[(j + 1) % 4]
+        for i in range(n):
+            tube(bag, [t[i] + (p if i % 2 else q), t[i + 1] + (q if i % 2 else p)], 0.013, col, 3, cap=False)
+
+
+def gantry(left, right, zl, zr):
+    """The start and finish gantry over the road: columns left and right metres from its middle, standing at zl and zr."""
+    b, grey = Bag(), (0.70, 0.71, 0.73)
+    for y, z in ((left, zl), (-right, zr)):
+        b.box("atlas", (0, y, z), (0.75, 0.75, 0.10), 0, PLAIN, (0.24, 0.25, 0.27))
+        truss(b, (0, y, z + 0.1), (0, y, 7.0), grey)
+    truss(b, (0, left, 6.83), (0, -right, 6.83), grey)
+    w = min(left + right - 0.7, 9.6)
+    c, uv = np.array([-0.24, (left - right) / 2, 6.62 - w * 0.075]), atlas.span("wide", 0, 5)
+    board(b, c, (w, w * 0.15), uv, back=(0.10, 0.11, 0.13))
+    board(b, c + (0.48, 0, 0), (w, w * 0.15), uv, back=(0.10, 0.11, 0.13), yaw=math.pi)
     return b
 
 

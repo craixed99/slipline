@@ -32,6 +32,8 @@ static class Program
             var parts = kv.Substring(6).Split('=');
             typeof(VehicleParams).GetField(parts[0]).SetValue(p, float.Parse(parts[1]));
         }
+        if (args.Contains("--town")) { TownTests.Explore(p, args); return 0; }
+        if (args.Contains("--show")) { TownTests.Show(p, args.SkipWhile(a => a != "--show").Skip(1).FirstOrDefault()); return 0; }
         var drifto = p.Clone(); drifto.acceleration = 1f; // the game's cars gain speed slower than Drifto's, on purpose
         Replays(drifto, args.Contains("--trace"));
         Accel(p, drifto);
@@ -42,10 +44,9 @@ static class Program
         Garage();
         CourseGeometry();
         FrameRateIndependence(p);
-        ProceduralGeometry();
         ScorerRules();
-        Runs(p);
-        MenuDrive(p);
+        Rules(p);
+        TownTests.Run(p, Check);
         Sound(p, args.SkipWhile(a => a != "--wav").Skip(1).FirstOrDefault());
 
         Console.WriteLine();
@@ -286,54 +287,7 @@ static class Program
     }
 
     // ---------------------------------------------------------------------------------------
-    // Game modes: procedural road, scoring, run rules
-
-    static void ProceduralGeometry()
-    {
-        // generate like the game does: the road is trimmed behind the car, so only check against
-        // road within the window the game keeps (about 120 m behind to 500 m ahead)
-        float worstGap = float.MaxValue, maxDk = 0, minR = float.MaxValue; int hairpins = 0;
-        for (int seed = 1; seed <= 6; seed++)
-        {
-            var track = ProceduralCourse.Endless(seed);
-            var window = new List<TrackSample>();
-            for (float s = 0; s < 12000; s += 1f)
-            {
-                track.Ensure(s + 500f);
-                track.Trim(s);
-            }
-            // re-generate fully (no trim) and check a sliding window
-            var full = ProceduralCourse.Endless(seed);
-            full.Ensure(12000);
-            var a = full.All().ToArray();
-            for (int i = 1; i < a.Length; i++)
-            {
-                maxDk = MathF.Max(maxDk, MathF.Abs(a[i].k - a[i - 1].k));
-                if (a[i].k != 0) minR = MathF.Min(minR, 1f / MathF.Abs(a[i].k));
-                if (a[i].feature == (byte)RoadFeature.Hairpin && a[i - 1].feature != (byte)RoadFeature.Hairpin) hairpins++;
-            }
-            for (int i = 0; i < a.Length; i += 2)
-                for (int j = i + 90; j < Math.Min(a.Length, i + 600); j += 2)
-                {
-                    float dx = a[i].x - a[j].x, dy = a[i].y - a[j].y;
-                    worstGap = MathF.Min(worstGap, dx * dx + dy * dy);
-                }
-        }
-        worstGap = MathF.Sqrt(worstGap);
-        Console.WriteLine($"procedural road: 6 seeds x 12 km, min radius {minR:F1} m, {hairpins} hairpins, closest road within 600 m {worstGap:F1} m, max curvature step {maxDk:F5}/m");
-        float need = 2f * (ProceduralCourse.HalfWidth + 0.9f + 2.4f); // road + kerb + gravel each side
-        Check("procedural road never overlaps nearby road", worstGap > need, $"closest {worstGap:F1} m (need > {need:F1})");
-        Check("procedural road curvature is continuous", maxDk < 0.01f, $"max curvature change {maxDk:F5} per metre");
-        Check("procedural road has hairpins", hairpins > 6, $"{hairpins} in 72 km");
-
-        var s1 = ProceduralCourse.Sprint(7, 3000); s1.Ensure(3400);
-        var s2 = ProceduralCourse.Sprint(7, 3000); s2.Ensure(3400);
-        var b1 = s1.All().ToArray(); var b2 = s2.All().ToArray();
-        bool same = b1.Length == b2.Length && Enumerable.Range(0, b1.Length).All(i => b1[i].x == b2[i].x && b1[i].y == b2[i].y);
-        Check("sprint course is the same every time", same, $"{b1.Length} samples compared");
-        bool runout = b1.Skip(3000).All(v => v.k == 0f);
-        Check("sprint course runs straight after the finish", runout, "curvature 0 from 3000 m");
-    }
+    // Game modes: scoring and run rules (whole laps of the town: TownTests)
 
     static void ScorerRules()
     {
@@ -355,150 +309,14 @@ static class Program
         Check("losing control keeps the points, resets the multiplier", before > 0 && c.total == before && c.mult == 1, $"total {c.total}, x{c.mult}");
     }
 
-    static void Runs(VehicleParams p)
+    static void Rules(VehicleParams p)
     {
-        // endless and start to finish on every level, with a driver who reacts 0.1 s late: the roads must suit the car
-        var jobs = new List<Func<string[]>>();
-        foreach (var style in new[] { CourseStyle.Country, CourseStyle.City, CourseStyle.Downhill, CourseStyle.CarPark })
-        {
-            jobs.Add(() => EndlessRun(p, style, 42));
-            jobs.Add(() => EndlessRun(p, style, 7));
-            jobs.Add(() => SprintRun(p, style));
-        }
-        var results = new string[jobs.Count][];
-        System.Threading.Tasks.Parallel.For(0, jobs.Count, i => results[i] = jobs[i]());
-        foreach (var r in results) Check(r[0], r[1] == "ok", r[2]);
-
-        // level geometry: downhill only goes down, the others are flat, and the pillars keep out of the lane
-        foreach (var style in new[] { CourseStyle.Country, CourseStyle.City, CourseStyle.Downhill, CourseStyle.CarPark })
-        {
-            var track = ProceduralCourse.Sprint(SprintSeed(style), 3005f, style);
-            track.Ensure(3100f);
-            float zEnd = track.Z(3005f), minR = track.All().Where(v => MathF.Abs(v.k) > 1e-4f).Min(v => 1f / MathF.Abs(v.k));
-            Check($"{style} corners are no tighter than the car can drift", minR > 20f, $"tightest radius {minR:F0} m");
-            if (style == CourseStyle.Downhill)
-            {
-                bool down = true;
-                for (float zs = 1f; zs < 3005f; zs += 1f) if (track.Z(zs) > track.Z(zs - 1f) + 1e-4f) down = false;
-                Check("downhill road only goes down", down && zEnd < -150f, $"drop {-zEnd:F0} m");
-            }
-            else Check($"{style} road is flat", zEnd == 0f, $"{zEnd}");
-            if (style == CourseStyle.CarPark)
-            {
-                // every pillar stands outside the lane everywhere (never in a U-turn's other leg)
-                var field = new PillarField(track); field.Ensure(3000f);
-                bool outside = field.All.All(pl => { var q = track.Query(pl.x, pl.y, (int)pl.s); return MathF.Abs(q.lateral) >= q.half + 0.5f; });
-                Check("car park pillars stand outside the lane", outside && field.All.Count > 100, $"{field.All.Count} pillars up to 3 km");
-            }
-        }
-        // stationary car during countdown, then a stall check does not trigger at the start
-        {
-            var track = ProceduralCourse.Endless(1);
-            var car = new DriftVehicleSim(p);
-            var ses = new DriveSession(car, track);
-            ses.Respawn(5f, 0f);
-            var run = new DriftRun(GameMode.Endless, ses, 5f, 0f);
-            for (int i = 0; i < (int)(2.5f / Dt); i++) { ses.StepOnce(default); run.Step(Dt); }
-            Check("car waits during the countdown", run.phase == RunPhase.Countdown && car.speed < 0.1f, $"{run.phase}, {car.speed:F2} m/s");
-        }
-    }
-
-    /// <summary>The seeds of the game's start-to-finish courses (Levels).</summary>
-    static int SprintSeed(CourseStyle style) => style == CourseStyle.City ? 20261223 : style == CourseStyle.Downhill ? 20261224 : style == CourseStyle.CarPark ? 20261225 : 20261222;
-
-    static DriftRun Drive(VehicleParams p, TrackPath track, CourseStyle style, GameMode mode, float finish, float seconds, float reaction, out float topKmh, out float drifting)
-    {
-        var car = new DriftVehicleSim(p);
-        var ses = new DriveSession(car, track);
+        // the car stands still during the countdown, and that is no stall
+        var ses = new DriveSession(new DriftVehicleSim(p), TestCourse.Create());
         ses.Respawn(5f, 0f);
-        var run = new DriftRun(mode, ses, 5f, finish);
-        if (style == CourseStyle.CarPark)
-        {
-            ses.grassGrip = 1f; ses.grassDrag = 0f; ses.grassMargin = 5.6f; ses.offRoadLimit = 6.2f;
-            run.pillars = new PillarField(track);
-        }
-        var bot = new SteerBot(42) { reaction = reaction };
-        int drift = 0, n = 0; topKmh = 0;
-        for (int i = 0; i < (int)((seconds + DriftRun.CountdownTime) / Dt) && !run.Over; i++)
-        {
-            ses.StepOnce(run.Controllable ? VehicleInput.Auto(bot.Update(car, track, ses.q.s, Dt)) : default);
-            run.Step(Dt);
-            topKmh = MathF.Max(topKmh, car.speed * 3.6f);
-            if (run.Controllable) { n++; if (car.DriftDeg > DriftScorer.DriftMinDeg) drift++; }
-        }
-        drifting = 100f * drift / Math.Max(1, n);
-        return run;
-    }
-
-    static string[] EndlessRun(VehicleParams p, CourseStyle style, int seed)
-    {
-        var run = Drive(p, ProceduralCourse.Endless(seed, 7000f, style), style, GameMode.Endless, 0f, 90f, 0.1f, out float top, out float drifting);
-        bool ok = !run.Over && run.scorer.total > 10000 && drifting > 50f;
-        return new[] { $"{style} endless run (seed {seed})", ok ? "ok" : "", $"{run.time:F0} s, {run.Distance / 1000f:F1} km, drifting {drifting:F0}% of the time, top {top:F0} km/h, {run.scorer.total} points, best x{run.scorer.bestMult}" + (run.Over ? ", " + run.endReason : "") };
-    }
-
-    static string[] SprintRun(VehicleParams p, CourseStyle style)
-    {
-        var run = Drive(p, ProceduralCourse.Sprint(SprintSeed(style), 3005f, style), style, GameMode.Sprint, 3005f, 300f, 0.1f, out float top, out float drifting);
-        bool ok = run.phase == RunPhase.Finished && run.resets <= 1;
-        return new[] { $"{style} start to finish", ok ? "ok" : "", $"3 km in {run.time:F0} s, {run.resets} resets, top {top:F0} km/h, {run.scorer.total} points" };
-    }
-
-    /// <summary>
-    /// The car behind the menu must look effortless: one steady drift per bend, one swing into the next, always near
-    /// the middle of the road. Tried with cars that grip less and more than the one the road was drawn for.
-    /// </summary>
-    static void MenuDrive(VehicleParams p)
-    {
-        var light = new VehicleParams { mass = 1250f, inertia = 1164f, engineForce = 7837.5f, topSpeed = 30f, rearGripBias = 0.8f, maxSteer = 0.6f }.WithGameTune();
-        var quick = new VehicleParams { mass = 1750f, inertia = 2184f, engineForce = 13860f, topSpeed = 34f, frontDrive = 0.35f, grip = 1.7f }.WithGameTune();
-        foreach (var (name, pars) in new[] { ("reference car", p), ("light coupe", light), ("quick all-wheel drive", quick) })
-        {
-            int off = 0, reversals = 0, bends = 0; float side = 0f, uneven = 0f, seconds = 0f;
-            foreach (int seed in new[] { 3, 8 })
-            {
-                var car = new DriftVehicleSim(pars);
-                var ses = new DriveSession(car, ShowRoad.Create(seed));
-                ses.Respawn(5f, ShowRoad.StartSpeed);
-                var driver = new ShowDriver();
-                float turnPoint = 0f, dir = 0f;
-                var bend = new List<float>(); // drift angles since the car went past 28°
-                for (float t = 0f; t < 60f; t += Dt)
-                {
-                    float steer = driver.Update(car, ses.track, ses.q, Dt);
-                    ses.StepOnce(VehicleInput.Auto(steer));
-                    if (ses.offRoad) { off++; break; }
-                    side = MathF.Max(side, MathF.Abs(ses.q.lateral));
-                    // steering reversals of more than 5% of the slider
-                    if (dir >= 0f && steer < turnPoint - 0.05f) { if (dir > 0f) reversals++; dir = -1f; turnPoint = steer; }
-                    else if (dir <= 0f && steer > turnPoint + 0.05f) { if (dir < 0f) reversals++; dir = 1f; turnPoint = steer; }
-                    turnPoint = dir > 0f ? MathF.Max(turnPoint, steer) : dir < 0f ? MathF.Min(turnPoint, steer) : turnPoint;
-                    // how much the angle changes while it is held: the bend without the swings into and out of it
-                    if (car.DriftDeg > 28f) bend.Add(car.DriftDeg);
-                    else
-                    {
-                        const int Swing = 60; // half a second
-                        if (bend.Count > 4 * Swing)
-                        {
-                            var hold = bend.GetRange(Swing, bend.Count - 2 * Swing);
-                            uneven = MathF.Max(uneven, hold.Max() - hold.Min()); bends++;
-                        }
-                        bend.Clear();
-                    }
-                    seconds += Dt;
-                }
-            }
-            float perTen = reversals * 10f / seconds;
-            Check($"menu drive, {name}", off == 0 && bends > 15 && side < 1.2f && uneven < 3f && perTen < 5f,
-                $"{bends} bends, at most {side:F1} m from the middle, the held angle varies by up to {uneven:F1}°, {perTen:F1} steering reversals per 10 s");
-        }
-        // the road winds, but never comes near itself
-        var road = ShowRoad.Create(5); road.Ensure(4000f);
-        var pts = road.All().ToArray(); float near = float.MaxValue;
-        for (int i = 0; i < pts.Length; i += 2)
-            for (int j = i + 80; j < Math.Min(pts.Length, i + 900); j += 2)
-                near = MathF.Min(near, MathF.Sqrt((pts[i].x - pts[j].x) * (pts[i].x - pts[j].x) + (pts[i].y - pts[j].y) * (pts[i].y - pts[j].y)));
-        Check("menu road keeps clear of itself", near > 40f, $"at least {near:F0} m apart");
+        var run = new DriftRun(GameMode.Endless, ses, 5f, 0f);
+        for (int i = 0; i < (int)(2.5f / Dt); i++) { ses.StepOnce(default); run.Step(Dt); }
+        Check("car waits during the countdown", run.phase == RunPhase.Countdown && ses.car.speed < 0.1f, $"{run.phase}, {ses.car.speed:F2} m/s");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -509,7 +327,7 @@ static class Program
     static void Sound(VehicleParams p, string wavPath)
     {
         var loops = new List<(string name, float[] buf)> {
-            ("turbo", SynthBank.TurboWhistle()), ("screech", SynthBank.Screech()), ("gravel", SynthBank.Gravel()), ("road", SynthBank.Road()) };
+            ("turbo", SynthBank.TurboWhistle()), ("screech", SynthBank.Screech()), ("gravel", SynthBank.Gravel()), ("road", SynthBank.Road()), ("scrape", SynthBank.Scrape()) };
         foreach (var id in CarIds)
         {
             var e = EngineProfile.For(id);
@@ -532,7 +350,7 @@ static class Program
 
         var shots = new (string, float[])[] { ("mult", SynthBank.MultTick()), ("bank", SynthBank.BankChime(false)), ("bank big", SynthBank.BankChime(true)),
             ("fail", SynthBank.FailTone()), ("whoosh", SynthBank.Whoosh()), ("beep", SynthBank.Beep(false)), ("go", SynthBank.Beep(true)),
-            ("fanfare", SynthBank.Fanfare()), ("crash", SynthBank.Crash()), ("blow-off", SynthBank.BlowOff()), ("flutter", SynthBank.Flutter()) }
+            ("fanfare", SynthBank.Fanfare()), ("crash", SynthBank.Crash()), ("thud", SynthBank.Thud()), ("blow-off", SynthBank.BlowOff()), ("flutter", SynthBank.Flutter()) }
             .Concat(SynthBank.Pops().Select((b, i) => ($"pop {i}", b))).ToArray();
         // one-shots: finite, in range, and they fade out (no click at the end)
         var bad = shots.Where(x => x.Item2.Any(v => float.IsNaN(v) || MathF.Abs(v) > 0.9f) || x.Item2.Skip(x.Item2.Length - 200).Any(v => MathF.Abs(v) > 0.05f)).Select(x => x.Item1).ToList();
@@ -549,7 +367,7 @@ static class Program
         {
             var m = new CarSoundModel(EngineProfile.For(id));
             var car = new DriftVehicleSim(p);
-            var ses = new DriveSession(car, ProceduralCourse.Endless(3));
+            var ses = new DriveSession(car, TestCourse.Create());
             ses.Respawn(5f, 0f);
             int shifts = 0, lastGear = 1, blowOffs = 0; float maxRpm = 0;
             for (int i = 0; i < (int)(14f / Dt); i++)
@@ -626,12 +444,12 @@ static class Program
         return MathF.Sqrt(d / e) * SynthBank.Rate / (2f * MathF.PI);
     }
 
-    /// <summary>The Audi on a winding road: how often the driver "lifts", the turbo dumps and the exhaust pops.</summary>
+    /// <summary>The Audi on its way through the town: how often the driver "lifts", the turbo dumps and the exhaust pops.</summary>
     static void PopsInDrive(VehicleParams p)
     {
         var m = new CarSoundModel(EngineProfile.For("osprey-95"));
         var car = new DriftVehicleSim(p);
-        var ses = new DriveSession(car, ProceduralCourse.Endless(7));
+        var ses = new DriveSession(car, TownTests.Road().Drive());
         ses.Respawn(5f, 0f);
         var bot = new SteerBot { style = 1f };
         int lifts = 0, pops = 0, bangs = 0, flutters = 0, blowOffs = 0, silent = 0, wrong = 0, ups = 0, downs = 0, last = 1; float revs = 0f, limiter = 0f;
@@ -702,7 +520,7 @@ static class Program
     static float[] RenderDrive(VehicleParams p, EngineProfile engine, float[][] loops, float seconds, Dictionary<string, float[]> fx)
     {
         const int rate = SynthBank.Rate;
-        var track = ProceduralCourse.Endless(11);
+        var track = TownTests.Road().Drive();
         var car = new DriftVehicleSim(p);
         var ses = new DriveSession(car, track);
         ses.Respawn(5f, 0f);

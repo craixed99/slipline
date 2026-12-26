@@ -10,7 +10,7 @@ namespace Slipline
     /// wheels and rolling tyres.
     ///
     /// Coordinates: the simulation's ground plane (x, y) maps to Unity (x, z). Its heading θ is
-    /// counter-clockwise from +x, which is Unity yaw ψ = 90° − θ.
+    /// counter-clockwise from +x, which is Unity yaw ψ = 90° − θ. Its height z is Unity's y.
     /// </summary>
     public class VehicleController : MonoBehaviour
     {
@@ -37,11 +37,11 @@ namespace Slipline
         [Tooltip("Respawn on the road when the car leaves it (physics test scene).")]
         public bool respawnWhenOffRoad = true;
         public bool botDriving;
-        [Tooltip("Long, clean drifts on the menu road (ShowRoad).")]
+        [Tooltip("Long, clean drifts behind the menu (ShowDriver).")]
         public bool showDriving;
 
         [Header("Game")]
-        [Tooltip("False: no steering or throttle (countdown, crash).")]
+        [Tooltip("False: no steering, feet on the brake (countdown, crash).")]
         public bool controlsEnabled = true;
 
         public DriveSession Session { get; private set; }
@@ -66,24 +66,17 @@ namespace Slipline
             Session.Respawn(startS, startSpeed);
             show.Reset();
             rollPitch = rollPitchVel = Vector2.zero;
-            ApplyPose(1f);
-        }
-
-        /// <summary>Drives on for a moment unseen, so that a scene can open in the middle of a drift.</summary>
-        public void RunAhead(float seconds)
-        {
-            for (int i = 0; i < seconds / DriveSession.Dt; i++) Session.StepOnce(ReadInput(Session));
+            bumpTime = -1f;
             ApplyPose(1f);
         }
 
         VehicleInput ReadInput(DriveSession s)
         {
-            float steer = showDriving ? show.Update(s.car, s.track, s.q, DriveSession.Dt)
-                                     : botDriving ? bot.Update(s.car, s.track, s.q.s, DriveSession.Dt)
-                                     : steering != null ? steering.Steer : 0f;
-            if (!controlsEnabled) { LastSteer = 0f; LastThrottle = 0f; return default; }
-            LastSteer = steer;
-            var inp = VehicleInput.Auto(steer);
+            var inp = showDriving ? show.Update(s.car, s.track, s.q, DriveSession.Dt)
+                    : VehicleInput.Auto(botDriving ? bot.Update(s.car, s.track, s.q.s, DriveSession.Dt)
+                                       : steering != null ? steering.Steer : 0f);
+            if (!controlsEnabled) inp = new VehicleInput { brake = 1f }; // waiting for the start, or stopping after a crash
+            LastSteer = inp.steer;
             LastThrottle = inp.throttle;
             return inp;
         }
@@ -98,6 +91,7 @@ namespace Slipline
                 OffRoadCount++;
                 Session.Respawn(Session.q.s, 12f);
                 show.Reset();
+                bumpTime = -1f;
             }
             ApplyPose(Session.Alpha);
             AnimateVisuals(Time.deltaTime);
@@ -108,42 +102,62 @@ namespace Slipline
         /// <summary>Heading at render time (rad, simulation convention).</summary>
         public float RenderTheta { get; private set; }
 
+        // the ground under the wheels, compared with a level road at the same slope: how much higher, and tilted how
+        Vector3 bump; // m, degrees along the car (+ = nose up), degrees across it (+ = left side up)
+        Vector4 under; // the same for each wheel (m)
+        /// <summary>How fast a wheel has gone up or down a kerb since this was last read (m/s).</summary>
+        public float KerbHit { get; set; }
+        float bumpTime = -1f; // < 0: jump to the ground instead of easing to it
+
+        /// <summary>
+        /// Puts the car on the ground: on the road's slope, and over kerbs with each wheel where the ground is under it.
+        /// Only the kerbs are smoothed a little, as tyres and springs do; following the slope late would make it float.
+        /// </summary>
         void ApplyPose(float alpha)
         {
             var s = Session;
             float x = Mathf.Lerp(s.prevX, Sim.x, alpha);
             float y = Mathf.Lerp(s.prevY, Sim.y, alpha);
             float th = s.prevTheta + Mathf.DeltaAngle(s.prevTheta * Mathf.Rad2Deg, Sim.theta * Mathf.Rad2Deg) * Mathf.Deg2Rad * alpha;
-            var yaw = Quaternion.Euler(0f, 90f - th * Mathf.Rad2Deg, 0f);
-            var track = s.track;
-            if (track.Elevation == null)
+            float c = Mathf.Cos(th), sn = Mathf.Sin(th), hc = Mathf.Cos(s.q.heading), hs = Mathf.Sin(s.q.heading);
+            float at = s.q.s + (x - s.prevX) * hc + (y - s.prevY) * hs, z = s.track.Z(at), grade = s.track.Grade(at);
+
+            float front = tuning.parameters.cgToFront, rear = tuning.parameters.cgToRear, side = tuning.trackWidth * 0.5f;
+            float Wheel(float along, float left)
             {
-                RenderPosition = new Vector3(x, 0f, y);
-                RenderTheta = th;
-                transform.SetPositionAndRotation(RenderPosition, yaw);
-                return;
+                float dx = c * along - sn * left, dy = sn * along + c * left;
+                return GroundAt(x + dx, y + dy) - z - grade * (dx * hc + dy * hs);
             }
-            // sloping road: sit on it, tilted to the road's grade (in the road's direction)
-            float hs = s.q.heading;
-            float along = (x - Sim.x) * Mathf.Cos(hs) + (y - Sim.y) * Mathf.Sin(hs); // interpolation offset
-            float rs = s.q.s + along;
-            float grade = track.Grade(rs);
-            RenderPosition = new Vector3(x, track.Z(rs), y);
+            float fl = Wheel(front, side), fr = Wheel(front, -side), rl = Wheel(-rear, side), rr = Wheel(-rear, -side);
+            var now = new Vector3((fl + fr + rl + rr) * 0.25f,
+                                  Mathf.Atan2((fl + fr - rl - rr) * 0.5f, front + rear) * Mathf.Rad2Deg,
+                                  Mathf.Atan2((fl + rl - fr - rr) * 0.5f, 2f * side) * Mathf.Rad2Deg);
+            var wheels = new Vector4(fl, fr, rl, rr);
+            if (bumpTime >= 0f && Time.deltaTime > 0f)
+                for (int i = 0; i < 4; i++) KerbHit = Mathf.Max(KerbHit, Mathf.Abs(wheels[i] - under[i]) / Time.deltaTime);
+            under = wheels;
+            bump = bumpTime < 0f ? now : Vector3.Lerp(bump, now, 1f - Mathf.Exp(-22f * Time.deltaTime));
+            bumpTime = s.time;
+
+            RenderPosition = new Vector3(x, z + bump.x, y);
             RenderTheta = th;
-            var roadDir = new Vector3(Mathf.Cos(hs), 0f, Mathf.Sin(hs));
-            var normal = (Vector3.up - roadDir * grade).normalized;
-            transform.SetPositionAndRotation(RenderPosition, Quaternion.FromToRotation(Vector3.up, normal) * yaw);
+            // forwards and to the right on the slope of the road; the kerbs tilt the car on top of that
+            var ahead = new Vector3(c, grade * (c * hc + sn * hs), sn);
+            var right = new Vector3(sn, grade * (sn * hc - c * hs), -c);
+            transform.SetPositionAndRotation(RenderPosition,
+                Quaternion.LookRotation(ahead, Vector3.Cross(ahead, right)) * Quaternion.Euler(-bump.y, 0f, -bump.z));
         }
 
-        /// <summary>Height of the road surface under a world point near the car (0 on flat levels).</summary>
-        public float GroundAt(Vector3 p)
+        /// <summary>Height of the ground at a place near the car (simulation coordinates).</summary>
+        float GroundAt(float x, float y)
         {
-            var s = Session;
-            if (s == null || s.track.Elevation == null) return 0f;
-            float hs = s.q.heading;
-            float along = (p.x - Sim.x) * Mathf.Cos(hs) + (p.z - Sim.y) * Mathf.Sin(hs);
-            return s.track.Z(s.q.s + along);
+            var s = Session; var q = s.q;
+            float c = Mathf.Cos(q.heading), sn = Mathf.Sin(q.heading), dx = x - s.prevX, dy = y - s.prevY;
+            return s.track.Ground(q.s + dx * c + dy * sn, q.lateral - dx * sn + dy * c);
         }
+
+        /// <summary>Height of the ground under a world point near the car.</summary>
+        public float GroundAt(Vector3 p) => Session != null ? GroundAt(p.x, p.z) : 0f;
 
         /// <summary>Swap the car: handling from the catalogue and its detailed model (placeholder if missing).</summary>
         public void SetCar(CarEntry entry, int paint)

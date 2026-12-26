@@ -21,7 +21,7 @@ namespace Slipline
         UIKit.Btn pause;
         RectTransform sliderLine, sliderKnob, sliderCentre;
         float pendingShown, multPulse, fpsT;
-        int fpsFrames;
+        int fpsFrames, laps;
 
         class Popup { public Text text; public float age; public RectTransform rt; }
         readonly List<Popup> popups = new List<Popup>();
@@ -122,7 +122,7 @@ namespace Slipline
             root.gameObject.SetActive(on);
             if (tagLeft != null) tagLeft.parent.gameObject.SetActive(on);
             if (!on) SetSlider(false);
-            if (on) { foreach (var p in popups) Destroy(p.text.gameObject); popups.Clear(); pendingShown = 0f; }
+            if (on) { foreach (var p in popups) Destroy(p.text.gameObject); popups.Clear(); pendingShown = 0f; laps = 0; }
         }
 
         /// <summary>Keeps the speed and score tags beside the car on screen.</summary>
@@ -157,7 +157,7 @@ namespace Slipline
             var sc = run.scorer;
 
             tagScore.text = UIKit.Score(sc.total);
-            long b = SaveSystem.Records(run.mode, gm.level).Best;
+            long b = SaveSystem.Records(run.mode).Best;
             best.text = sc.total > b && b > 0 ? "NEW BEST" : "BEST " + UIKit.Score(b);
             best.color = sc.total > b && b > 0 ? UIKit.Accent : UIKit.Muted;
             tagSpeed.text = Mathf.RoundToInt(sim.speed * 3.6f).ToString();
@@ -199,6 +199,15 @@ namespace Slipline
                 }
             }
             sc.events.Clear();
+            if (run.laps != laps)
+            {
+                laps = run.laps;
+                if (laps > 0 && !sprint)
+                {
+                    AddPopup("LAP " + laps + "  \u00b7  " + UIKit.Time(run.lapTime), UIKit.Text, 20);
+                    if (gm.Sfx != null) gm.Sfx.Lap();
+                }
+            }
             UpdatePopups();
 
             // countdown and first-run hint
@@ -208,7 +217,7 @@ namespace Slipline
                 countdown.text = n.ToString();
                 countdown.color = UIKit.Text;
                 countdown.rectTransform.localScale = Vector3.one * (1f + 0.35f * (run.countdown - Mathf.Floor(run.countdown)));
-                hint.text = SaveSystem.Records(run.mode, gm.level).runs < 3
+                hint.text = SaveSystem.Records(run.mode).runs < 3
                     ? (gm.Steering.mode == SliderSteering.SliderMode.Fixed ? "Slide on the bar to steer: further = faster."
                                                                            : "Slide a thumb sideways to steer: further = faster.")
                       + "\nNo brakes: a deep drift slows the car."

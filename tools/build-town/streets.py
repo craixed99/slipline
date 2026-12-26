@@ -167,11 +167,13 @@ def loop_line():
     q = np.vstack(out)
     q = np.roll(q, -int(np.argmin(((q - street[0]) ** 2).sum(1))), 0)
     q = _resample(gaussian_filter1d(_resample(q, 1.0), 2.0, axis=0, mode="wrap"), 1.0)
+    start = int(PLACE.get("start", 0))  # the lap begins this many metres after the first waypoint
+    q = np.roll(q, -start, 0)
     hd, c = curvature(q, 1.0)
     c = gaussian_filter1d(c, 1.5, mode="wrap")
     corner = gaussian_filter1d((np.abs(c) > 1 / 48).astype(float), 9, mode="wrap")
     half = HALF + (CORNER_HALF - HALF) * np.clip(corner * 1.35, 0, 1)
-    at = _along(street, q, np.round(np.arange(len(q)) * len(street) / len(q)).astype(int) % len(street), 200)
+    at = _along(street, q, np.round((np.arange(len(q)) + start) % len(q) * len(street) / len(q)).astype(int) % len(street), 200)
     s_raw = np.r_[0, np.cumsum(np.linalg.norm(np.diff(raw, axis=0), axis=1))]
     seg = np.clip(np.searchsorted(s_raw, at * s_raw[-1] / len(street), side="right") - 1, 0, len(names) - 1)
     away = ((q - street[at]) ** 2).sum(1) ** 0.5

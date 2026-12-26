@@ -35,7 +35,7 @@ namespace Slipline.Core
         /// <summary>Engine tone filter (Hz): muffled at idle and off the throttle, opening with revs and load.</summary>
         public float engineCutoff = 1200f;
         public float turboVol, turboPitch;
-        public float screechVol, screechPitch, gravelVol, gravelPitch, roadVol, roadPitch;
+        public float screechVol, screechPitch, gravelVol, gravelPitch, roadVol, roadPitch, scrapeVol, scrapePitch = 1f;
         /// <summary>Level of the blow-off valve (upshift) or the compressor flutter (lift) starting in this update, else 0.</summary>
         public float blowOffVol, flutterVol;
         /// <summary>Strength of an exhaust bang in this update: 0 none, small a crackle, 1 a full bang.</summary>
@@ -107,7 +107,8 @@ namespace Slipline.Core
         /// <param name="throttle">0..1 applied throttle.</param>
         /// <param name="onGrass">Wheels off the tarmac.</param>
         /// <param name="active">False before the start and after a crash: the engine idles.</param>
-        public void Update(float dt, DriftVehicleSim sim, float throttle, bool onGrass, bool active)
+        /// <param name="scraping">Bodywork along a wall.</param>
+        public void Update(float dt, DriftVehicleSim sim, float throttle, bool onGrass, bool active, bool scraping = false)
         {
             var e = engine;
             if (active) ReadDriver(dt, sim); else { lift = 0f; side = 0; }
@@ -177,6 +178,9 @@ namespace Slipline.Core
 
             gravelVol = onGrass ? Clamp01(sim.speed / 10f) * 0.9f : 0f;
             gravelPitch = 0.8f + Clamp01(sim.speed / 30f) * 0.5f;
+
+            scrapeVol = scraping ? Clamp01(sim.speed / 12f) : 0f;
+            scrapePitch = 0.75f + Clamp01(sim.speed / 25f) * 0.45f;
 
             float v = Clamp01(sim.speed / 40f);
             roadVol = v * v * 0.55f + v * 0.1f;

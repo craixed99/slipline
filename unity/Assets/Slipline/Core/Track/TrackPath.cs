@@ -15,6 +15,12 @@ namespace Slipline.Core
         public float half;
         /// <summary>Feature label for the test course and debugging.</summary>
         public byte feature;
+        /// <summary>Firm ground (pavement) beyond the road edge, before grass begins (m).</summary>
+        public float hardLeft, hardRight;
+        /// <summary>Room beyond the road edge before the first wall, hedge or post (m); 0 = open country.</summary>
+        public float roomLeft, roomRight;
+        /// <summary>Room for the camera beyond the road edge, before the first house or tree (m).</summary>
+        public float sightLeft, sightRight;
     }
 
     /// <summary>Result of projecting a position onto the track.</summary>
@@ -71,6 +77,13 @@ namespace Slipline.Core
         /// <summary>Height of the road surface at distance s (0 on a flat road).</summary>
         public float Z(float s) => Elevation != null ? Elevation(s) : 0f;
 
+        /// <summary>Height of the ground beside the middle of the road, relative to it, at distance s and metres to the
+        /// left (kerbs, pavements), or null if the road is level from side to side.</summary>
+        public Func<float, float, float> Beside;
+
+        /// <summary>Height of the ground at distance s, <paramref name="lateral"/> metres to the left of the road's middle.</summary>
+        public float Ground(float s, float lateral) => Z(s) + (Beside != null ? Beside(s, lateral) : 0f);
+
         /// <summary>Slope along the road at distance s (rise per metre; negative going downhill).</summary>
         public float Grade(float s) => Elevation != null ? (Elevation(s + 0.5f) - Elevation(s - 0.5f)) : 0f;
 
@@ -78,6 +91,23 @@ namespace Slipline.Core
         {
             samples.Add(new TrackSample { x = x, y = y, heading = heading, k = 0, half = half });
         }
+
+        /// <summary>One lap of a closed road, to be driven round and round (null = the road is made of pieces).</summary>
+        TrackSample[] lap;
+        float turnPerLap;
+
+        /// <summary>A closed road from ready-made samples, one per metre; the last one is a metre before the first.</summary>
+        public static TrackPath Loop(TrackSample[] lap)
+        {
+            var path = new TrackPath(0f, 0f, 0f, 0f) { lap = lap };
+            path.turnPerLap = 2f * MathF.PI * MathF.Round((lap[lap.Length - 1].heading - lap[0].heading) / (2f * MathF.PI));
+            path.samples[0] = lap[0];
+            path.Ensure(100f);
+            return path;
+        }
+
+        /// <summary>Whether walls and hedges stand beside the road, so that touching them matters.</summary>
+        public bool HasWalls => lap != null;
 
         public TrackSample Get(int globalIndex) => samples[globalIndex - BaseIndex];
         public TrackSample Last => samples[samples.Count - 1];
@@ -89,6 +119,13 @@ namespace Slipline.Core
         {
             while (Length < s)
             {
+                if (lap != null)
+                {
+                    var next = lap[EndIndex % lap.Length];
+                    next.heading += EndIndex / lap.Length * turnPerLap;
+                    samples.Add(next);
+                    continue;
+                }
                 if (!hasCur)
                 {
                     if (pending.Count == 0)

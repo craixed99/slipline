@@ -51,7 +51,7 @@ def save(path, v, tint=(1, 1, 1), alpha=None):
 def asphalt(path, n=1024):  # 8 m
     v = 0.37 + 0.030 * tile_noise(n, 300, 1, 3) + 0.022 * tile_noise(n, 60, 5, 2)
     grain = rng.standard_normal((n, n))
-    v += 0.030 * grain + 0.05 * wrap_blur(grain, 0.9)
+    v += 0.020 * grain + 0.036 * wrap_blur(grain, 0.9)
     stones = rng.random((n, n))  # light and dark chippings
     v += 0.16 * np.clip(wrap_blur((stones > 0.985).astype(float), 0.7) * 3, 0, 1) * (0.4 + 0.6 * rng.random((n, n)))
     v -= 0.07 * np.clip(wrap_blur((stones < 0.012).astype(float), 0.8) * 3, 0, 1)

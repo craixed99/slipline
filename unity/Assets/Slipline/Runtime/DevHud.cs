@@ -140,9 +140,9 @@ namespace Slipline
             sb.AppendLine($"steer in {car.LastSteer:F2}  smooth {sim.steerInput:F2}  wheel {sim.steerAngle * Mathf.Rad2Deg:F1}°");
             sb.AppendLine($"sliding {sim.rearSliding:F2}");
             sb.AppendLine($"accel lat {sim.ay / 9.81f:F2} g  long {sim.ax / 9.81f:F2} g");
-            sb.AppendLine($"road {(RoadFeature)q.feature}  R {(Mathf.Abs(q.k) > 1e-4f ? (1f / Mathf.Abs(q.k)).ToString("F0") + " m" : "—")}");
-            sb.AppendLine($"lateral {q.lateral:F1} / {q.half:F1} m{(car.Session.onGrass ? "  GRASS" : "")}");
-            sb.AppendLine($"distance {q.s:F0} m   respawns {car.OffRoadCount}");
+            sb.AppendLine($"R {(Mathf.Abs(q.k) > 1e-4f ? (1f / Mathf.Abs(q.k)).ToString("F0") + " m" : "—")}");
+            sb.AppendLine($"lateral {q.lateral:F1} / {q.half:F1} m   wall {car.Session.wallDistance:F1} m{(car.Session.onGrass ? "  GRASS" : "")}{(car.Session.touching ? "  TOUCHING" : "")}");
+            sb.AppendLine($"metre {q.s:F0} of the lap   respawns {car.OffRoadCount}");
             GUI.Box(r, GUIContent.none, box);
             GUI.Label(new Rect(r.x + 8, r.y + 6, r.width - 16, r.height - 12), sb.ToString(), label);
         }

@@ -9,6 +9,8 @@ namespace Slipline.Core
         public float steer;
         /// <summary>0..1.</summary>
         public float throttle;
+        /// <summary>0..1. Only the driver behind the menu uses it: players slow down by drifting.</summary>
+        public float brake;
 
         public static VehicleInput Auto(float steer) => new VehicleInput { steer = steer, throttle = 1f };
     }
@@ -54,6 +56,8 @@ namespace Slipline.Core
         // ---- outputs ----
         /// <summary>Turn rate of the car (rad/s), positive = turning left.</summary>
         public float r;
+        /// <summary>Turning on top of that after hitting something (rad/s); wears off quickly.</summary>
+        public float knock;
         public float speed, vLong, vLat;
         /// <summary>Drift angle (rad); positive = the car travels to the left of where its nose points.</summary>
         public float slipAngle;
@@ -80,7 +84,7 @@ namespace Slipline.Core
             this.x = x; this.y = y; this.theta = theta;
             vx = MathF.Cos(theta) * speed; vy = MathF.Sin(theta) * speed;
             steerInput = 0; speedBoost = 1f; gripTime = 0;
-            r = 0; slipAngle = 0; rearSliding = 0; steerAngle = 0; ax = 0; ay = 0;
+            r = 0; knock = 0; slipAngle = 0; rearSliding = 0; steerAngle = 0; ax = 0; ay = 0;
             this.speed = speed; vLong = speed; vLat = 0;
         }
 
@@ -95,7 +99,7 @@ namespace Slipline.Core
         }
 
         /// <summary>Sideways pull (m/s²) that turns the direction of travel, at a drift angle (rad) and speed.</summary>
-        public float TurningForce(float driftAngle, float spd) => Across(MathF.Abs(MathF.Sin(driftAngle)), Pull(spd, 1f));
+        public float TurningForce(float driftAngle, float spd, float throttle = 1f) => Across(MathF.Abs(MathF.Sin(driftAngle)), Pull(spd, throttle));
 
         /// <summary>How fast the speed changes (m/s²) at a drift angle (rad) and speed, on full throttle.</summary>
         public float SpeedChange(float driftAngle, float spd) => Gain(Along(driftAngle, Pull(spd, 1f)));
@@ -133,7 +137,8 @@ namespace Slipline.Core
                 float f = Clamp01((MathF.Abs(slip) - s.spinStart) / (s.spinLimit - s.spinStart));
                 r *= 1f - f * f * (3f - 2f * f);
             }
-            theta += r * dt;
+            theta += (r + knock) * dt;
+            knock -= knock * MathF.Min(1f, 6f * dt);
             slip = Wrap(travel - theta);
             float depth = MathF.Abs(MathF.Sin(slip));
 
@@ -149,7 +154,8 @@ namespace Slipline.Core
             float across = Across(depth, pull);
             float along = Gain(Along(slip, pull)
                 - surfaceDrag * spd * spd / s.mass
-                - (1f - Clamp01(inp.throttle)) * CoastDrag * Clamp01(spd));
+                - (1f - Clamp01(inp.throttle)) * CoastDrag * Clamp01(spd)
+                - Clamp01(inp.brake) * Braking * Clamp01(spd));
 
             // ---- integrate; the direction of travel never turns past the nose (that is gripping) ----
             float turn = MathF.Min(MathF.Abs(slip), across / MathF.Max(spd, 3f) * dt);
@@ -176,6 +182,8 @@ namespace Slipline.Core
 
         /// <summary>Slowing down off the throttle (m/s²).</summary>
         const float CoastDrag = 0.8f;
+        /// <summary>Slowing down with the brakes full on (m/s²).</summary>
+        const float Braking = 8f;
         /// <summary>Most the front wheels are shown turned (rad).</summary>
         const float MaxWheelAngle = 0.75f;
     }

@@ -9,8 +9,9 @@ namespace Slipline
     /// nose almost at once (0.085 s behind) and the camera swings round behind it a moment later (0.13 s), so
     /// in a drift the road slides across the screen while the car itself hardly turns on it. The view widens
     /// with speed. No roll. The presets (Close / Regular / Far) scale the distance; Regular is Drifto's.
+    /// Where a house or tree is in the way it swings round less (<see cref="CameraArm"/>).
     ///
-    /// Menus use their own framing: higher up, turning gently with the direction of travel.
+    /// Menus use their own framing: turning gently with the direction of travel.
     /// </summary>
     public class ChaseCamera : MonoBehaviour
     {
@@ -49,7 +50,7 @@ namespace Slipline
         }
         [Header("Menus")]
         public bool menuFraming;
-        public Framing menu = new Framing { height = 8f, distance = 12f, fov = 52f, carScreenY = 0.05f };
+        public Framing menu = new Framing { height = 2.9f, distance = 8.2f, fov = 60f, carScreenY = 0.1f };
         [Tooltip("How quickly the menu view turns to the direction of travel (1/s).")]
         public float menuYawRate = 3f;
 
@@ -57,15 +58,16 @@ namespace Slipline
         Camera cam;
         float viewYaw, orbitYaw; // Unity yaw (degrees)
         float shownFov;
+        readonly CameraArm arm = new CameraArm();
         bool init;
 
         void Awake() { cam = GetComponent<Camera>(); }
 
         /// <summary>Show the car higher up the screen, for menus (null: back to the driving camera).</summary>
-        public void SetMenuFraming(float? carScreenY, float height = 8f, float distance = 12f)
+        public void SetMenuFraming(Framing? framing)
         {
-            menuFraming = carScreenY.HasValue;
-            if (menuFraming) menu = new Framing { height = height, distance = distance, fov = 52f, carScreenY = carScreenY.Value };
+            menuFraming = framing.HasValue;
+            if (menuFraming) menu = framing.Value;
         }
 
         /// <summary>Jump to the target next frame instead of easing (after a respawn or a new run).</summary>
@@ -91,31 +93,39 @@ namespace Slipline
             float dt = Time.deltaTime;
 
             float nose = 90f - target.RenderTheta * Mathf.Rad2Deg;
-            float h, d, wantFov;
+            float h, d, wantFov, next;
             if (menuFraming)
             {
                 float travel = sim.speed > 2f ? 90f - Mathf.Atan2(sim.vy, sim.vx) * Mathf.Rad2Deg : nose;
                 viewYaw = init ? Mathf.LerpAngle(viewYaw, travel, Ease(dt, 1f / menuYawRate)) : travel;
-                orbitYaw = viewYaw;
+                orbitYaw = next = viewYaw;
                 h = menu.height; d = menu.distance; wantFov = menu.fov;
             }
             else
             {
                 viewYaw = init ? Mathf.LerpAngle(viewYaw, nose, Ease(dt, viewLag)) : nose;
                 orbitYaw = init ? Mathf.LerpAngle(orbitYaw, nose, Ease(dt, orbitLag)) : nose;
+                next = nose;
                 float scale = preset == Preset.Close ? closeScale : preset == Preset.Far ? farScale : 1f;
                 h = height * scale; d = distance * scale;
                 wantFov = Mathf.Min(maxFov, fov + fovPerKmh * sim.speed * 3.6f);
             }
             shownFov = init ? Mathf.Lerp(shownFov, wantFov, Ease(dt, 0.25f)) : wantFov;
-            init = true;
             if (cam != null) cam.fieldOfView = shownFov;
 
-            var p = target.RenderPosition - Quaternion.Euler(0f, orbitYaw, 0f) * Vector3.forward * d + Vector3.up * h;
+            // the simulation counts angles to the left, from east; Unity to the right, from north
+            var at = target.RenderPosition; var drive = target.Session;
+            if (!init) arm.Reset();
+            arm.Update(drive.track, drive.track.Query(at.x, at.z, drive.q.index), at.x, at.z, sim.vx, sim.vy,
+                (90f - orbitYaw) * Mathf.Deg2Rad, (90f - next) * Mathf.Deg2Rad, d, dt);
+            float turn = -arm.Turn * Mathf.Rad2Deg;
+            init = true;
+
+            var p = at - Quaternion.Euler(0f, orbitYaw + turn, 0f) * Vector3.forward * (d * arm.Share) + Vector3.up * (h * arm.Share);
             float deep = menuFraming ? 0f : Mathf.Clamp01((sim.DriftDeg - 38f) / 20f) * Mathf.Clamp01(sim.speed / 20f);
             if (deep > 0f)
                 p += new Vector3(Mathf.PerlinNoise(Time.time * 23f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 21f) - 0.5f, 0f) * (shakeAmount * deep);
-            transform.SetPositionAndRotation(p, Quaternion.Euler(menuFraming ? PitchFor(menu, shownFov) : pitch, viewYaw, 0f));
+            transform.SetPositionAndRotation(p, Quaternion.Euler(menuFraming ? PitchFor(menu, shownFov) : pitch, viewYaw + turn, 0f));
         }
     }
 }

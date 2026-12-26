@@ -10,7 +10,6 @@ namespace Slipline
     public class RunResult
     {
         public GameMode mode;
-        public LevelId level;
         public bool finished;
         public string reason;
         public long score, previousBest;
@@ -23,24 +22,24 @@ namespace Slipline
 
     /// <summary>
     /// The game: builds the scene at startup (the scene file only holds this component), and runs the
-    /// flow menu → countdown → run → results. Modes:
-    ///  - Endless: a new procedural road every run; the run ends when you leave the road.
-    ///  - Start to finish (Sprint): the same 3 km course every time, with a finish line.
-    /// The menu shows the selected car drifting down a road on its own.
+    /// flow menu → countdown → run → results. Everything happens on one map, a closed road through a town. Modes:
+    ///  - Endless: lap after lap until a crash.
+    ///  - Start to finish (Sprint): one lap against the clock.
+    /// Behind the menu the car drifts through the town on its own, in a series of scenes.
     /// </summary>
     public class GameManager : MonoBehaviour
     {
         public enum State { Menu, Playing, Paused, Ending, Results }
 
-        public const int SprintSeed = 20261222;
-        public const float SprintLength = 3000f;
+        /// <summary>Metre of the lap where a run starts: just before the line.</summary>
         const float StartS = 5f;
+        /// <summary>The town is there at least this far around the car when a scene opens; the rest follows (m).</summary>
+        const float BuiltAhead = 260f;
 
         public VehicleTuning tuning;
 
         public State state { get; private set; } = State.Menu;
         public GameMode mode = GameMode.Endless;
-        public LevelId level = LevelId.Countryside;
         public DriftRun Run { get; private set; }
         public RunResult LastResult { get; private set; }
         public VehicleController Car => car;
@@ -58,13 +57,18 @@ namespace Slipline
         public GameSfx Sfx => sfx;
         ChaseCamera chase;
         SceneLook look;
-        RoadBuilder road;
+        TownWorld town;
         TyreEffects fx;
-        GameObject markers;
         GameUI ui;
         DevHud dev;
         float endTimer;
-        int menuSeed;
+        int scene = -1, resets;
+        float dark = 1f; // how far the picture is faded out (1 = black)
+        bool cutting;    // fading out, for the next scene behind the menu
+
+        public float LapLength => town.Road.Lap;
+        /// <summary>Who made the map data; has to be shown in the game.</summary>
+        public string MapNotes => town.Notes;
 
         void Awake()
         {
@@ -87,7 +91,7 @@ namespace Slipline
             if (tuning == null) tuning = VehicleTuning.CreateDefault();
             var save = SaveSystem.Data;
             mode = (GameMode)Mathf.Clamp(save.mode, 0, 1);
-            level = (LevelId)Mathf.Clamp(save.level, 0, Levels.All.Length - 1);
+            town = TownWorld.Create();
 
             // car
             var carGo = new GameObject("Car");
@@ -126,40 +130,54 @@ namespace Slipline
             ui.Init(this);
             ApplySettings();
             EnterMenu();
+            // what the paint reflects: the street behind the car, so that the car itself is not in the picture
+            var track = car.Session.track; float s = car.Session.q.s - 14f;
+            var p = track.PointAt(s);
+            look.Reflect(new Vector3(p.x, track.Z(s) + 1.6f, p.y));
         }
 
         // ------------------------------------------------------------------------------------
         // World
 
-        public PillarField Pillars { get; private set; }
-
-        void BuildWorld(TrackPath track, float startS, float startSpeed, LevelId lvl, float runAhead = 0f)
+        /// <summary>Puts the car on the road at a metre of the lap, as a fresh start: no smoke, marks or run left over.</summary>
+        void Place(TrackPath track, float s, float speed)
         {
-            if (road != null) Destroy(road.gameObject);
             if (fx != null) Destroy(fx.gameObject);
-            if (markers != null) Destroy(markers);
             Run = null;
-            car.Init(track, startS, startSpeed);
-            // car park: concrete beyond the lane (no grass slowdown), and pillars to avoid
-            Pillars = lvl == LevelId.CarPark ? new PillarField(track) : null;
-            if (Pillars != null)
-            {
-                // no road: the whole deck is drivable up to the barriers at the back of the bays
-                car.Session.grassGrip = 1f; car.Session.grassDrag = 0f;
-                car.Session.grassMargin = 5.6f; car.Session.offRoadLimit = 6.2f;
-            }
-            road = new GameObject("Road").AddComponent<RoadBuilder>();
-            road.Init(track, car.transform, lvl, Pillars);
-            if (runAhead > 0f) car.RunAhead(runAhead);
-            look.SetLevel(lvl);
-            road.BuildAll(car.Session.q.s);
+            car.Init(track, s, speed);
+            var entry = CarCatalog.Get(CarIndex);
+            car.Session.bodyLength = entry.length; car.Session.bodyWidth = entry.width;
+            town.BuildAround(s, BuiltAhead);
             fx = TyreEffects.Create(car);
             chase.Snap();
+            cutting = false; dark = 1f; // and fade in
         }
 
         void LateUpdate()
         {
-            if (car != null && car.Session != null && road != null) road.Refresh(car.Session.q.s);
+            if (car != null && car.Session != null) town.LookFrom(car.Session.q.s);
+        }
+
+        void OpenScene(int k)
+        {
+            scene = k % ShowReel.Scenes.Length;
+            var track = town.Road.Drive();
+            Place(track, ShowReel.Scenes[scene].from, ShowReel.StartSpeed(car.tuning.parameters, track, scene));
+        }
+
+        /// <summary>One scene after another behind the main menu. In the garage and the other screens the car just drives on.</summary>
+        void PlayScenes()
+        {
+            if (!cutting && ui.OnMainMenu && car.Session.q.s > ShowReel.Scenes[scene].to) cutting = true;
+            if (cutting && dark >= 1f) OpenScene(scene + 1);
+        }
+
+        /// <summary>Fades the picture in, or out before a cut.</summary>
+        void Fade()
+        {
+            const float seconds = 0.35f;
+            dark = Mathf.MoveTowards(dark, cutting ? 1f : 0f, Mathf.Min(Time.unscaledDeltaTime, 0.05f) / seconds);
+            ui.SetFade(dark);
         }
 
         // ------------------------------------------------------------------------------------
@@ -182,12 +200,11 @@ namespace Slipline
         public void EnterMenu()
         {
             Time.timeScale = 1f;
-            menuSeed = UnityEngine.Random.Range(1, int.MaxValue);
             car.showDriving = true;
             car.botDriving = false;
             car.controlsEnabled = true;
             car.respawnWhenOffRoad = true;
-            BuildWorld(ShowRoad.Create(menuSeed), StartS, ShowRoad.StartSpeed, LevelId.Countryside, 2.5f); // opens mid-drift
+            OpenScene(scene + 1);
             steering.inputEnabled = false;
             steering.Release();
             SetState(State.Menu);
@@ -200,36 +217,16 @@ namespace Slipline
             SaveSystem.Save();
         }
 
-        public void SelectLevel(LevelId l)
+        public void StartRun()
         {
-            level = l;
-            SaveSystem.Data.level = (int)l;
-            SaveSystem.Save();
-        }
-
-        public void StartRun() => StartRun(mode, level);
-
-        public void StartRun(GameMode m, LevelId lvl)
-        {
-            SelectMode(m);
-            SelectLevel(lvl);
-            var info = Levels.Get(lvl);
             Time.timeScale = 1f;
             sfx.ResetCountdown();
-            float finishS = 0f;
-            TrackPath track;
-            if (m == GameMode.Sprint)
+            Place(town.Road.Drive(), StartS, 0f);
+            resets = 0;
+            Run = new DriftRun(mode, car.Session, StartS, mode == GameMode.Sprint ? TownRoad.Line + LapLength : 0f)
             {
-                track = ProceduralCourse.Sprint(info.sprintSeed, StartS + SprintLength, info.style);
-                finishS = StartS + SprintLength;
-                track.Ensure(finishS + 60f);
-            }
-            else track = ProceduralCourse.Endless(UnityEngine.Random.Range(1, int.MaxValue), 7000f, info.style);
-
-            BuildWorld(track, StartS, 0f, lvl);
-            markers = CourseMarkers.Create(track, StartS + 2.5f, m == GameMode.Sprint ? finishS : -1f);
-
-            Run = new DriftRun(m, car.Session, StartS, finishS) { pillars = Pillars };
+                lapLength = LapLength, lineS = TownRoad.Line,
+            };
             var entry = CarCatalog.Get(CarIndex);
             Run.SetBody(entry.length, entry.width);
             car.Session.AfterStep = () => Run.Step(DriveSession.Dt);
@@ -241,7 +238,7 @@ namespace Slipline
             SetState(State.Playing);
         }
 
-        public void Restart() => StartRun(mode, level);
+        public void Restart() => StartRun();
 
         public void Pause()
         {
@@ -264,9 +261,18 @@ namespace Slipline
         void Update()
         {
             ReadKeys();
+            if (state == State.Menu) PlayScenes();
+            Fade();
             if (state == State.Playing && Run != null)
             {
                 car.controlsEnabled = Run.Controllable;
+                if (Run.resets != resets) // crashed on the way to the finish: back on the road
+                {
+                    resets = Run.resets;
+                    sfx.Crash();
+                    chase.Snap();
+                    dark = 0.9f;
+                }
                 sfx.Countdown(Run.countdown, Run.phase == RunPhase.Countdown);
                 if (Run.Over)
                 {
@@ -301,13 +307,12 @@ namespace Slipline
         {
             Time.timeScale = 1f;
             var r = Run;
-            var rec = SaveSystem.Records(r.mode, level);
+            var rec = SaveSystem.Records(r.mode);
             var entry = CarCatalog.Get(CarIndex);
             long prevBestAny = SaveSystem.BestAnyMode;
             var res = new RunResult
             {
                 mode = r.mode,
-                level = level,
                 finished = r.phase == RunPhase.Finished,
                 reason = r.endReason,
                 score = r.scorer.total,
@@ -322,7 +327,7 @@ namespace Slipline
                 carName = entry.displayName,
             };
             float prevBestTime = rec.bestTime;
-            res.rank = SaveSystem.AddRun(r.mode, level, new ScoreEntry
+            res.rank = SaveSystem.AddRun(r.mode, new ScoreEntry
             {
                 score = res.score, car = entry.displayName, distance = res.distance, time = res.time,
                 bestMult = res.bestMult, date = DateTime.Now.ToString("d MMM yyyy"),

@@ -5,6 +5,7 @@ import sys
 import time
 
 import numpy as np
+import shapely
 import shapely.geometry as sg
 
 import base
@@ -81,17 +82,22 @@ def main():
     yards.borders()
     log("hedges and fences")
     yards.plant()
-    log(len(yards.trees), "trees and bushes")
+    near = shapely.distance(town["line"], shapely.points(yards.trees[:, :2])) < 25
+    yards.trees[~near, 5] += len(trees.KINDS)  # trees away from the road are simple models
+    log(len(yards.trees), "trees and bushes,", int(near.sum()), "of them near the road")
     n = len(loop["p"])
     models = [trees.model(k) for k in trees.KINDS] + [trees.model(k, 0.3) for k in trees.KINDS] + street.gate_models
     gates = [(2 * len(trees.KINDS) + i, *g["at"], 0.0, g["start"] % n, g["end"] % n) for i, g in enumerate(street.gates)]
     p = loop["p"]
     lp = dict(x=p[:, 0], y=p[:, 1], heading=loop["heading"], k=loop["k"], half=loop["half"], z=terrain.ground(p[:, 0], p[:, 1]))
     lp["roomL"], lp["roomR"] = room.room(loop, solid, street.gates)
-    for name in ("roomL", "roomR"):
+    tall = [s.outline for s in solids if town["line"].distance(s.outline) < 20] + list(room.crowns(yards.trees, [trees.WIDTH[k] for k in trees.KINDS] * 2))
+    lp["tallL"], lp["tallR"] = room.sight(loop, tall)
+    lp["hardL"], lp["hardR"] = np.maximum(street.reach - loop["half"], 0.35)
+    for name in ("roomL", "roomR", "tallL", "tallR"):
         v = lp[name]
-        log(name, "min %.2f m, median %.2f m, tight places:" % (v.min(), np.median(v)), [(int(i), round(float(v[i]), 1)) for i in np.flatnonzero((v < 1.6) & (np.roll(v, 1) >= 1.6))])
-    export.write(os.path.join(WORK, "town.bytes"), bag, lp, yards.trees, models, gates, room.profile(loop, terrain, town["areas"]["asphalt"]))
+        log(name, "min %.2f m, median %.2f m, tight places:" % (v.min(), np.median(v)), [(int(i), round(float(v[i]), 1)) for i in np.flatnonzero((v < 1.8) & (np.roll(v, 1) >= 1.8))])
+    export.write(os.path.join(WORK, "town.bytes"), bag, lp, yards.trees, models, gates, room.profile(loop, terrain, town["areas"]["asphalt"]), PLACE.get("notes", ""))
     log("written")
 
 
