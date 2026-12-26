@@ -21,10 +21,12 @@ it the finished map in the game still works; only rebuilding needs it.
 | `title` | name on the start gantry and on the town sign |
 | `towers` | names of buildings on the horizon that have a shape of their own: `tv`, `pyramid` or `mast` |
 | `notes` | credits for the map data; the game shows them in Settings |
+| `survey` | optional: address and name of the state survey's coverages, `{"dgm1": [url, name], "dop": [url, name]}` |
 
 | Script | Does |
 |---|---|
 | `fetch.py` | downloads the free map (Overture Maps, made from OpenStreetMap and others) |
+| `fetch_official.py` | downloads the state survey's heights and aerial photos into `work/dgm1/` and `work/dop/` (see "Better data") |
 | `streets.py`, `space.py`, `regions.py` | the smooth lap, wide enough for drifting; moves houses aside where that needs room |
 | `terrain.py`, `heights_official.py`, `ground.py` | heights, smooth along and across the streets; kerbs |
 | `solids_free.py`, `solids_official.py`, `houses.py` | shapes of the houses, their roofs, windows, doors and chimneys |
@@ -49,7 +51,9 @@ dissolve where they stand between the camera and the car. Everything else beside
 the houses get their real walls, heights and roofs from them (`solids_official.py`); if `work/dgm1/` holds DGM1 files (.xyz,
 .asc or .tif), the ground is made from them, and from the free height tiles only where they end (`heights_official.py`); if
 `work/dop/` holds aerial photos (DOP20), every roof gets the one of the game's colours that is most like the real one
-(`photo_official.py`). No picture itself ends up in the game. Add the survey's credit to `notes`.
+(`photo_official.py`). No picture itself ends up in the game. `python fetch_official.py` downloads the heights and the photos
+from the survey's web coverage services, which cut them to any box; tested only against a simulated service so far. Add the
+survey's credit to `notes`.
 
 **Licences:** the map data is under the ODbL: © OpenStreetMap contributors, Overture Maps Foundation. The heights are the
 Terrain Tiles on AWS (Mapzen), produced using Copernicus data and information funded by the European Union (EU-DEM layers). `town.bytes` is a database
