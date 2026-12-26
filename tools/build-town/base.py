@@ -8,6 +8,7 @@ import shapely
 import shapely.geometry as sg
 
 import regions
+import solids_official
 import streets
 import terrain
 from common import WORK, features
@@ -21,10 +22,21 @@ def build():
     loop = streets.loop_line()
     line = sg.LineString(np.vstack([loop["p"], loop["p"][:1]]))
     shapely.prepare(line)
-    buildings = [(q, p) for g, p in features("building") for q in regions.polygons(g) if q.area > 10 and line.distance(q) < AROUND]
+    official = os.path.isdir(solids_official.FOLDER)
+    if official:
+        buildings = solids_official.read(lambda g: line.distance(g) < AROUND)
+    else:
+        buildings = [(q, p) for g, p in features("building") for q in regions.polygons(g) if q.area > 10 and line.distance(q) < AROUND]
     space = Space(loop)
-    placed = space.fit([b[0] for b in buildings])
-    town = dict(loop=loop, line=line, buildings=[(space.move(g), p) for g, (_, p) in zip(placed, buildings) if g is not None])
+    placed = []
+    for (was, p), g in zip(buildings, space.fit([b[0] for b in buildings])):
+        if g is None:
+            continue
+        if official:  # its walls and roofs go with it
+            aside = np.subtract(g.centroid.coords[0], was.centroid.coords[0])
+            p = solids_official.move(p, lambda q: space(q + aside))
+        placed.append((space.move(g), p))
+    town = dict(loop=loop, line=line, buildings=placed, official=official)
     town["sides"] = [(space(q), w, c, n) for q, w, c, n in streets.side_streets(loop)]
     town["areas"] = regions.streets(loop, town["sides"])
     for kind in ("land_use", "land", "water", "infrastructure"):

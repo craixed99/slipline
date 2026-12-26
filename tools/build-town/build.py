@@ -13,6 +13,7 @@ import export
 import horizon
 import room
 import solids_free
+import solids_official
 import trees
 from common import PLACE, WORK, local
 from ground import Ground
@@ -57,7 +58,7 @@ def main():
     x, y, r = PLACE["old_town"]
     old_town = sg.Point(local([x, y])).buffer(r)
     bag = Bag()
-    solids = solids_free.solids(town["buildings"], terrain)
+    solids = (solids_official if town["official"] else solids_free).solids(town["buildings"], terrain)
     houses = Builder(bag, terrain, loop, solids, old_town)
     houses.all()
     log(len(solids), "houses,", len(houses.doors), "doors")

@@ -27,7 +27,7 @@ it the finished map in the game still works; only rebuilding needs it.
 | `fetch.py` | downloads the free map (Overture Maps, made from OpenStreetMap and others) |
 | `streets.py`, `space.py`, `regions.py` | the smooth lap, wide enough for drifting; moves houses aside where that needs room |
 | `terrain.py`, `ground.py` | heights, smooth along and across the streets; kerbs |
-| `solids_free.py`, `houses.py` | shapes of the houses, their roofs, windows, doors and chimneys |
+| `solids_free.py`, `solids_official.py`, `houses.py` | shapes of the houses, their roofs, windows, doors and chimneys |
 | `layout.py`, `yards.py`, `trees.py` | gardens, driveways, fields, hedges, fences, walls, trees |
 | `street.py`, `props.py` | markings, signs, lamps, bus stops, parked cars, barriers across the side streets |
 | `horizon.py` | what can be seen beyond the town: the hills and the towers of the next city, in their true directions |
@@ -45,8 +45,9 @@ stand in it are moved or cut back, and all side streets are closed.
 dissolve where they stand between the camera and the car. Everything else beside the road is kept out of the camera's way by
 `room.py`.
 
-**Better data:** if `work/dgm1.npz` exists (official heights in a 1 m grid), `terrain.py` uses it instead of the free height
-tiles.
+**Better data:** the state surveys publish 3D buildings (LoD2) and heights (DGM1). If `work/lod2/` holds LoD2 files in CityGML,
+the houses get their real walls, heights and roofs from them (`solids_official.py`); if `work/dgm1.npz` exists, the ground is
+made from it instead of the free height tiles. Their licence asks for another credit in `notes`.
 
 **Licences:** the map data is under the ODbL: © OpenStreetMap contributors, Overture Maps Foundation. The heights are the
 Terrain Tiles on AWS (Mapzen), produced using Copernicus data and information funded by the European Union (EU-DEM layers). `town.bytes` is a database
