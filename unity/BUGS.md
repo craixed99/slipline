@@ -199,6 +199,7 @@ Updated with every milestone. Newest first within each section.
 - Every build is played by a real browser before it goes online (`tools/check-build.mjs`, job `browser-check`): it drives, opens the
   menus, turns the car in the garage, and fails on any error message, on a picture that does not change or on text that does not fit.
   The pictures are in the job's log; `node tools/check-build.mjs --from-log <log> <folder>` takes them out.
+  The same check plays a game that is already online: `node tools/check-build.mjs <address> <folder> screens`.
 - A build of another branch runs the same checks and more pictures, but is not published:
   `gh workflow run deploy.yml --ref <branch>`.
 - It uses a computer's browser with software rendering: it says nothing about speed or about Safari.

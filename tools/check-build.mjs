@@ -1,6 +1,6 @@
 // Plays a finished Unity web build in a browser, before it may go live:
 //
-//   node tools/check-build.mjs <folder with index.html> [folder for pictures] [what to look at]
+//   node tools/check-build.mjs <folder with index.html, or the address of a game that is online> [folder for pictures] [what to look at]
 //
 //   play              (default) it has to load, reach the menu, start a run and show a moving picture of the town
 //   screens           garage (the car has to stand still and to follow a finger), settings, records, countdown, pause, a crash
@@ -18,6 +18,7 @@ import { extname, join, resolve } from "node:path";
 // node tools/check-build.mjs --from-log <log file> <folder>: takes the pictures out of a build's log again
 if (process.argv[2] === "--from-log") picturesFromLog(process.argv[3], process.argv[4]);
 
+const online = /^https?:/.test(process.argv[2]) && process.argv[2];
 const root = resolve(process.argv[2]), pictures = resolve(process.argv[3] || "build-pictures");
 const [what, from, count] = (process.argv[4] || "play").split(":");
 const require = createRequire(import.meta.url);
@@ -100,7 +101,7 @@ const tell = (method, value) => page.evaluate(([m, v]) => window.game.SendMessag
 
 const t0 = Date.now();
 try {
-  await page.goto(`http://127.0.0.1:${server.address().port}/`, { timeout: 60000 });
+  await page.goto(online || `http://127.0.0.1:${server.address().port}/`, { timeout: 60000 });
   await page.waitForFunction(() => getComputedStyle(document.querySelector("#loading")).display === "none", null, { timeout: 240000 });
   console.log(`loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await drawn(10);
