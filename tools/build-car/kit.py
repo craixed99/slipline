@@ -233,6 +233,42 @@ def sweep(path, sec, nrm, closed=False, caps=True, scale=None):
     return V, T
 
 
+BADGES = True  # the maker's rings are a trademark: set this to False before the game is sold or put in a store
+
+
+def four_rings(at, width, height, band, rise, foot, n=36, seg=3):
+    """the maker's sign: four rings in a row, each passing over its neighbour at one crossing and under it at the other.
+    at(u, v, d) gives the point u across, v up and d out of the surface; band = width of a ring, rise = its height above the
+    surface, foot = how far it reaches into it. -> list of (V, T), one per ring"""
+    if not BADGES:
+        return []
+    r = (height - band) / 2
+    step = (width - height) / 3
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    t = np.linspace(0, np.pi, 2 * seg + 1)
+    sec = np.stack([-band / 2 * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** 0.8, rise * (0.35 + 0.65 * np.sin(t))], 1)
+    sec = np.concatenate([[(-band / 2, -foot)], sec, [(band / 2, -foot)]])
+    c = np.arccos(step / 2 / r)  # where the rings cross
+    lift = np.zeros(n)
+    for m, s in ((c, 1), (np.pi - c, -1), (np.pi + c, 1), (-c, -1)):  # over, under, over, under
+        q = np.abs((a - m + np.pi) % (2 * np.pi) - np.pi) / 0.42
+        lift += s * np.where(q < 1, np.cos(np.pi / 2 * np.minimum(q, 1)) ** 2, 0)
+    out = []
+    for i in range(4):
+        R = r + sec[:, 0]
+        u = (i - 1.5) * step + np.cos(a)[:, None] * R
+        v = np.sin(a)[:, None] * R
+        d = sec[:, 1] + np.where(sec[:, 1] > 0, 1, 0) * 0.24 * rise * lift[:, None]
+        V = at(u.ravel(), v.ravel(), d.ravel())
+        T = grid(n, len(sec), True, False)
+        q = V[T]  # triangles face away from the middle of the band
+        mid = at((i - 1.5) * step + np.repeat(np.cos(a), len(sec)) * r, np.repeat(np.sin(a), len(sec)) * r, np.full(len(V), -foot))
+        if (np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]) * (q.mean(1) - mid[T].mean(1))).sum() < 0:
+            T = T[:, ::-1]
+        out.append((V, T))
+    return out
+
+
 def loft(A, B, closed=True):
     n = len(A)
     return np.concatenate([A, B]), grid(2, n, False, closed)

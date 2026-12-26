@@ -75,6 +75,12 @@ def build(K, PT):
         ),
         angle=40
     )
+    # the maker's rings on the boot lid (size and place measured in three photos)
+    zr_ = 0.937
+    nr = M.normals(U, np.array([[float(xb(U, 0.0, zr_)), 0, zr_]]))[0]
+    at = lambda u, v, d: np.stack([xb(U, u, zr_ + v), u, zr_ + v], 1) + d[:, None] * nr
+    for V, T in four_rings(at, 0.1825, 0.0585, 0.0066, 0.0048, 0.0015, 36):
+        K.add("Chrome", V, T, angle=50)
     # ---- exhaust: two polished pipes in the cut-out
     for yy in (0.3885, 0.4715):
         K.add(

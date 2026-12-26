@@ -258,7 +258,7 @@ yl = lambda y, z: np.stack([xb(U, y, z), y, z], 1)
 bg = L["bootgap"]
 bg = bg[bg[:, 1] >= -0.02]
 bg = np.concatenate(
-    [[[rsC[1][0] + 0.004, rsC[1][1] - 0.004, bg[0, 2] + 0.004]], bg[1:]]
+    [[[rsC[1][0] + 0.004, rsC[1][1] - 0.004, bg[0, 2] + 0.004]], bg[bg[:, 0] < rsC[1][0] - 0.06]]
 )  # starts at the corner of the rear screen
 gaps = [onsurf(L["gapA"]), onsurf(L["gapB"]), onsurf(L["gapC"]), onsurf(L["bonnetgap"]), onsurf(bg)]
 d = _dist(Qa, *seg(gaps))

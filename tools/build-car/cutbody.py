@@ -1,6 +1,7 @@
 # meshes the outer panels and cuts them along the measured lines -> parts.npz (left half, y >= 0)
 import sys, time, pickle
 from surfaces import *
+from kit import bis, _tri
 from skimage.measure import marching_cubes
 import mesh as M
 
@@ -65,7 +66,71 @@ def screen(top, sd, bot, r):
 
 
 wsO, wsC = screen(L["wscreentop"], L["wscreenside"], L["cowl"], 0.022)
-rsO, rsC = screen(L["rscreentop"], L["rscreenside"], L["rscreenbot"], 0.022)
+
+
+# rear screen: straight sides, and an even curve along the top and where the glass meets the boot lid
+RS_TOP = -2.405  # its upper edge in the middle
+
+
+def rear_lines():
+    y = np.linspace(0, 0.60, 16)
+    top = np.stack([RS_TOP + 0.030 * (y / 0.495) ** 2, y], 1)
+    f = lambda x: rearscreen(SF["U"]["D"](x, y), y) - x
+    bot = np.stack([bis(f, np.full(16, -2.80), np.full(16, -3.25)), y], 1)
+    x0, x1 = np.interp(0.495, y, top[:, 0]), np.interp(0.592, y, bot[:, 0])
+    t = np.linspace(0, 1, 12)
+    return top, np.stack([x0 + (x1 - x0) * t, 0.495 + (0.592 - 0.495) * t], 1), bot
+
+
+rsO, rsC = screen(*rear_lines(), 0.022)
+
+
+def rear_pane(F, inset=0.027):
+    "left half of the rear screen: one clean pane through the edge of its opening -> black border, clear glass"
+    import shapely.geometry as sg
+
+    def terms(x, y):
+        q, w = x + 2.7, y * y
+        return np.stack([q**0, q, q * q, q**3, w, w * q, w * w], 1)
+
+    e = resample(rsO, 240, closed=True)
+    z = bis(lambda z: F(np.stack([e[:, 0], np.abs(e[:, 1]), z], 1)), np.full(240, 0.45), np.full(240, 1.6))
+    c = np.linalg.lstsq(terms(*e.T), z, rcond=None)[0]
+    print("  rear pane: %.1f mm off the edge of its opening at most" % (1e3 * np.abs(terms(*e.T) @ c - z).max()))
+    half = sg.box(-4, 0, 0, 2)
+    pg = sg.Polygon(rsO)
+    inner = pg.buffer(-inset, join_style=1, quad_segs=6)
+
+    def chain(k):  # its outline from the middle of the top round the side to the middle of the bottom
+        q = np.array(k.intersection(half).exterior.coords)[:-1]
+        m = np.where(q[:, 1] < 1e-7)[0]
+        q = np.roll(q, -m[1] if m[1] == m[0] + 1 else -m[0], 0)
+        q[[0, -1], 1] = 0
+        q = np.array(sg.LineString(q).simplify(0.0002).coords)
+        return q if q[0, 0] > q[-1, 0] else q[::-1]
+
+    o, i = chain(pg), chain(inner)
+    n, m = len(o), len(i)
+    k = np.arange(n + m - 1)
+    seg = np.concatenate([np.stack([k, k + 1], 1)[k != n - 1], [(0, n), (n - 1, n + m - 1), (n, n + m - 1)]])
+    r = _tri.triangulate(dict(vertices=np.concatenate([o, i]), segments=seg), "pq20a0.003Q")
+    P, T = r["vertices"], r["triangles"].astype(np.int64)
+    a = P[T]
+    d = (a[:, 1] - a[:, 0])[:, ::-1] * (a[:, 2] - a[:, 0])
+    T[d[:, 1] - d[:, 0] < 0] = T[d[:, 1] - d[:, 0] < 0][:, ::-1]
+    q, y = P[:, 0] + 2.7, P[:, 1]
+    V = np.stack([P[:, 0], y, terms(P[:, 0], y) @ c], 1)
+    N = unit(np.stack([-(c[1] + 2 * c[2] * q + 3 * c[3] * q * q + c[5] * y * y), -2 * y * (c[4] + c[5] * q + 2 * c[6] * y * y), 0 * q + 1], 1))
+    import shapely
+
+    clear = shapely.contains_xy(inner, *P[T].mean(1).T)
+    out = []
+    for s in (~clear, clear):
+        k = np.unique(T[s])
+        m = np.zeros(len(P), int)
+        m[k] = np.arange(len(k))
+        out.append((V[k], m[T[s]], N[k]))
+    return out
 XY2 = lambda P: P[:, [0, 1]]
 
 
@@ -176,8 +241,7 @@ if __name__ == "__main__":
     take("glassQ", body, V, T, I["gQ"])
     take("wsborder", body, V, T, I["ws"] & ~I["wsG"])
     take("wsglass", body, V, T, I["wsG"])
-    take("rsborder", body, V, T, I["rs"] & ~I["rsG"])
-    take("rsglass", body, V, T, I["rsG"])
+    PARTS["rsborder"], PARTS["rsglass"] = rear_pane(body)
     take("grillehole", body, V, T, I["gr"])
     # --- front bumper
     V, T = mesh(fb, (0.12, -0.03, 0.17), (1.02, 0.95, 0.66), H_ * 0.9)

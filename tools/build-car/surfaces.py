@@ -78,21 +78,42 @@ def U(P, plain=False):
     return f if plain else f - bulge(x, y, z)
 
 
+# ---- rear screen
+# The measured glass is bowed: at equal height its middle lies 18 to 23 cm behind its edges. The game's camera looks down on
+# the car, and from there that reads as a bent window. The owner wants it straight, so this one is an even, shallower bow;
+# the difference is shared, the middle comes forward and the edges go back by 4 cm each.
+RS_Y = 0.55  # half width at which the bow is given
+
+
+def _rs(y):  # measured line at one width as a parabola over the height
+    z = np.linspace(1.03, 1.32, 15)
+    return np.polyfit(z - 1.175, SF["H"]["RS"](z, np.full(15, y)), 2)
+
+
+RS_MID = 0.5 * (_rs(0.0) + _rs(RS_Y))
+
+
+def rearscreen(z, y):
+    bow = 0.1245 - 0.144 * (z - 1.175)
+    return np.polyval(RS_MID, z - 1.175) + bow * ((y / RS_Y) ** 2 - 0.5)
+
+
 def H(P):
     x, y, z = P[:, 0], np.abs(P[:, 1]), P[:, 2]
     s = SF["H"]
     a = y - s["S"](x, z)
     b = z - s["R"](x, y)
     c = (x - s["WS"](z, y)) * 0.55
-    d = (s["RS"](z, y) - x) * 0.45
+    d = (rearscreen(z, y) - x) * 0.45
     kr = np.where(x > -1.7, 0.13 - 0.01 * ss(-x, 1.05, 1.5), 0.12 + 0.02 * ss(-x, 1.9, 2.35))
     return smax(smax(smax(a, c, 0.055), d, 0.09), b, kr)
 
 
 def upper(P):
-    x = P[:, 0]
+    x, y = P[:, 0], np.abs(P[:, 1])
     zc = 0.86 + 0.13 * ss(-x, 1.6, 2.9)
-    k = 0.03 + 0.09 * ss(-x, 2.45, 2.95) * (1 - ss(-x, 3.05, 3.3))
+    # the pillar flows into the shoulder; the glass meets the boot lid at an angle
+    k = 0.03 + 0.09 * ss(-x, 2.50, 3.00) * (1 - ss(-x, 3.10, 3.35)) * ss(y, 0.40, 0.62)
     return smin(U(P), np.maximum(H(P), zc - P[:, 2]), k)
 
 

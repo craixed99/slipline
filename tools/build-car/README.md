@@ -9,8 +9,12 @@ tools/build-car/build.sh          # writes unity/Assets/Slipline/Resources/Slipl
 
 **The shape** is in `shape.json`: smooth surfaces and the outlines of windows, lamps and panel gaps, in metres.
 They were fitted to published dimensions and to points measured in photographs of a mid-nineties German sedan.
-No photograph, manufacturer logo or badge is in this folder or in the model. The garage shows the real model name
-because the owner wants it (private project); give the car its own name in `src/cars/cars.ts` before a public release.
+No photograph is in this folder. The rear window is the one part that differs on purpose: the real glass is bowed by
+20 cm, which looks bent from the game's high camera, so the owner wanted it straight (`rearscreen` in `surfaces.py`).
+
+**Name and badge:** the garage shows the real model name, and the maker's rings are on the grille, the boot lid and the
+wheel caps, because the owner wants them (private project). Both are trademarks: before the game is sold or put in a
+store, set `BADGES = False` in `kit.py`, build the model again, and give the car its own name in `src/cars/cars.ts`.
 
 | Script | Builds |
 |---|---|

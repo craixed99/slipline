@@ -251,7 +251,7 @@ def build(K):
             else T[:, ::-1]
         )
         K.add("Chrome", V + [c[0], 0, c[1]], T, angle=25)
-    # centre cap with an own emblem
+    # centre cap with the maker's rings
     for mat, prf, an in (
         (
             "Chrome",
@@ -270,10 +270,9 @@ def build(K):
         a = V[T]
         T = outward(V, T)
         K.add(mat, V, T, angle=an)
-    for sg in (1, -1):
-        o = np.array([(0, 0.0125), (0.0150 * sg, -0.0035), (0.0150 * sg, -0.0095), (0, 0.0060)])
-        V = np.stack([o[:, 0], 0 * o[:, 0] + Y + 0.0036, o[:, 1]], 1)
-        K.add("Chrome", V, outward(V, np.array([(0, 1, 2), (0, 2, 3)])))
+    dome = lambda r: np.interp(r, [0, 0.015, 0.0268], [Y + 0.0030, Y + 0.0026, Y + 0.0014])
+    for V, T in four_rings(lambda u, v, d: np.stack([u, dome(np.hypot(u, v)) + d, v], 1), 0.0400, 0.0134, 0.0019, 0.0009, 0.0006, 20, 1):
+        K.add("Chrome", V, T, angle=60)
 
 
 def brake(K, front=True):

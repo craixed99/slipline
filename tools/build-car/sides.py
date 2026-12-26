@@ -73,7 +73,7 @@ def build(K, PT):
         mirror=True
     )
     # black strips on the roof
-    l = L["roofseam"]
+    l = np.concatenate([L["roofseam"], [[rsC[0][0] - 0.026, rsC[0][1] + 0.021, 0]]])  # past the corner of the rear screen
     l = resample(l, 26)
     P = l.copy()
     P[:, 2] = zt(body, l[:, 0], l[:, 1])
@@ -247,7 +247,7 @@ def build(K, PT):
         v, t = rbox((0.030, 0.022, 0.012), 0.004, 1)
         K.add("Trim", v + [x, yy, z + 0.002], t, mirror=True)
     # ---- aerial
-    x = float(L["rscreentop"][16, 0]) + 0.075
+    x = RS_TOP + 0.075
     z = float(zt(body, x, 0.0))
     v, t = rbox((0.060, 0.026, 0.018), 0.0085, 2)
     K.add("Trim", v * [1, 1, 1] + [x, 0, z + 0.004], t, angle=60)

@@ -233,6 +233,12 @@ def build(K, PT):
             [(-0.0019, -0.030), (0.0019, -0.030), (0.0024, -0.003), (0.0013, 0), (-0.0013, 0), (-0.0024, -0.003)]
         )
         K.add("Trim", *sweep(pth, sec, (1, 0, 0)), angle=40)
+    # the maker's rings on the slats (size and place measured in three photos)
+    zr_ = 0.654
+    nr = normalsF(body, np.array([[float(xf(body, 0.0, zr_)), 0, zr_]]))[0]
+    at = lambda u, v, d: np.stack([xf(body, u, zr_ + v), u, zr_ + v], 1) + d[:, None] * nr
+    for V, T in four_rings(at, 0.284, 0.0965, 0.0112, 0.0105, 0.0100, 40):
+        K.add("Chrome", V, T, angle=50)
     # ---- intakes
     for k, dep in (("intakeS", 0.042), ("intakeC", 0.050)):
         V, T, N = PT[k]
