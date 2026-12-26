@@ -1,0 +1,47 @@
+# The town
+
+Scripts that build the game's map, `Town/town.bytes` and its six textures, from open map data: the streets, houses, trees,
+fences, waters, railways and heights of a real town, and a closed lap through it.
+
+```bash
+tools/build-town/build.sh     # downloads the map data once, then builds (about 2 minutes on four cores)
+```
+
+**The place** is described in `place.json`, which stays out of the repository because it says where the owner lives. Without
+it the finished map in the game still works; only rebuilding needs it.
+
+| Key | Meaning |
+|---|---|
+| `origin` | longitude, latitude of the middle of the map |
+| `bbox` | west, south, east, north of the area to download |
+| `loop` | points of the lap (longitude, latitude), in driving order; the lap follows the streets between them |
+| `start` | where the lap starts, in metres after the first point |
+| `old_town` | longitude, latitude, radius (m): half-timbered houses and old lamps here |
+| `slow` | names of streets in a 30 km/h zone |
+| `title` | name on the start gantry and on the town sign |
+| `notes` | credits for the map data; the game shows them in Settings |
+
+| Script | Does |
+|---|---|
+| `fetch.py` | downloads the free map (Overture Maps, made from OpenStreetMap and others) |
+| `streets.py`, `space.py`, `regions.py` | the smooth lap, wide enough for drifting; moves houses aside where that needs room |
+| `terrain.py`, `ground.py` | heights, smooth along and across the streets; kerbs |
+| `solids_free.py`, `houses.py` | shapes of the houses, their roofs, windows, doors and chimneys |
+| `layout.py`, `yards.py`, `trees.py` | gardens, driveways, fields, hedges, fences, walls, trees |
+| `street.py`, `props.py` | markings, signs, lamps, bus stops, parked cars, barriers across the side streets |
+| `room.py` | how far the car and the camera can go beside the road |
+| `textures.py`, `atlas.py` | paints all textures; nothing is copied from photographs |
+| `export.py`, `mesh.py` | writes `town.bytes`; the reader is `Core/Town/TownFile.cs` |
+| `preview/shot.js` | pictures of the result without Unity |
+
+**What is real and what is not:** streets, outlines of houses, waters, railways, bus stops, crossings and many trees are where
+the map says. The free map knows the height of very few houses and the colour of almost none, so heights, roofs, windows and
+colours are made up to suit each kind of house. The lap is 8.2 m wide, up to 10.2 m in corners, which is more than most of the real streets have, houses that would
+stand in it are moved or cut back, and all side streets are closed.
+
+**Better data:** if `work/dgm1.npz` exists (official heights in a 1 m grid), `terrain.py` uses it instead of the free height
+tiles.
+
+**Licences:** the map data is under the ODbL: © OpenStreetMap contributors, Overture Maps Foundation. The heights are the
+Terrain Tiles on AWS (Mapzen), produced using Copernicus data and information funded by the European Union (EU-DEM layers). `town.bytes` is a database
+made from them, so it is under the ODbL as well. The credit in `notes` has to stay visible in the game.

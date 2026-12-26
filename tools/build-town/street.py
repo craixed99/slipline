@@ -107,12 +107,12 @@ class Street:
                     continue
                 break
 
-    def stripe(self, a, b, off, w, col=WHITE):
+    def stripe(self, a, b, off, w, col=WHITE, lift=0.014):
         """A line along the loop from metre a to b, at a distance to the left of its middle."""
         i = np.arange(a, b + 1) % self.n
         c = self.p[i] + self.left[i] * off
         if len(c) > 1:
-            self.paint(sg.LineString(c).buffer(w / 2, cap_style="flat"), col)
+            self.paint(sg.LineString(c).buffer(w / 2, cap_style="flat"), col, lift)
 
     def across(self, s, a, b, w, col=WHITE):
         """A bar across the road at metre s, from a to b metres left of the middle, w metres long."""
@@ -175,8 +175,11 @@ class Street:
                 self.across(s - 6, -w, -0.1, 0.45)
                 self.across(s + 6, 0.1, w, 0.45)
         for s in range(0, self.n, 260):  # "30" on the road
-            if L["street"][s] in slow and L["street"][(s + 12) % self.n] in slow and first(s) and first(s + 8):
-                self.thirty(s)
+            for t in (0, 12, -12, 24, -24, 36, -36):  # not where something else is painted
+                i = np.arange(s + t - 7, s + t + 15) % self.n
+                if all(L["street"][k] in slow for k in i) and not busy[i].any() and not big[i].any() and all(first(k) for k in i):
+                    self.thirty(s + t)
+                    break
         for g, c, w, _, own in self.mouths:  # give-way lines at the edge of the main road
             if c in ("service", "track", "footway") or g.length < 4:
                 continue
@@ -188,8 +191,8 @@ class Street:
             if first(s) and not busy[s]:
                 o = rng.choice((-1.6, 1.5, 0.3, -2.4, 2.3))
                 c = self.p[s] + self.left[s] * o
-                self.paint(sg.Point(c).buffer(0.36, 4), (0.36, 0.36, 0.37), 0.010)
-                self.paint(sg.Point(c).buffer(0.29, 4), (0.27, 0.27, 0.28), 0.016)
+                self.paint(sg.Point(c).buffer(0.36, 4), (0.36, 0.36, 0.37), 0.018)
+                self.paint(sg.Point(c).buffer(0.29, 4), (0.27, 0.27, 0.28), 0.023)
         for s in range(3, self.n, 27):
             for side in (-1, 1):
                 i = (s + 13 * (side > 0)) % self.n
@@ -201,7 +204,7 @@ class Street:
             s = rng.randrange(self.n)
             if first(s) and not busy[s]:
                 a, w, o, dark = rng.uniform(2, 14), rng.choice((0.7, 1.0, 1.6, 2.2)), rng.uniform(-2.4, 2.4), rng.uniform(0.80, 0.90)
-                self.stripe(s, s + int(a) + 2, o, w, tuple(v * dark for v in (0.475, 0.478, 0.485)) if rng.random() < 0.6 else (0.53, 0.53, 0.525))
+                self.stripe(s, s + int(a) + 2, o, w, tuple(v * dark for v in (0.475, 0.478, 0.485)) if rng.random() < 0.6 else (0.53, 0.53, 0.525), 0.008)
 
     def passes(self, g, within):
         """Places along the lap that pass the geometry closer than within, one per pass."""
@@ -353,6 +356,7 @@ class Street:
                 s = e + 25
             else:
                 s += 1
+        self.place(props.sign("town"), self.entrance(), -1, 0, 0.3, 6.0, 0.1)
         # street lamps, on alternating sides
         side, s, last = 1, 6, []
         while s < self.n:
@@ -367,6 +371,16 @@ class Street:
                     side = -side
                     break
             s += 29
+
+    def entrance(self, near=70.0):
+        """The metre at which the loop comes from the longest stretch without houses back into the town."""
+        near = np.array([len(self.houses.query(sg.Point(q).buffer(near))) for q in self.p[::10]])
+        open_ = np.r_[near < 8, near < 8]
+        best, run = (0, 0), 0
+        for k, o in enumerate(open_):
+            run = run + 1 if o else 0
+            best = max(best, (run, k))
+        return (best[1] * 10 + 10) % self.n
 
     def shelter(self, s, side):
         for t in (3, -3, 5, -5, 7):
@@ -575,11 +589,17 @@ class Street:
                 if len(q) < 2:
                     continue
                 on = shapely.contains_xy(self.street.buffer(0.5), q[:, 0], q[:, 1])
-                z = self.ground(q[:, 0], q[:, 1]) + np.where(on, -0.115, 0.10)
+                z = self.ground(q[:, 0], q[:, 1]) + np.where(on, -0.13, 0.10)
                 for a in range(0, len(q) - 1, 40):
                     b = min(len(q), a + 41)
                     self.bag.extrude("atlas", q[a:b], z[a:b], [(0.036, 0, 0, 0.5), (0.036, 0.14, 0, 0.8), (-0.036, 0.14, 0, 0.8), (-0.036, 0, 0, 0.5)], 3.0, (0.52, 0.46, 0.42), PLAIN, False)
             line = sg.LineString(c)
+            for part in lines(line.intersection(self.asphalt.intersection(self.line.buffer(60)))):  # panels and grooves in the road
+                self.paint(part.buffer(1.34, cap_style="flat").intersection(self.asphalt), (0.42, 0.42, 0.43), 0.009)
+                for off in (-0.7175, 0.7175):
+                    r = part.parallel_offset(abs(off), "left" if off > 0 else "right")
+                    self.paint(r.buffer(0.09, cap_style="flat").intersection(self.asphalt), (0.17, 0.17, 0.18), 0.016)
+                    self.paint(r.buffer(0.034, cap_style="flat").intersection(self.asphalt), (0.95, 0.94, 0.92), 0.026)
             for s in np.arange(0, line.length, 0.65):
                 p = line.interpolate(s)
                 if self.line.distance(p) > 70 or shapely.contains_xy(self.street, p.x, p.y):

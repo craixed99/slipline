@@ -18,7 +18,7 @@ Updated with every milestone. Newest first within each section.
 - Main menu (with the car driving behind it), garage (car and paint; browsing, stats and unlocks appear as soon
   as the catalogue holds more than one car), settings,
   records (top 10 per mode), pause and results screens. Built from code in `Runtime/UI`.
-- Endless and start-to-finish modes (`ProceduralCourse`, `DriftRun`), drift scoring with multiplier and
+- Endless and start-to-finish modes (`DriftRun`), drift scoring with multiplier and
   chains (`DriftScorer`, ported from the web game). Rules and generator are covered by `CoreTests`.
 - Unverified on a real iPhone: the pause-on-background behaviour.
 
@@ -82,11 +82,7 @@ Updated with every milestone. Newest first within each section.
   (docs/drifto-reference.md); CoreTests replays the recorded thumb movements and compares. What is measured and what
   is our own addition is listed at the end of that document.
 - `SteerBot` is new: it plans 2.5 s ahead with the car's own law. In CoreTests it reacts 0.1 s late, like a quick
-  player, and must finish every level.
-- Corners were widened (see `ProceduralCourse`), so the start-to-finish courses are new. Records made before this
-  date were set on the old courses with the old handling.
-- The camera swings up to about 10 m off the road's centre in a drift. City buildings and trees stand far enough back
-  for the Regular and Close camera; with Far it can still dip behind a building front now and then.
+  player, and must finish the lap.
 - Not yet judged by a person: the spin guard beyond 57° of drift, how the other five cars feel, and whether the
   corners suit a player as well as they suit the bot.
 - Lifting the thumb centres the steering. Whether Drifto does this is unknown.
@@ -94,13 +90,7 @@ Updated with every milestone. Newest first within each section.
 ## Unfinished by design (later stages)
 
 - **Placeholder car (fallback only now):** box body, cylinder wheels; used only if a car model fails to load.
-- **No audio yet** in the Unity version (engine, tyres, UI sounds).
-- **One start-to-finish course** (3 km, fixed seed). The code supports more (`ProceduralCourse.Sprint(seed, length)`).
-- **No obstacles** (cones) or guardrail collisions yet: the rails are visual, and the run ends 4.2 m beyond the
-  road edge.
-- **Finish gantry has no lettering** (chequered banner only).
 - **UI uses uGUI's legacy Text** with the built-in font: crisp enough on phones, but no custom typeface.
-- Road-edge failure is a respawn in the test scene. Walls and rules come in Stage 5.
 - No iOS signing or TestFlight pipeline (Stage 8; needs an Apple Developer account).
 
 ## Sound
@@ -125,7 +115,8 @@ Updated with every milestone. Newest first within each section.
   0.15 s to generate on a desktop CPU; more in the browser (not measured on iPhone yet).
 - Menu buttons click (confirm for Play/Retry/Resume/Select, a lower note for Back/Menu).
 - Settings: Music and Sound, each Off / Quiet / Full.
-- Not yet: wall-hit sounds (no wall collisions yet); only one race track and one menu track.
+- Walls and kerbs: a thud, and a scraping loop as long as the car rubs along a wall.
+- Only one race track and one menu track.
 - Browsers start audio only after the first tap; Unity handles that.
 
 ## Sound playback in the web build (after "sounds buggy: cuts in and out, unrealistic", Home Screen app)
@@ -154,36 +145,26 @@ Updated with every milestone. Newest first within each section.
   WebAssembly.promising/Suspending before the runtime loads, so Unity uses its own fallback. Checked in
   Chrome on the live build: 12 errors without, 0 with, taps work.
 
-## Levels (Countryside, City, Downhill)
+## The town map (26 Dec 2026)
 
-- Play opens a level select; each level has its own course style (`CourseStyle`), fixed start-to-finish
-  seed (`Levels.cs`), scenery, light and records (countryside keeps the original record fields).
-- Downhill: the road has a height profile (`TrackPath.Elevation`, always downhill, ~7% average, 208 m
-  over the 3 km course); gravity along the slope acts on the car (`DriveSession.slopeGravity` 0.85). The
-  physics stays 2D; the car, skid marks, smoke, start/finish lines, rails and scenery follow the height.
-- Bot check (CoreTests): every start-to-finish course is finished without a reset.
-- Road materials are now cached per level and chunk meshes are freed (each run used to make new
-  textures and leak its meshes).
-- Menu background stays on the countryside, on its own road (see "Menu car").
-
-## Car Park level and car-side HUD (Drifto recordings)
-
-- Car Park: an original multi-storey car park with no road: one bare concrete deck, an 11 m aisle between
-  rows of concrete pillars (hazard bands), parking bays with white lines, a low concrete barrier at the
-  back of the bays (the run ends there), painted arrows, a ceiling with light
-  strips, dark indoor light. Right-angle turns round the row ends, U-turns into the next aisle, chicanes.
-- Pillars (`Core/Track/PillarField.cs`; one every 22 m per side, sides staggered, 2.4 m off the lane) are one list for both drawing and the crash check: hitting one
-  ends an endless run ("HIT A PILLAR") or resets the car in start to finish. The inside of tight turns has
-  no pillars (open row ends).
-- HUD: speed (left) and score with multiplier (right) are drawn beside the car and move with it; the top
-  shows only the best score; the current drift's points stay under it.
+- **One map**, a closed lap of 6.1 km through a real town, rebuilt from open map data by `tools/build-town` (read its README for
+  what is real and what is made up). It replaced the four generated levels at the owner's request; their code is in the history up to
+  `ff5e317`.
+- Endless: laps until a crash. Start to finish: one lap. Records start afresh; the old ones stay in the save file, unseen.
+- **Walls stop the car.** Every metre of the lap knows the distance to the first wall, hedge, post or house on both sides
+  (`roomL/R`, at most 6 m). Brushing along one costs speed and the current drift; hitting one hard (`DriveSession.CrashSpeed`) is a crash: the end of an endless
+  run, or back on the road on the way to the finish.
+- Stretches used twice by the lap look different each time: 22 barriers open and close behind the player's back (`TownWorld.LookFrom`).
+- The camera swings out less where a house or tree is in the way (`CameraArm`). It never goes into a house in the tests.
+- The town is one file (12 MB) and one mesh per 128 m tile and layer. The tiles near the car are built first, the rest in the background over the next seconds.
+- `CoreTests` drives six whole laps, two of them with a driver who reacts in 0.18 s.
+- Unmeasured on a phone: frame rate, memory, and how the walls feel in the hand.
 
 ## Menu car (24 Dec 2026)
 
 - The car behind the menu and in the garage used to be driven by the planning bot on a random course. It
   corrected its steering all the time: about 100 reversals and 30 ups and downs of the drift angle per 10 s.
-- Now `Core/Driving/ShowDriver.cs` works out the drift angle each bend needs and holds it, on
-  `Core/Track/ShowRoad.cs`: an endless road of linked bends, drawn from an ideal drift of the reference car.
-  Same handling and controls as in the game (steering only, full throttle). About 2 reversals per 10 s; the
-  held angle varies by about 2 degrees. `CoreTests` ("menu drive") check this with three kinds of car.
+- Now `Core/Driving/ShowDriver.cs` works out the drift angle each bend needs and holds it. Since the town map it shows seven
+  scenes from the lap (`Core/Town/ShowReel.cs`), with a fade between them. Same handling and controls as in the game
+  (steering only, full throttle). `CoreTests` check the scenes: bends held to within 4 degrees, at most 1.5 m from the middle.
 - `ShowDriver` only suits flowing roads. The run-out after a finish and the overlay's Bot still use `SteerBot`.

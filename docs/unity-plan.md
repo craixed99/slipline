@@ -21,19 +21,26 @@ unity/
   Assets/Slipline/
     Core/          engine-free C# (asmdef: noEngineReferences)    ← unit-tested with dotnet
       Physics/     VehicleParams, DriftVehicleSim (handling law measured from Drifto recordings)
-      Track/       TrackPath (clothoid centreline, projection queries), TestCourse
-      Driving/     DriveSession (fixed 120 Hz stepping, surface, off-road), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu, on ShowRoad)
+      Track/       TrackPath (centreline, room beside the road, projection queries), TestCourse
+      Town/        TownFile (reads the map), TownRoad (the closed lap as an endless road), ShowReel (the menu's scenes)
+      Driving/     DriveSession (fixed 120 Hz stepping, surface, walls), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu), CameraArm (keeps the camera out of houses)
+      Game/        DriftRun (rules of a run), DriftScorer
+      Audio/       generated sounds and music, CarSoundModel
     Runtime/       Unity MonoBehaviours (asmdef refs Core + Input System)
       VehicleTuning      ScriptableObject: inspector tuning, live during play
       SliderSteering     one-thumb analog slider (dynamic/fixed), keyboard, gamepad
       VehicleController  runs DriveSession, interpolates, animates suspension and wheels
-      CarRig             PLACEHOLDER car body (Stage 6 replaces it)
-      RoadBuilder        streamed road chunks, kerbs, ground
+      Cars/              CarCatalog, CarVisual (the model: paint, wheels, lights)
+      Town/              TownWorld (builds the town's meshes, nearest tiles first)
+      Game/              GameManager (menu, countdown, run, results), SaveSystem, Map
+      UI/                GameUI (screens), HudView, UIKit
+      Look/              SceneLook (light, air, post effects), TyreEffects, ExhaustFlames
+      Audio/             CarAudio, GameSfx, MusicPlayer, SoundOut
       ChaseCamera        portrait framing presets, follows the car's nose
       DevHud             telemetry, slider visual, toggles, live tuning sliders (safe-area aware)
-      PhysicsTestBootstrap  builds the test scene at runtime
       MaterialLibrary    runtime materials from a Resources template
-    Editor/        ProjectSetup (portrait, iOS, URP, icon, scene), BuildScript (CI builds)
+    Resources/Slipline/  car model, town map and textures, fonts, material templates
+    Editor/        ProjectSetup (portrait, iOS, URP, icon, scene, checks), TownTextures (import settings), BuildScript (CI builds)
     Branding/      AppIcon.png
   CoreTests/       .NET console project: physics and track checks (runs in CI)
   Packages/manifest.json, ProjectSettings/ProjectVersion.txt
@@ -58,9 +65,12 @@ Rules the design follows:
   30/60/120 fps and with jittery frame times. The reference game shipped a "grip is frame-rate dependent" bug;
   this design can't have one.
 - **Unity collision is not used for driving.** Road edges are analytic, from the track projection, which is
-  cheaper and deterministic. Unity physics comes in for scenery and obstacle collisions in Stage 5.
+  cheaper and deterministic. Walls, hedges and houses are stored as the room beside each metre of the road.
 - **Tuning is data.** `VehicleTuning` assets are editable in the inspector and live in-game (DevHud → Tune), and
   "Copy JSON" exports a tune from the phone.
+
+The table above is the original plan. Since then every row has been built; see the folders above. The road is no longer
+generated: the game has one map, a real town built by `tools/build-town`.
 
 ## What was reused from the Three.js game
 
@@ -68,8 +78,8 @@ Rules the design follows:
 |---|---|
 | Vehicle model and the play-tested tuning | Ported line by line to C# at first; replaced on 24 Dec 2026 by the law measured from Drifto recordings. |
 | Car data sheets | Exported from `src/cars/cars.ts` by `npm run export-cars`; `VehicleParams.WithGameTune` turns them into handling. The Audi A4 B5 (id `osprey-95`) is Unity-only: its data sheet is in the same file (`HANDMADE`), its model comes from `tools/build-car`. |
-| Clothoid road and projection queries | `TrackPath` (same approach as `src/world/Track.ts`). |
-| Bot drivers used as physics tests | The idea: `SteerBot` + `CoreTests` drive every level. |
+| Road projection queries | `TrackPath` (same approach as `src/world/Track.ts`). |
+| Bot drivers used as physics tests | The idea: `SteerBot` + `CoreTests` drive whole laps. |
 | Game rules (grass grip and drag, off-road distance) | `DriveSession`. |
 | Camera presets, HUD ideas, car designs | Reference only; reimplemented. |
 

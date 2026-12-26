@@ -23,6 +23,7 @@ OLD_WALLS = [((0.93, 0.91, 0.86), 30), ((0.90, 0.82, 0.62), 14), ((0.86, 0.74, 0
 ROOFS = [((0.68, 0.37, 0.28), 30), ((0.58, 0.33, 0.26), 20), ((0.74, 0.46, 0.34), 12), ((0.45, 0.32, 0.27), 14), ((0.33, 0.33, 0.36), 18), ((0.42, 0.39, 0.37), 8)]
 SOLID = atlas.uv("hall", 11)
 MODERN = [[0, 1, 6, 0], [2, 4, 6, 2], [3, 7, 8, 3], [1, 7, 6, 9], [9, 5, 6, 0], [4, 5, 6, 4]]
+DOWN = 8  # the window with its shutter down
 OLDSETS = [[0, 6], [1, 1, 5], [2, 8], [4, 10], [9], [3, 7, 11], [5, 11, 3]]
 FLOOR = 2.85
 
@@ -248,6 +249,8 @@ class Builder:
         if plan["old"]:
             return uv("old", rng.choice(plan["windows"])), wall
         k = rng.choice(plan["windows"])
+        if k == DOWN and rng.random() > 0.3:  # few people have their shutters down
+            k = plan["windows"][0]
         return uv("ground" if level == 0 else "modern", k), wall
 
     # ---------------------------------------------------------------- roofs
