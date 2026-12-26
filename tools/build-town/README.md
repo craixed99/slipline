@@ -47,8 +47,9 @@ dissolve where they stand between the camera and the car. Everything else beside
 
 **Better data:** the state surveys publish 3D buildings (LoD2) and heights (DGM1). If `work/lod2/` holds LoD2 files in CityGML,
 the houses get their real walls, heights and roofs from them (`solids_official.py`); if `work/dgm1/` holds DGM1 files (.xyz,
-.asc or .tif), the ground is made from them, and from the free height tiles only where they end (`heights_official.py`). Their
-licence asks for another credit in `notes`.
+.asc or .tif), the ground is made from them, and from the free height tiles only where they end (`heights_official.py`); if
+`work/dop/` holds aerial photos (DOP20), every roof gets the one of the game's colours that is most like the real one
+(`photo_official.py`). No picture itself ends up in the game. Add the survey's credit to `notes`.
 
 **Licences:** the map data is under the ODbL: © OpenStreetMap contributors, Overture Maps Foundation. The heights are the
 Terrain Tiles on AWS (Mapzen), produced using Copernicus data and information funded by the European Union (EU-DEM layers). `town.bytes` is a database

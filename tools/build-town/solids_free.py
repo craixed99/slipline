@@ -54,5 +54,5 @@ def solids(buildings, terrain, seed=4):
                 if r.geom_type == "Polygon" and r.area > 0.3:
                     c = np.asarray(sg.polygon.orient(r).exterior.coords)[:-1]
                     roofs.append(np.c_[c, top(c)])
-        out.append(Solid(g, walls, roofs, ground, eaves, kind, 0 if kind in ("hall", "church") else floors))
+        out.append(Solid(g, walls, roofs, ground, eaves, kind, 0 if kind in ("hall", "church") else floors, roof_colour=p.get("roof_colour")))
     return out

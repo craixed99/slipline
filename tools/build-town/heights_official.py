@@ -8,9 +8,11 @@ import glob
 import os
 
 import numpy as np
+from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 from common import E0, N0, WORK
+from photo_official import place_of
 
 FOLDER = os.path.join(WORK, "dgm1")
 
@@ -39,17 +41,11 @@ def grid(path):
 
 
 def picture(path):
-    from PIL import Image
-
-    Image.MAX_IMAGE_PIXELS = None
     im = Image.open(path)
-    tags = im.tag_v2
+    e, n, dx, dy = place_of(im, path)
     h = np.asarray(im, float)
-    (dx, dy), (i, j, _, e, n) = tags[33550][:2], tags[33922][:5]
-    keys = np.array(tags.get(34735, ()), int).reshape(-1, 4)
-    half = 0.0 if any(k[0] == 1025 and k[3] == 2 for k in keys) else 0.5  # the corner belongs to a point or to an area
     row, col = np.indices(h.shape)
-    return e + (col - i + half) * dx, n - (row - j + half) * dy, h
+    return e + col * dx, n - row * dy, h
 
 
 READ = {".xyz": lines, ".txt": lines, ".csv": lines, ".asc": grid, ".tif": picture, ".tiff": picture}

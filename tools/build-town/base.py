@@ -7,6 +7,8 @@ import numpy as np
 import shapely
 import shapely.geometry as sg
 
+import houses
+import photo_official
 import regions
 import solids_official
 import streets
@@ -27,6 +29,9 @@ def build():
         buildings = solids_official.read(lambda g: line.distance(g) < AROUND)
     else:
         buildings = [(q, p) for g, p in features("building") for q in regions.polygons(g) if q.area > 10 and line.distance(q) < AROUND]
+    if os.path.isdir(photo_official.FOLDER):
+        for (_, p), c in zip(buildings, photo_official.roofs([g for g, _ in buildings], houses.ROOFS)):
+            p["roof_colour"] = c
     space = Space(loop)
     placed = []
     for (was, p), g in zip(buildings, space.fit([b[0] for b in buildings])):

@@ -124,5 +124,5 @@ def solids(buildings, terrain):
         eaves = float(low[order][np.searchsorted(np.cumsum(areas[order]), areas.sum() / 2)])  # of the main roof, not of a porch
         ground = float(np.median(z))
         k = kind(d, g.area, eaves - ground)
-        out.append(Solid(g, walls, roofs, ground, eaves, k, 0 if k in ("hall", "church") else d["floors"]))
+        out.append(Solid(g, walls, roofs, ground, eaves, k, 0 if k in ("hall", "church") else d["floors"], roof_colour=d.get("roof_colour")))
     return out
