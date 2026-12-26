@@ -9,7 +9,7 @@ That happens on the first cloud build, which waits for the `UNITY_EMAIL` and `UN
 | Item | Choice | Why |
 |---|---|---|
 | Engine | **Unity 6.7 LTS (6000.7.1f1)** | Latest LTS (released 9 Dec 2026). Unity's official CLI installs it on a GitHub runner, so it can be built in the cloud. |
-| Render pipeline | URP, mobile asset made by the setup script: MSAA 4×, no HDR, 60 m shadow distance | Mobile-first. |
+| Render pipeline | URP, mobile asset made by the setup script: MSAA 4×, HDR, two shadow cascades with soft edges, 60 m shadow distance (100 m in High) | Mobile-first. |
 | Input | Input System 1.20.2, with a legacy-input fallback in code | Required by the brief; the fallback keeps the project compiling whichever input backend a fresh project picks. |
 | Language level | C# 9 | Unity's compiler level. The .NET test project is pinned to the same version, so code that builds in tests builds in Unity. |
 | iOS minimum | iOS 15, iPhone only, portrait only, full screen | |
@@ -23,7 +23,7 @@ unity/
       Physics/     VehicleParams, DriftVehicleSim (handling law measured from Drifto recordings)
       Track/       TrackPath (centreline, room beside the road, projection queries), TestCourse
       Town/        TownFile (reads the map), TownRoad (the closed lap as an endless road), ShowReel (the menu's scenes)
-      Driving/     DriveSession (fixed 120 Hz stepping, surface, walls), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu), CameraArm (keeps the camera out of houses)
+      Driving/     DriveSession (fixed 120 Hz stepping, surface, walls), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu), CameraArm (keeps the camera out of houses), Turntable (turning the car in the garage)
       Game/        DriftRun (rules of a run), DriftScorer
       Audio/       generated sounds and music, CarSoundModel
     Runtime/       Unity MonoBehaviours (asmdef refs Core + Input System)
@@ -35,11 +35,13 @@ unity/
       Game/              GameManager (menu, countdown, run, results), SaveSystem, Map
       UI/                GameUI (screens), HudView, UIKit
       Look/              SceneLook (light, air, post effects), TyreEffects, ExhaustFlames
+      Showroom           the garage: a photo studio in which a finger turns the car
       Audio/             CarAudio, GameSfx, MusicPlayer, SoundOut
       ChaseCamera        portrait framing presets, follows the car's nose
       DevHud             telemetry, slider visual, toggles, live tuning sliders (safe-area aware)
       MaterialLibrary    runtime materials from a Resources template
-    Resources/Slipline/  car model, town map and textures, fonts, material templates
+    Shaders/             Town.hlsl, Studio.hlsl (shared by the shaders in Resources)
+    Resources/Slipline/  car model, town map and textures, studio, fonts, material templates
     Editor/        ProjectSetup (portrait, iOS, URP, icon, scene, checks), TownTextures (import settings), BuildScript (CI builds)
     Branding/      AppIcon.png
   CoreTests/       .NET console project: physics and track checks (runs in CI)
@@ -114,6 +116,7 @@ Two changes came out of testing:
 ```
 iPhone → Claude Code cloud session → edit + dotnet CoreTests → push to GitHub
         → GitHub Actions: tests, web build, Unity WebGL build (unity-cli, Ubuntu runner)
+        → a browser plays the build (tools/check-build.mjs); errors stop it from being published
         → GitHub Pages: https://craixed99.github.io/slipline/unity/  ← play in iPhone Safari
         → (later) Unity iOS build → Xcode on a macOS runner → TestFlight → install on iPhone
 ```

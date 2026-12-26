@@ -38,10 +38,14 @@ Updated with every milestone. Newest first within each section.
 
 ## Audi A4 B5, id `osprey-95` (25 Dec 2026)
 
-- **Own model, built by scripts** (`tools/build-car`, about 118k triangles): a nineties sports sedan with the proportions
-  and lines of a real German sedan of that time, measured from photographs and published dimensions. No badge or logo of its
-  maker is on the car. The garage calls it by its real name at the owner's request (private project): rename it in `src/cars/cars.ts`
-  before a public release. The photographs are not in the repository.
+- **Own model, built by scripts** (`tools/build-car`, about 106k triangles): a nineties sports sedan with the proportions
+  and lines of a real German sedan of that time, measured from photographs and published dimensions. The photographs are not
+  in the repository.
+- **Name and badge.** The garage calls it by its real name, and the maker's rings are on the grille, the boot lid and the wheel
+  caps, both at the owner's request (private project). They are trademarks: before a public release or a store entry set `BADGES = False`
+  in `tools/build-car/kit.py`, build the car again and rename it in `src/cars/cars.ts`.
+- **Rear window (26 Dec 2026).** Its edges used to follow the bulge of the body and looked bent from behind (up to 10 cm off a
+  straight line). It is now a pane of its own with straight edges, as on the real car (within 3 cm).
 - Heavier than the web game's cars (35k triangles) but with fewer draw calls. Unmeasured on a phone.
 - The rim, exhaust and lowered ride height are this car's own; the cabin is simplified (no instruments).
 
@@ -155,14 +159,40 @@ Updated with every milestone. Newest first within each section.
   (`roomL/R`, at most 6 m). Brushing along one costs speed and the current drift; hitting one hard (`DriveSession.CrashSpeed`) is a crash: the end of an endless
   run, or back on the road on the way to the finish.
 - Stretches used twice by the lap look different each time: 22 barriers open and close behind the player's back (`TownWorld.LookFrom`).
-- The camera swings out less where a house or tree is in the way (`CameraArm`). It never goes into a house in the tests.
+- The camera swings out less where a house or tree is in the way (`CameraArm`). It never goes into a house in the tests. Barriers and
+  leaves dissolve where they stand between the camera and the car.
 - The town is one file (12 MB) and one mesh per 128 m tile and layer. The tiles near the car are built first, the rest in the background over the next seconds.
 - `CoreTests` drives six whole laps, two of them with a driver who reacts in 0.18 s.
 - Unmeasured on a phone: frame rate, memory, and how the walls feel in the hand.
 
+## Garage (26 Dec 2026)
+
+- The car stands still in a dark photo studio (`Runtime/Showroom.cs`, `Shaders/Studio.hlsl`) and is turned with a finger. A drag
+  across the screen is half a turn, a push runs out softly, pulling down shows the car from above, two fingers zoom to the place
+  between them. How it turns is engine-free (`Core/Driving/Turntable.cs`) and covered by `CoreTests`, which also check that the
+  whole car is in the picture from every side.
+- The town is switched off meanwhile. The studio has lamps that only the paint reflects, a light and shadow of its own, and a floor
+  with a faint mirror image (a second copy of the car, upside down: twice the triangles of the car, but nothing else is drawn).
+- Black paint was 70 % metal and looked grey; it is lacquer now.
+
+## Shadows (26 Dec 2026)
+
+- **Edges looked like stairs** since the first build: a render pipeline asset made by a script has soft shadows switched off
+  (`m_SoftShadowsSupported`), and the lights' own setting is ignored then. `ProjectSetup` switches them on.
+- The first of the two shadow pictures now covers only the 17 m round the car, and is larger in High graphics (4096).
+
+## Browser check (26 Dec 2026)
+
+- Every build is played by a real browser before it goes online (`tools/check-build.mjs`, job `browser-check`): it drives, opens the
+  menus, turns the car in the garage, and fails on any error message, on a picture that does not change or on text that does not fit.
+  The pictures are in the job's log; `node tools/check-build.mjs --from-log <log> <folder>` takes them out.
+- A build of another branch runs the same checks and more pictures, but is not published:
+  `gh workflow run deploy.yml --ref <branch>`.
+- It uses a computer's browser with software rendering: it says nothing about speed or about Safari.
+
 ## Menu car (24 Dec 2026)
 
-- The car behind the menu and in the garage used to be driven by the planning bot on a random course. It
+- The car behind the menu used to be driven by the planning bot on a random course. It
   corrected its steering all the time: about 100 reversals and 30 ups and downs of the drift angle per 10 s.
 - Now `Core/Driving/ShowDriver.cs` works out the drift angle each bend needs and holds it. Since the town map it shows seven
   scenes from the lap (`Core/Town/ShowReel.cs`), with a fade between them. Same handling and controls as in the game

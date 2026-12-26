@@ -13,8 +13,8 @@ if [ -z "${PYTHON:-}" ]; then
     "$PYTHON" -m pip install -q -r requirements.txt
   fi
 fi
-for kind in building segment infrastructure land land_use water; do
-  [ -s "work/$kind.geojson" ] || { "$PYTHON" fetch.py; break; }
+for file in {building,segment,infrastructure,land,land_use,water}.geojson towers.json; do
+  [ -s "work/$file" ] || { "$PYTHON" fetch.py; break; }
 done
 "$PYTHON" textures.py work/tex & textures=$!
 "$PYTHON" atlas.py work/tex/atlas.png & atlas=$!
