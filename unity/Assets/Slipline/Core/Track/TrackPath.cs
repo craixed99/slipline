@@ -106,6 +106,17 @@ namespace Slipline.Core
             return path;
         }
 
+        /// <summary>
+        /// No road at all, but flat ground in every direction, without an edge or anything standing on it. The rules of driving
+        /// need a road, so this is one that is wider than anybody can drive. It starts at the origin, facing north.
+        /// </summary>
+        public static TrackPath Plane()
+        {
+            var path = new TrackPath(0f, 0f, MathF.PI / 2f, 1e6f);
+            path.samples.Add(new TrackSample { x = 0f, y = Spacing, heading = MathF.PI / 2f, half = 1e6f });
+            return path;
+        }
+
         /// <summary>Whether walls and hedges stand beside the road, so that touching them matters.</summary>
         public bool HasWalls => lap != null;
 

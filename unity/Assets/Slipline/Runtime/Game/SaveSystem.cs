@@ -115,11 +115,11 @@ namespace Slipline
             PlayerPrefs.Save();
         }
 
-        /// <summary>Records of a mode on the map.</summary>
+        /// <summary>Records of a mode in the town, the only map that has any.</summary>
         public static ModeRecords Records(GameMode m)
         {
-            var lr = Data.levels.Find(l => l.level == Map.Id);
-            if (lr == null) { lr = new LevelRecords { level = Map.Id }; Data.levels.Add(lr); }
+            var lr = Data.levels.Find(l => l.level == Map.Town.id);
+            if (lr == null) { lr = new LevelRecords { level = Map.Town.id }; Data.levels.Add(lr); }
             if (lr.endless == null) lr.endless = new ModeRecords();
             if (lr.sprint == null) lr.sprint = new ModeRecords();
             return m == GameMode.Sprint ? lr.sprint : lr.endless;

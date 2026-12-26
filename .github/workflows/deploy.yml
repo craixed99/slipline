@@ -118,7 +118,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.ref == 'refs/heads/main' && '["play"]' || '["play", "speed", "screens", "menu", "tour:200:7", "tour:3000:8"]') }}
+        part: ${{ fromJSON(github.ref == 'refs/heads/main' && '["play", "test"]' || '["play", "test", "speed", "screens", "menu", "tour:200:7", "tour:3000:8"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

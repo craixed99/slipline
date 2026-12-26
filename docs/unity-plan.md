@@ -21,7 +21,7 @@ unity/
   Assets/Slipline/
     Core/          engine-free C# (asmdef: noEngineReferences)    ← unit-tested with dotnet
       Physics/     VehicleParams, DriftVehicleSim (handling law measured from Drifto recordings)
-      Track/       TrackPath (centreline, room beside the road, projection queries), TestCourse
+      Track/       TrackPath (centreline, room beside the road, projection queries; or flat ground without a road), TestCourse
       Town/        TownFile (reads the map), TownRoad (the closed lap as an endless road), ShowReel (the menu's scenes)
       Driving/     DriveSession (fixed 120 Hz stepping, surface, walls), SteerBot (planning driver for tests and the run-out), ShowDriver (clean drifts behind the menu), CameraArm (keeps the camera out of houses), Turntable (turning the car in the garage)
       Game/        DriftRun (rules of a run), DriftScorer
@@ -32,16 +32,16 @@ unity/
       VehicleController  runs DriveSession, interpolates, animates suspension and wheels
       Cars/              CarCatalog, CarVisual (the model: paint, wheels, lights)
       Town/              TownWorld (builds the town's meshes, nearest tiles first)
-      Game/              GameManager (menu, countdown, run, results), SaveSystem, Map
+      Game/              GameManager (menu, choice of map, countdown, run, results), SaveSystem, Map
       UI/                GameUI (screens), HudView, UIKit
-      Look/              SceneLook (light, air, post effects), TyreEffects, ExhaustFlames
+      Look/              SceneLook (light, air), FlatGround (the map "Test"), TyreEffects, ExhaustFlames
       Showroom           the garage: a photo studio in which a finger turns the car
       Audio/             CarAudio, GameSfx, MusicPlayer, SoundOut
       ChaseCamera        portrait framing presets, follows the car's nose
       DevHud             telemetry, slider visual, toggles, live tuning sliders (safe-area aware)
       MaterialLibrary    the car's materials, all with its own shader (Shaders/Car.hlsl)
     Shaders/             Town.hlsl, Studio.hlsl (shared by the shaders in Resources)
-    Resources/Slipline/  car model, town map and textures, studio, fonts, material templates
+    Resources/Slipline/  car model, town map and textures, flat ground, studio, sound, fonts, material templates
     Editor/        ProjectSetup (portrait, iOS, URP, icon, scene, checks), GameTextures (import settings), BuildScript (CI builds)
     Branding/      AppIcon.png
   CoreTests/       .NET console project: physics and track checks (runs in CI)
@@ -72,7 +72,7 @@ Rules the design follows:
   "Copy JSON" exports a tune from the phone.
 
 The table above is the original plan. Since then every row has been built; see the folders above. The road is no longer
-generated: the game has one map, a real town built by `tools/build-town`.
+generated: the game's main map is a real town built by `tools/build-town`. The other one, "Test", is flat ground without a road.
 
 ## What was reused from the Three.js game
 

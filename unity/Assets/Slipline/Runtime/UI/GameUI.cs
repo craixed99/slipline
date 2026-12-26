@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Slipline
 {
     /// <summary>
-    /// All screens: main menu (mode select, play), garage (car, paint, stats), settings, records
+    /// All screens: main menu (mode select, play), choice of map, garage (car, paint, stats), settings, records
     /// (top 10 per mode), pause and results, plus the in-run HUD (HudView). Screens are built once
     /// at startup and shown or hidden as the GameManager changes state.
     /// </summary>
@@ -16,7 +16,7 @@ namespace Slipline
         GameManager gm;
         Canvas canvas;
         RectTransform safe, backFull, backVignette;
-        RectTransform menu, garage, settings, records, pause, results;
+        RectTransform menu, maps, garage, settings, records, pause, results;
         Image fade;
         HudView hud;
         RectTransform returnTo; // screen to go back to from settings
@@ -36,6 +36,7 @@ namespace Slipline
             hud = safe.gameObject.AddComponent<HudView>();
             hud.Init(gm, canvas, safe);
             BuildMenu();
+            BuildMaps();
             BuildGarage();
             BuildSettings();
             BuildRecords();
@@ -59,9 +60,9 @@ namespace Slipline
 
         void ShowOnly(RectTransform screen, bool dim)
         {
-            foreach (var s in new[] { menu, garage, settings, records, pause, results })
+            foreach (var s in new[] { menu, maps, garage, settings, records, pause, results })
                 if (s != null) s.gameObject.SetActive(s == screen);
-            bool full = dim || (screen != null && (screen == settings || screen == records));
+            bool full = dim || (screen != null && (screen == maps || screen == settings || screen == records));
             backFull.gameObject.SetActive(full);
             backVignette.gameObject.SetActive(!full && screen == menu);
         }
@@ -135,7 +136,7 @@ namespace Slipline
             UIKit.Place(r.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(w, 50f));
             var g = UIKit.Primary(menu, "Garage", 19, ShowGarage);
             UIKit.Place(g.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 158f), new Vector2(w, 50f));
-            var play = UIKit.Primary(menu, "Play", 23, gm.StartRun);
+            var play = UIKit.Primary(menu, "Play", 23, ShowMaps);
             UIKit.Place(play.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 220f), new Vector2(w, 60f));
 
             // mode: a segmented pill
@@ -150,7 +151,7 @@ namespace Slipline
             UIKit.Place(modeBest.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 350f), new Vector2(340f, 18f));
         }
 
-        static string MapName => Map.Name.ToUpperInvariant();
+        static string MapName => Map.Town.name.ToUpperInvariant(); // the only one with modes and records
 
         void SelectMode(GameMode m)
         {
@@ -177,6 +178,47 @@ namespace Slipline
                 card.bg.color = on ? UIKit.Accent : Color.clear;
                 card.label.color = on ? UIKit.Text : UIKit.Muted;
             }
+        }
+
+        // ------------------------------------------------------------------------------------
+        // Choice of map (after Play)
+
+        Text mapMode, mapBest;
+
+        void BuildMaps()
+        {
+            maps = MakeScreen("Maps");
+            Title(maps, "MAPS", ShowMenu);
+            for (int i = 0; i < Map.All.Length; i++)
+            {
+                var map = Map.All[i];
+                var tint = map.plain ? new Color(0.62f, 0.55f, 1f) : UIKit.Accent;
+                var card = UIKit.Button(maps, "", new Color(0.1f, 0.06f, 0.18f, 0.72f), UIKit.Text, 14, () => gm.StartRun(map), UIKit.Rounded);
+                card.bg.pixelsPerUnitMultiplier = 0.8f;
+                UIKit.Row(card.rt, true, 74f + i * 124f, 112f, 22f);
+                var stripe = UIKit.Image(card.rt, "Stripe", tint, UIKit.PillSprite);
+                stripe.gameObject.AddComponent<Pill>();
+                UIKit.Place(stripe.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(5f, 80f));
+                var name = UIKit.Label(card.rt, map.name, 24, UIKit.Text, TextAnchor.UpperLeft);
+                UIKit.Row(name.rectTransform, true, 16f, 30f, 30f);
+                var about = UIKit.Label(card.rt, "A plain, flat surface in every direction", 13, UIKit.Muted, TextAnchor.UpperLeft, FontStyle.Normal);
+                UIKit.Row(about.rectTransform, true, 50f, 20f, 30f);
+                var best = UIKit.Label(card.rt, "Drive about as long as you like", 13, tint, TextAnchor.LowerLeft, FontStyle.Normal);
+                UIKit.Row(best.rectTransform, false, 16f, 20f, 30f);
+                if (!map.plain) { mapMode = about; mapBest = best; }
+                var go = UIKit.Label(card.rt, "\u203a", 34, tint, TextAnchor.MiddleRight, FontStyle.Normal);
+                UIKit.Stretch(go.rectTransform, 0f, 0f, 20f, 6f);
+            }
+        }
+
+        void ShowMaps()
+        {
+            ShowOnly(maps, false);
+            bool sprint = gm.mode == GameMode.Sprint;
+            var rec = SaveSystem.Records(gm.mode);
+            mapMode.text = sprint ? "Start to finish  \u00b7  one lap of " + UIKit.Km(gm.LapLength) : "Endless  \u00b7  lap after lap until you crash";
+            mapBest.text = rec.Best <= 0 ? "No runs yet"
+                : "Best  " + UIKit.Score(rec.Best) + (sprint && rec.bestTime > 0f ? "   \u00b7   " + UIKit.Time(rec.bestTime) : "");
         }
 
         // ------------------------------------------------------------------------------------

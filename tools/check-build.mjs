@@ -3,8 +3,9 @@
 //   node tools/check-build.mjs <folder with index.html, or the address of a game that is online> [folder for pictures] [what to look at]
 //
 //   play              (default) it has to load, reach the menu, start a run and show a moving picture of the town
-//   screens           garage (the car has to stand still and to follow a finger), settings, records, countdown, pause, a crash
-//                     and the results
+//   test              the flat map: somebody steers, first to the right and then to the left, and leaves through the pause menu
+//   screens           garage (the car has to stand still and to follow a finger), settings, records, choice of map, countdown,
+//                     pause, a crash and the results
 //   menu              every scene behind the main menu
 //   tour:<metre>:<n>  n places along the lap, 400 m apart, with the test driver at the wheel
 //   speed             no pictures: how long the game's own code takes per frame (the rest is the graphics card's work)
@@ -98,6 +99,17 @@ const swipe = async (fingers, steps = 8) => {
   for (let k = 1; k <= steps; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k) }); await drawn(1); }
   await drawn(2); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await drawn(3); await cdp.detach();
 };
+/** Play, and then the map (0 = the town, 1 = the flat one). */
+const play = async (map, frames) => { await tap(220, 674, 5); await tap(220, 147 + 140 * map, frames); };
+/** A thumb on the steering bar, held at one place for a while. */
+const steer = async (x, frames, name) => {
+  const cdp = await context.newCDPSession(page), at = (px) => [{ id: 0, x: px, y: 765 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(220) }); await drawn(2);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(x) }); await drawn(frames);
+  const seen = await look(name);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await drawn(2); await cdp.detach();
+  return seen;
+};
 const tell = (method, value) => page.evaluate(([m, v]) => window.game.SendMessage("Game", m, v), [method, value]);
 
 const t0 = Date.now();
@@ -110,9 +122,14 @@ try {
   if (what === "play") {
     const menu = await look("menu"); await drawn(8);
     if (!moved(menu, await look("menu-later"))) errors.push("the menu's picture stands still");
-    await tap(220, 674, 16); // Play
+    await play(0, 16);
     const start = await look("run"); await drawn(14);
     if (!moved(start, await look("run-later"))) errors.push("the run's picture stands still");
+  } else if (what === "test") {
+    await play(1, 8); const start = await look("test"); await drawn(40); // 3, 2, 1
+    if (!moved(start, await steer(340, 30, "test-right"))) errors.push("the car on the flat map stands still");
+    await steer(120, 40, "test-left"); await steer(222, 60, "test-later");
+    await tap(40, 37, 5); await look("test-pause"); await tap(220, 593, 14); await look("test-menu");
   } else if (what === "screens") {
     await tap(220, 750, 12); const parked = await look("garage"); await drawn(8);
     if (moved(parked, await look("garage-later"))) errors.push("the car in the garage does not stand still");
@@ -128,7 +145,7 @@ try {
     await tap(220, 889, 6); await look("settings"); await tap(65, 37, 5);
     await tap(220, 820, 6); await look("records"); await tap(65, 37, 5);
     await tap(300, 594, 4); await look("menu-sprint"); await tap(140, 594, 4);
-    await tap(220, 674, 9); await look("countdown");
+    await tap(220, 674, 5); await look("maps"); await tap(65, 37, 5); await play(0, 9); await look("countdown");
     await drawn(20); await tap(40, 37, 5); await look("pause"); await tap(220, 470, 3);
     for (let i = 0; i < 9; i++) { await drawn(8); await look("unsteered-" + i); } // nobody steers: into the first wall
   } else if (what === "menu") {
@@ -144,9 +161,9 @@ try {
       const ms = profile.samples.reduce((sum, id, i) => sum + (code.has(id) ? profile.timeDeltas[i] / 1000 : 0), 0);
       console.log(`${name}: the game's own code takes ${(ms / frames).toFixed(1)} ms a frame`);
     };
-    await measure("menu"); await tap(220, 674, 12); await measure("run");
+    await measure("menu"); await play(0, 12); await measure("run");
   } else if (what === "tour") {
-    await tap(220, 674, 3);
+    await play(0, 3);
     for (let i = 0; i < +count; i++) { const s = +from + 400 * i; await tell("Visit", s); await drawn(6); await look("metre-" + s); }
   }
 } catch (e) { errors.push(String(e).slice(0, 400)); await look("stuck").catch(() => {}); }

@@ -23,9 +23,10 @@ namespace Slipline
 
     /// <summary>
     /// The game: builds the scene at startup (the scene file only holds this component), and runs the
-    /// flow menu → countdown → run → results. Everything happens on one map, a closed road through a town. Modes:
+    /// flow menu → choice of map → countdown → run → results. The main map is a closed road through a town. Its modes:
     ///  - Endless: lap after lap until a crash.
     ///  - Start to finish (Sprint): one lap against the clock.
+    /// The other one is flat ground without a road, for driving about as long as one likes (<see cref="Map"/>).
     /// Behind the menu the car drifts through the town on its own, in a series of scenes.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -41,6 +42,8 @@ namespace Slipline
 
         public State state { get; private set; } = State.Menu;
         public GameMode mode = GameMode.Endless;
+        /// <summary>The map on the screen.</summary>
+        public Map map { get; private set; }
         public DriftRun Run { get; private set; }
         public RunResult LastResult { get; private set; }
         public VehicleController Car => car;
@@ -59,6 +62,7 @@ namespace Slipline
         ChaseCamera chase;
         SceneLook look;
         TownWorld town;
+        FlatGround plain;
         Showroom garage;
         TyreEffects fx;
         GameUI ui;
@@ -132,41 +136,53 @@ namespace Slipline
             ui.Init(this);
             ApplySettings();
             EnterMenu();
-            // what the paint reflects: the street behind the car, so that the car itself is not in the picture
-            var track = car.Session.track; float s = car.Session.q.s - 14f;
-            var p = track.PointAt(s);
-            look.Reflect(new Vector3(p.x, track.Z(s) + 1.6f, p.y));
         }
 
         // ------------------------------------------------------------------------------------
         // World
 
-        /// <summary>Puts the car on the road at a metre of the lap, as a fresh start: no smoke, marks or run left over.</summary>
-        void Place(TrackPath track, float s, float speed)
+        /// <summary>Puts the car on a map, at a metre of its road, as a fresh start: no smoke, marks or run left over.</summary>
+        void Place(Map on, float s, float speed)
         {
             if (fx != null) Destroy(fx.gameObject);
             Run = null;
-            car.Init(track, s, speed);
+            car.Init(on.plain ? TrackPath.Plane() : town.Road.Drive(), s, speed);
             var entry = CarCatalog.Get(CarIndex);
             car.Session.bodyLength = entry.length; car.Session.bodyWidth = entry.width;
-            town.BuildAround(s, BuiltAhead);
+            bool other = map != on;
+            map = on;
+            town.gameObject.SetActive(!on.plain);
+            if (!on.plain) town.BuildAround(s, BuiltAhead);
+            else if (plain == null) plain = FlatGround.Create();
+            if (plain != null) plain.gameObject.SetActive(on.plain);
+            if (other) Reflect();
             fx = TyreEffects.Create(car);
             chase.Snap();
             cutting = false; dark = 1f; // and fade in
         }
 
+        /// <summary>What the paint reflects: the surroundings behind the car, so that the car itself is not in the picture.</summary>
+        void Reflect()
+        {
+            const float behind = 14f, high = 1.6f;
+            var track = car.Session.track; float s = car.Session.q.s - behind;
+            var p = track.PointAt(s);
+            look.Reflect(map.plain ? car.RenderPosition - car.transform.forward * behind + Vector3.up * high
+                                   : new Vector3(p.x, track.Z(s) + high, p.y));
+        }
+
         void LateUpdate()
         {
             if (car == null || car.Session == null) return;
-            town.LookFrom(car.Session.q.s);
+            if (map.plain) plain.Follow(car.RenderPosition);
+            else town.LookFrom(car.Session.q.s);
             Shader.SetGlobalVector("_TownCar", car.RenderPosition); // nothing may stand between it and the camera
         }
 
         void OpenScene(int k)
         {
             scene = k % ShowReel.Scenes.Length;
-            var track = town.Road.Drive();
-            Place(track, ShowReel.Scenes[scene].from, ShowReel.StartSpeed(car.tuning.parameters, track, scene));
+            Place(Map.Town, ShowReel.Scenes[scene].from, ShowReel.StartSpeed(car.tuning.parameters, town.Road.Drive(), scene));
         }
 
         /// <summary>One scene after another behind the main menu. In the garage and the other screens the car just drives on.</summary>
@@ -221,16 +237,18 @@ namespace Slipline
             SaveSystem.Save();
         }
 
-        public void StartRun()
+        /// <summary>Starts a run on a map: in the town in the chosen mode, on flat ground without an end.</summary>
+        public void StartRun(Map on)
         {
             Time.timeScale = 1f;
             sfx.ResetCountdown();
-            Place(town.Road.Drive(), StartS, 0f);
+            Place(on, on.plain ? 0f : StartS, 0f);
             resets = 0;
-            Run = new DriftRun(mode, car.Session, StartS, mode == GameMode.Sprint ? TownRoad.Line + LapLength : 0f)
-            {
-                lapLength = LapLength, lineS = TownRoad.Line,
-            };
+            Run = on.plain ? new DriftRun(GameMode.Endless, car.Session, 0f, 0f)
+                : new DriftRun(mode, car.Session, StartS, mode == GameMode.Sprint ? TownRoad.Line + LapLength : 0f)
+                {
+                    lapLength = LapLength, lineS = TownRoad.Line,
+                };
             var entry = CarCatalog.Get(CarIndex);
             Run.SetBody(entry.length, entry.width);
             car.Session.AfterStep = () => Run.Step(DriveSession.Dt);
@@ -242,7 +260,7 @@ namespace Slipline
             SetState(State.Playing);
         }
 
-        public void Restart() => StartRun();
+        public void Restart() => StartRun(map);
 
         public void Pause()
         {
@@ -416,13 +434,13 @@ namespace Slipline
         public void NextPaint() { if (car.visual != null) SetPaint(car.visual.PaintIndex + 1); }
 
         /// <summary>Puts the car further along the road.</summary>
-        public void Skip(float metres) => Jump(car.Session.q.s + metres);
+        public void Skip(float metres) { if (!map.plain) Jump(car.Session.q.s + metres); }
 
-        /// <summary>A run in which the test driver goes on from a metre of the lap.</summary>
+        /// <summary>A run in which the test driver goes on from a metre of the town's lap.</summary>
         [Preserve]
         public void Visit(float s)
         {
-            if (state != State.Playing) StartRun();
+            if (state != State.Playing || map.plain) StartRun(Map.Town);
             Run.phase = RunPhase.Driving; Run.countdown = 0f;
             car.botDriving = car.controlsEnabled = true;
             Jump(s);
@@ -487,7 +505,7 @@ namespace Slipline
             }
             if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)
             {
-                if (state == State.Menu && ui.OnMainMenu) StartRun();
+                if (state == State.Menu && ui.OnMainMenu) StartRun(Map.Town);
                 else if (state == State.Results) Restart();
             }
             if (k.rKey.wasPressedThisFrame && (state == State.Results || state == State.Paused)) Restart();

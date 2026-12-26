@@ -161,7 +161,7 @@ Updated with every milestone. Newest first within each section.
 
 ## The town map (26 Dec 2026)
 
-- **One map**, a closed lap of 6.1 km through a real town, rebuilt from open map data by `tools/build-town` (read its README for
+- A closed lap of 6.1 km through a real town, rebuilt from open map data by `tools/build-town` (read its README for
   what is real and what is made up). It replaced the four generated levels at the owner's request; their code is in the history up to
   `ff5e317`.
 - Endless: laps until a crash. Start to finish: one lap. Records start afresh; the old ones stay in the save file, unseen.
@@ -174,6 +174,16 @@ Updated with every milestone. Newest first within each section.
 - The town is one file (12 MB) and one mesh per 128 m tile and layer. The tiles near the car are built first, the rest in the background over the next seconds.
 - `CoreTests` drives six whole laps, two of them with a driver who reacts in 0.18 s.
 - Unmeasured on a phone: frame rate, memory, and how the walls feel in the hand.
+
+## The map "Test" (26 Dec 2026)
+
+- Play leads to the choice of map again: the town, or a plain, flat surface without a road, an edge or anything standing on it.
+- There is nothing to crash into, so a run lasts until the player leaves through the pause menu. It is always free driving,
+  whichever mode is chosen for the town, points only count for the display, and nothing is saved as a record.
+- For the rules it is a road wider than anybody can drive (`TrackPath.Plane`). `CoreTests` drives on it for a quarter of an hour:
+  the car moves exactly as it does without any map.
+- The ground is one mesh that moves along with the car in steps of its pattern (`Runtime/Look/FlatGround.cs`,
+  `Resources/Slipline/Test/Ground.shader`). The joints between the slabs are there to show speed and direction.
 
 ## Garage (26 Dec 2026)
 

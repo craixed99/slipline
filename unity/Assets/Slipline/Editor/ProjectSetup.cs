@@ -164,7 +164,7 @@ namespace Slipline.EditorTools
                 if (name == "barrier") continue; // painted with the atlas
                 GameTextures.Check(dir + name + ".png");
             }
-            foreach (var name in new[] { "Town/Town", "Town/TownBarrier", "Town/TownLeaf", "Town/Horizon", "Studio/StudioWall", "Studio/StudioFloor", "Car/Car" })
+            foreach (var name in new[] { "Town/Town", "Town/TownBarrier", "Town/TownLeaf", "Town/Horizon", "Test/Ground", "Studio/StudioWall", "Studio/StudioFloor", "Car/Car" })
             {
                 var shader = AssetDatabase.LoadAssetAtPath<Shader>(ResourcesDir + "/" + name + ".shader");
                 if (shader == null) throw new System.InvalidOperationException("Slipline: no shader " + name);

@@ -158,7 +158,7 @@ namespace Slipline
 
             tagScore.text = UIKit.Score(sc.total);
             long b = SaveSystem.Records(run.mode).Best;
-            best.text = sc.total > b && b > 0 ? "NEW BEST" : "BEST " + UIKit.Score(b);
+            best.text = gm.map.plain ? "" : sc.total > b && b > 0 ? "NEW BEST" : "BEST " + UIKit.Score(b);
             best.color = sc.total > b && b > 0 ? UIKit.Accent : UIKit.Muted;
             tagSpeed.text = Mathf.RoundToInt(sim.speed * 3.6f).ToString();
 
